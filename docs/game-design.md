@@ -57,7 +57,15 @@ Score into Air Miles for the meta-progression.
 - Structures are axis-aligned tile rectangles: Runway, Taxiway, Terminal, Cargo Hub, Stand, Holding Bay, ATC Tower,
   Support Buildings (Ramp Agent Station, Admin Office, Airline Office, Fire & Rescue Station, Fuel Farm, De-icing Pad).
 - **Taxiways** are 3 tiles wide. Touching collinear Taxiway pieces merge into one; so do Terminal or Cargo Hub wings of
-  the same height.
+  the same height. A Taxiway costs 600 and 2 Upkeep a Day per tile (`build.ts → BUILD_COSTS`, `run.ts → UPKEEP`), and
+  only for tiles that are not Taxiway yet: drawing over a Taxiway is free, Upkeep counts each tile once where Taxiways
+  overlap, and Demolish refunds the tiles no other Taxiway covers.
+- **Drawing a Taxiway** (`build.ts → snappedTaxiway`): the tool shows the 3-wide strip under the cursor before the
+  drag. A drag makes a straight strip along its longer axis, centred on the row (or column) where it started, then
+  fitted to what is there: if a parallel Taxiway (longer than it is wide) lies within 2 tiles of that centre line and
+  the strip touches or overlaps it along its length, the strip moves onto that Taxiway's centre line (so it extends
+  or doubles it instead of standing one tile off); and an end that stops inside, or one tile short of, a Taxiway
+  crossing its way is stretched across that Taxiway's full width (a clean junction).
 - **Stands** are 3 tiles deep and 2 / 3 / 4 wide (Small / Medium / Large); Holding Bays use the same footprints
   (`build.ts → FOOTPRINT`). Each opens on one side, its **facing**, onto the Taxiway tile right in front of the middle
   of that side. On placement the facing is chosen automatically: the side with a Taxiway in front, preferring the side
