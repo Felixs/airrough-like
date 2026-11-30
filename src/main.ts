@@ -3,7 +3,7 @@ import { airportBounds } from './render/bounds';
 import { AirportView } from './render/view';
 import { advance, formatClock, isDayOver, MINUTES_PER_SECOND_AT_1X, REAL_TIME, STEP_MINUTES, stepFraction, type Speed } from './sim/clock';
 import { buyUpgrade } from './sim/plan';
-import { continueEndless, dayPlan, dayTwists, endDay, runInfo, setBonusTwist, signContract, skipContracts, startLiveDay, startRun, type RunState } from './sim/run';
+import { continueEndless, dayPlan, dayTwists, endDay, runInfo, rerollContracts, setBonusTwist, signContract, skipContracts, startLiveDay, startRun, type RunState } from './sim/run';
 import { showContractOffer } from './ui/contracts';
 import { acknowledgeAlert, daySettled, resolveFuel, finishDay, runTo, useAction, type Simulation } from './sim/simulation';
 import { dayName, showScoreScreen } from './ui/dayEnd';
@@ -129,8 +129,9 @@ async function start(): Promise<void> {
     // a won Week: pick an Airline Contract first
     if (run.contractOffer?.length) {
       showContractOffer(appEl, run, (index) => {
-        run = index === null ? skipContracts(run) : signContract(run, index);
-        openPlan();
+        run = index === 'reroll' ? rerollContracts(run) : index === null ? skipContracts(run) : signContract(run, index);
+        saveRun(store, run);
+        openPlan(); // after a reroll: the new offer
       });
       return;
     }

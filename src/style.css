@@ -538,8 +538,10 @@ button.contract:hover, button.contract:focus-visible { background: var(--accent-
 .contracts-card .note, .card p.note { color: var(--mute); font-size: 11px; margin: 8px 0 0; }
 .offer-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .offer-foot .signed { color: var(--mute); font-size: 12px; }
-.offer-foot .skip { padding: 8px 14px; border: 1px solid var(--line); border-radius: 4px; background: transparent; color: var(--text); font: 12px var(--mono); cursor: pointer; }
-.offer-foot .skip:hover, .offer-foot .skip:focus-visible { border-color: var(--teal); }
+.offer-foot .offer-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+.offer-foot :is(.skip, .reroll) { padding: 8px 14px; border: 1px solid var(--line); border-radius: 4px; background: transparent; color: var(--text); font: 12px var(--mono); cursor: pointer; }
+.offer-foot :is(.skip, .reroll):hover, .offer-foot :is(.skip, .reroll):focus-visible { border-color: var(--teal); }
+.offer-foot .reroll:disabled { opacity: 0.5; cursor: not-allowed; }
 @media (max-width: 720px) { .contracts { grid-template-columns: 1fr; } button.contract { min-height: 0; } }
 
 /* ⚙ Options in the corner of the Day report, Score Screen and Contract pick */

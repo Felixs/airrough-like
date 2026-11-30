@@ -1,5 +1,5 @@
 import { CONTRACT_RULES, contractDef, type ContractRef } from '../sim/contracts';
-import type { RunState } from '../sim/run';
+import { contractRerollPrice, type RunState } from '../sim/run';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const KIND_LABEL = { standard: '', tradeOff: 'Trade-off', growth: 'Growth' } as const;
@@ -18,10 +18,10 @@ export function contractCard(ref: ContractRef, index?: number): string {
 }
 
 /**
- * After a won Week: "Week won, pick an Airline Contract". Three cards and a Skip button; `onChoice` gets the index
- * of the Contract signed, or null for Skip.
+ * After a won Week: "Week won, pick an Airline Contract". Three cards, a Reroll button (three new ones for money)
+ * and a Skip button; `onChoice` gets the index of the Contract signed, null for Skip or 'reroll'.
  */
-export function showContractOffer(root: HTMLElement, run: RunState, onChoice: (index: number | null) => void): void {
+export function showContractOffer(root: HTMLElement, run: RunState, onChoice: (index: number | null | 'reroll') => void): void {
   const offer = run.contractOffer ?? [];
   const won = run.history[run.history.length - 1]?.week ?? run.week - 1;
   const el = document.createElement('div');
@@ -30,6 +30,8 @@ export function showContractOffer(root: HTMLElement, run: RunState, onChoice: (i
   el.setAttribute('aria-modal', 'true');
   el.setAttribute('aria-label', 'Pick an Airline Contract');
   const signed = run.contracts ?? [];
+  const price = contractRerollPrice(run) ?? 0;
+  const canReroll = run.money >= price;
   el.innerHTML = `
     <div class="card contract-offer">
       <button type="button" class="options-button corner" data-options aria-keyshortcuts="O" title="Options (O)">⚙ Options</button>
@@ -38,10 +40,13 @@ export function showContractOffer(root: HTMLElement, run: RunState, onChoice: (i
       <div class="contracts">${offer.map((c, i) => contractCard(c, i)).join('')}</div>
       <div class="offer-foot">
         ${signed.length ? `<span class="signed">Signed: ${signed.map((c) => `${contractDef(c.id).icon} ${esc(contractDef(c.id).name)}`).join(' · ')}</span>` : '<span></span>'}
-        <button type="button" class="skip" aria-keyshortcuts="S">Skip · +$${CONTRACT_RULES.skipMoney.toLocaleString('en-US')}</button>
+        <span class="offer-buttons">
+          <button type="button" class="reroll" aria-keyshortcuts="R" ${canReroll ? '' : 'disabled'} title="${canReroll ? 'Three different Contracts; the price rises with each reroll and each Week' : `Needs $${price.toLocaleString('en-US')}`}">↻ Reroll · −$${price.toLocaleString('en-US')}</button>
+          <button type="button" class="skip" aria-keyshortcuts="S">Skip · +$${CONTRACT_RULES.skipMoney.toLocaleString('en-US')}</button>
+        </span>
       </div>
     </div>`;
-  const choose = (index: number | null) => {
+  const choose = (index: number | null | 'reroll') => {
     window.removeEventListener('keydown', onKey);
     el.remove();
     onChoice(index);
@@ -50,10 +55,12 @@ export function showContractOffer(root: HTMLElement, run: RunState, onChoice: (i
     const n = Number(e.key);
     if (n >= 1 && n <= offer.length) choose(n - 1);
     else if (e.key === 's' || e.key === 'S') choose(null);
+    else if ((e.key === 'r' || e.key === 'R') && canReroll) choose('reroll');
   };
   window.addEventListener('keydown', onKey);
   for (const b of el.querySelectorAll<HTMLButtonElement>('button[data-contract]')) b.addEventListener('click', () => choose(Number(b.dataset.contract)));
   el.querySelector('button.skip')!.addEventListener('click', () => choose(null));
+  el.querySelector('button.reroll')!.addEventListener('click', () => choose('reroll'));
   root.appendChild(el);
   el.querySelector<HTMLButtonElement>('button[data-contract]')?.focus();
 }

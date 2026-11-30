@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { contractEffects, feeBonus, offerContracts, type ContractRef } from './contracts';
-import { dayPlan, endDay, estimateDay, signContract, skipContracts, startLiveDay, startRun, type RunState } from './run';
+import { contractEffects, feeBonus, offerContracts, rerollPrice, type ContractRef } from './contracts';
+import { contractRerollPrice, dayPlan, endDay, estimateDay, rerollContracts, signContract, skipContracts, startLiveDay, startRun, type RunState } from './run';
 import { applyChange, confirmBuild, nextPlotPrice, openBuild } from './build';
 
 const finish = (run: RunState, movements: number) => {
@@ -137,5 +137,34 @@ describe('What Contracts do to a Day', () => {
   it('without Contracts the Schedule is unchanged', () => {
     const run = week2();
     expect(dayPlan({ ...run, contracts: [] }).schedule).toEqual(dayPlan(run).schedule);
+  });
+});
+
+describe('Rerolling the offer', () => {
+  it('costs 5,000 after Week 1, then ×1.6 a reroll and a Week, rounded to 2,500', () => {
+    expect([0, 1, 2, 3].map((n) => rerollPrice(1, n))).toEqual([5_000, 7_500, 12_500, 20_000]);
+    expect(rerollPrice(2, 0)).toBe(7_500);
+    expect(rerollPrice(3, 0)).toBe(12_500);
+    expect(rerollPrice(5, 0)).toBe(32_500); // Endless keeps climbing
+  });
+
+  it('pays for three new Contracts, none of the ones shown, the same for the same seed', () => {
+    const won = finish({ ...bossDay(1), money: 100_000 }, 10_000);
+    expect(won.contractOffer?.length).toBe(3);
+    expect(contractRerollPrice(won)).toBe(5_000);
+    const once = rerollContracts(won);
+    expect(once.money).toBe(won.money - 5_000);
+    expect(once.contractOffer?.length).toBe(3);
+    for (const c of once.contractOffer!) expect(won.contractOffer!.some((o) => o.id === c.id)).toBe(false);
+    expect(rerollContracts(won).contractOffer).toEqual(once.contractOffer);
+    expect(contractRerollPrice(once)).toBe(7_500);
+    // a new offer starts the count again, at the next Week's price
+    const nextWeek = finish({ ...signContract(once, 0), week: 2, weekday: 6, dayIndex: 13, money: 100_000 }, 10_000);
+    expect(contractRerollPrice(nextWeek)).toBe(7_500);
+  });
+
+  it('needs the money', () => {
+    const won = finish(bossDay(1), 10_000);
+    expect(() => rerollContracts({ ...won, money: 4_999 })).toThrow();
   });
 });
