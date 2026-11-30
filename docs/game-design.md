@@ -334,8 +334,15 @@ A reward for winning a Week that also steers the rest of the Run (`contracts.ts 
 
 - **When:** after the Boss Day of Weeks 1, 2 and 3 is won, and after every won Endless Week (not after the Week 4
   win itself). Before the next Plan Mode a "Week N won · pick an Airline Contract" screen shows **three** Contract
-  cards (icon, name, what it gives, a Trade-off or Growth badge, any catch in amber) and a **Skip** button worth
-  $10,000. Keys 1–3 pick a card, S skips. The pick is saved with the Run, so it waits after a reload.
+  cards (icon, name, what it gives, a Trade-off or Growth badge, any catch in amber), a **Reroll** button and a
+  **Skip** button worth $10,000. Keys 1–3 pick a card, R rerolls, S skips. The pick is saved with the Run, so it
+  waits after a reload.
+- **Reroll** (`contracts.ts → CONTRACT_RULES.reroll`): pays for three new Contracts in place of the offer. It costs
+  5,000 × 1.6^(Week won − 1 + rerolls already made of this offer), rounded to 2,500: 5,000, 7,500, 12,500, 20,000…
+  after Week 1; 7,500 to start after Week 2, 12,500 after Week 3 and on up through Endless (the bonuses grow with the
+  Week too). The count starts again with every new offer. It needs the money (no Debt). The new offer is drawn from
+  the Run Seed, the Week and the reroll's number (the same Run always rerolls to the same offers), by the same rules,
+  leaving out the Contracts just shown while at least three others are left.
 - **The offer** is drawn from the Run Seed and the Week (the same Run always gets the same offer). It never repeats
   a Contract already signed (Signing Bonus and Land Grant may come again), offers Night Mail only when a Runway is Lit
   or ILS, holds at most one Trade-off Contract, and offers Trade-off and Growth Contracts only once their Unlockable

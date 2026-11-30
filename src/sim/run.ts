@@ -9,7 +9,7 @@ import { FAMILIES, describeTwist, simulationEffects, twistsFor, type Twist } fro
 import { createRandom } from './random';
 import { emptyMeta, modifiersFrom, type MetaState, type RunModifiers } from './meta';
 import { AIRCRAFT_TYPES } from './aircraft';
-import { CONTRACT_RULES, contractDef, contractEffects, feeBonus, offerContracts, turnaroundBonus, type ContractRef } from './contracts';
+import { CONTRACT_RULES, contractDef, contractEffects, feeBonus, offerContracts, rerollPrice, turnaroundBonus, type ContractRef } from './contracts';
 import { HOURS, TIMINGS, acknowledgeAlert, type DiversionReason, carryOver, createSimulation, daySettled, finishDay, stepSimulation, type ScheduledFlight, type Simulation } from './simulation';
 
 export interface LandPlot {
@@ -114,6 +114,8 @@ export interface RunState {
   readonly contracts?: readonly ContractRef[];
   /** Contracts to pick from after winning a Week (the pick comes before the next Plan Mode). */
   readonly contractOffer?: readonly ContractRef[] | null;
+  /** Rerolls made of the Contract offer now open (0 or unset: none). */
+  readonly contractRerolls?: number;
   /** Land Plots the Player may still buy for free (Land Grant). */
   readonly freePlots?: number;
 }
@@ -391,7 +393,29 @@ export function endDay(run: RunState, sim: Simulation): RunState {
     },
     history: [...run.history, report],
     contractOffer: offer && offer.length ? offer : null,
+    contractRerolls: 0,
   };
+}
+
+/** The Week whose win the open Contract offer rewards. */
+const offerWeek = (run: RunState) => run.history[run.history.length - 1]?.week ?? Math.max(1, run.week - 1);
+
+/** What rerolling the open Contract offer costs now (null: no offer open). */
+export function contractRerollPrice(run: RunState): number | null {
+  return run.contractOffer ? rerollPrice(offerWeek(run), run.contractRerolls ?? 0) : null;
+}
+
+/** Pays for three new Contracts in place of the offer (none of the ones shown, while there are enough others). */
+export function rerollContracts(run: RunState): RunState {
+  const price = contractRerollPrice(run);
+  if (price === null) throw new Error('No Contract offer to reroll');
+  if (run.money < price) throw new Error('Not enough money to reroll');
+  const rerolls = (run.contractRerolls ?? 0) + 1;
+  const offer = offerContracts({
+    seed: run.seed, week: offerWeek(run), reroll: rerolls, exclude: run.contractOffer ?? [], signed: run.contracts ?? [],
+    unlocks: run.modifiers.unlocks, hasLitRunway: run.layout.runways.some((r) => r.surface === 'lit' || r.surface === 'ils'),
+  });
+  return { ...run, money: run.money - price, contractOffer: offer, contractRerolls: rerolls, stats: { ...run.stats, spending: run.stats.spending + price } };
 }
 
 /** Signs one of the Contracts on offer: its one-off money or free Land Plot now, its traffic and fees from the next Day. */

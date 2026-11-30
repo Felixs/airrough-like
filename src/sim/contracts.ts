@@ -91,6 +91,11 @@ const pct = (base: number, tier: number) => `+${Math.round(base * tierScale(tier
 export const CONTRACT_RULES = {
   /** Money for skipping the pick. */
   skipMoney: 10_000,
+  /**
+   * Rerolling the offer (three new Contracts) costs base × growth^(Week won − 1 + rerolls already made of this offer),
+   * rounded to roundTo: 5,000 → 7,500 → 12,500 → 20,000… after Week 1; it starts higher every Week, as the bonuses do.
+   */
+  reroll: { base: 5_000, growth: 1.6, roundTo: 2_500 },
   offered: 3,
   /** Last Week (of the regular four) after which a Contract is offered; Endless Weeks always offer one. */
   lastRegularWeek: 3,
@@ -218,11 +223,21 @@ export function turnaroundBonus(e: ContractEffects, size: SizeClass): number {
   return e.turnaround.reduce((f, r) => (r.size === size ? f * r.factor : f), 1);
 }
 
+/** What a reroll of the offer after winning `week` costs, with `rerolls` made of it already. */
+export function rerollPrice(week: number, rerolls: number): number {
+  const { base, growth, roundTo } = CONTRACT_RULES.reroll;
+  return Math.max(roundTo, Math.round((base * growth ** (Math.max(1, week) - 1 + rerolls)) / roundTo) * roundTo);
+}
+
 /** What the offer may contain. */
 export interface OfferContext {
   readonly seed: number;
   /** The Week just won. */
   readonly week: number;
+  /** Rerolls made of this offer (0: the first offer); each draws a different offer from the Run Seed. */
+  readonly reroll?: number;
+  /** Contracts on the offer being rerolled: left out of the new one while enough others are left. */
+  readonly exclude?: readonly ContractRef[];
   readonly signed: readonly ContractRef[];
   readonly unlocks: readonly UnlockableId[];
   readonly hasLitRunway: boolean;
@@ -237,8 +252,9 @@ export function offerContracts(ctx: OfferContext): ContractRef[] {
       (c.repeatable || !ctx.signed.some((s) => s.id === c.id)) &&
       (!c.needsLitRunway || ctx.hasLitRunway);
   });
-  const rng = createRandom(mixSeed(ctx.seed, ctx.week, 0xc0de));
-  const shuffled = [...pool];
+  const rest = pool.filter((c) => !ctx.exclude?.some((e) => e.id === c.id));
+  const rng = createRandom(mixSeed(ctx.seed, ctx.week, 0xc0de + (ctx.reroll ?? 0) * 0x101));
+  const shuffled = [...(rest.length >= CONTRACT_RULES.offered ? rest : pool)];
   for (let i = shuffled.length - 1; i > 0; i--) {
     const j = Math.floor(rng.next() * (i + 1));
     [shuffled[i], shuffled[j]] = [shuffled[j]!, shuffled[i]!];

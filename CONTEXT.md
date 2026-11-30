@@ -175,7 +175,7 @@ A stretch of the Day just played, shown again exactly as it happened (the Day is
 _Avoid_: Rewind, recording, Undo
 
 **Airline Contract**:
-A reward picked after winning a Week's Boss Day (one of three, or skipped for money): for the rest of the Run it changes which flights come (more Cargo, more Large aircraft…) and pays a bonus, mostly higher fees; a Trade-off Contract also has a catch, a Growth Contract raises Demand and the Daily Quota.
+A reward picked after winning a Week's Boss Day (one of three, or skipped for money; three new ones can be bought by a Reroll, dearer each time and each Week): for the rest of the Run it changes which flights come (more Cargo, more Large aircraft…) and pays a bonus, mostly higher fees; a Trade-off Contract also has a catch, a Growth Contract raises Demand and the Daily Quota.
 _Avoid_: Deal, perk, card
 
 **Land Plot**:
