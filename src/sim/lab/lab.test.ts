@@ -20,10 +20,10 @@ describe('Balance lab', () => {
 
   it('the placer can add a Stand, a new pier and a longer Runway to the Starting Airport', () => {
     const s = openBuild({ ...startRun(1), money: 1_000_000 });
-    expect(placeStand(s, 'medium', 'terminal', false)).not.toBeNull();
+    expect(placeStand(s, 'medium', 'terminal')).not.toBeNull();
     const pier = buildPier(s, 'terminal');
     expect(pier?.pending.some((p) => p.label.startsWith('Terminal'))).toBe(true);
-    expect(placeStand(pier!, 'large', 'terminal', false)).not.toBeNull();
+    expect(placeStand(pier!, 'large', 'terminal')).not.toBeNull();
     expect(lengthenRunway(s)?.pending.some((p) => p.label.includes('Lengthen'))).toBe(true);
   });
 
