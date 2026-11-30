@@ -32,7 +32,7 @@ Score into Air Miles for the meta-progression.
   work; no new arrivals after 22:00; anything still airborne at 24:00 is Diverted (Curfew).
 - **Night departures:** after dusk a departure only leaves its Stand for a fitting Lit or ILS Runway. One already
   taxiing to, or holding short of, a Runway that can't be used at night goes to a reachable fitting Lit/ILS Runway
-  instead; if there is none it turns round to a free fitting Stand (Contact or Remote; else a Holding Bay), stays
+  instead; if there is none it turns round to a free fitting Stand (else a Holding Bay), stays
   overnight and leaves the next morning.
 - When the game's tab is hidden the browser stops drawing, so the Day pauses; the Options switch "Keep the Day running
   while the game's tab is hidden" runs it on in the background instead.
@@ -48,43 +48,69 @@ Score into Air Miles for the meta-progression.
 - **Starting Airport** (`layout.ts → startingAirport`), laid out to grow: a Medium Asphalt Runway (x 6–41, rows
   24–27) with a connector at each end, a parallel Taxiway (rows 18–20, x 6–41), and an apron lane (rows 11–13,
   x 7–43) joined to it by two links (x 15–17 and x 33–35). Along the apron, west to east: the ATC Tower (x 2–4), the
-  Terminal (x 8–17) with 2 Small + 1 Medium Contact Stands and room under it for one more, then 12 tiles of **room to
+  Terminal (x 8–17) with 2 Small + 1 Medium Stands attached and room under it for one more, then 12 tiles of **room to
   grow between the two buildings**: two Terminal wings eastward (x 18–23) and two Cargo Hub wings westward
   (x 24–29); then the Cargo Hub (x 30–36) with 1 Medium + 1 Small, and a Small and a Medium Holding Bay (x 39–43). The apron lane already runs the whole frontage, so
-  growing the buildings needs only wings (3 × 4, free to build, no Unlockable) and the Contact Stands under them: the
-  first place to expand, before Remote Stands or a new pier. (The buildings sit near the middle so taxi routes to the
+  growing the buildings needs only wings (3 × 4, free to build, no Unlockable) and the Stands under them: the
+  first place to expand, before Stands away from the buildings or a new pier. (The buildings sit near the middle so taxi routes to the
   Runway stay short; a first version with them at the west end cost the balance lab's players several Days.)
 - Structures are axis-aligned tile rectangles: Runway, Taxiway, Terminal, Cargo Hub, Stand, Holding Bay, ATC Tower,
   Support Buildings (Ramp Agent Station, Admin Office, Airline Office, Fire & Rescue Station, Fuel Farm, De-icing Pad).
 - **Taxiways** are 3 tiles wide. Touching collinear Taxiway pieces merge into one; so do Terminal or Cargo Hub wings of
-  the same height.
+  the same height. A Taxiway costs 600 and 2 Upkeep a Day per tile (`build.ts → BUILD_COSTS`, `run.ts → UPKEEP`), and
+  only for tiles that are not Taxiway yet: drawing over a Taxiway is free, Upkeep counts each tile once where Taxiways
+  overlap, and Demolish refunds the tiles no other Taxiway covers.
+- **Drawing a Taxiway** (`build.ts → snappedTaxiway`): the tool shows the 3-wide strip under the cursor before the
+  drag. A drag makes a straight strip along its longer axis, centred on the row (or column) where it started, then
+  fitted to what is there: if a parallel Taxiway (longer than it is wide) lies within 2 tiles of that centre line and
+  the strip touches or overlaps it along its length, the strip moves onto that Taxiway's centre line (so it extends
+  or doubles it instead of standing one tile off); and an end that stops inside, or one tile short of, a Taxiway
+  crossing its way is stretched across that Taxiway's full width (a clean junction).
 - **Stands** are 3 tiles deep and 2 / 3 / 4 wide (Small / Medium / Large); Holding Bays use the same footprints
   (`build.ts → FOOTPRINT`). Each opens on one side, its **facing**, onto the Taxiway tile right in front of the middle
   of that side. On placement the facing is chosen automatically: the side with a Taxiway in front, preferring the side
   away from its building. The footprint turns with the facing.
-- A **Contact Stand** is attached when it shares at least one full tile of edge with its Terminal or Cargo Hub, on any
-  side. Remote Stands stand free (an Unlockable), cost 75% of a Contact Stand and turn aircraft round 2× slower: a
-  stopgap, worse than a Contact Stand (lowered from 50% and 1.5× after the balance lab found them the one item that
-  won Runs on its own).
+- **One kind of Stand**, buildable anywhere, at one price per size. A Stand is **attached** when
+  it shares at least one full tile of edge with its Terminal or Cargo Hub (wings count), on any side: full-speed
+  Turnaround, and it moves with the building. Away from it, Turnarounds take 15% longer per tile of gap to the nearest
+  building of its kind (`layout.ts → standGap`: the larger of the gaps across and along, at least 1 when it doesn't
+  share an edge), at most twice as long (`simulation.ts → TIMINGS.standDistancePerTile`, `standDistanceMax`; ×2 with
+  no such building at all). Build Mode shows a Stand being placed away from its building in amber, with "6 tiles from
+  the Terminal: Turnaround +90%" on its label and in its checks, and outlines every built Stand away from its building
+  in amber with its "+90%". A Terminal or Cargo Hub can't be demolished while Stands are attached to it. (This
+  replaced Contact and Remote Stands: Remote Stands were an Unlockable at 75% of the price and 2× Turnaround; owners
+  got its 300 Air Miles back.)
 - Build Mode tools: Taxiway, Stands, Holding Bay, Runways, Buildings, Land, Move, Demolish. Tools with variants show
-  them as small tiles under the tools, grouped (Stands: Terminal / Cargo × Contact / Remote, each Small / Medium /
+  them as small tiles under the tools, grouped (Stands: Terminal / Cargo, each Small / Medium /
   Large; Holding Bays by size; Runways: new 09-27 or 18-36, Medium or Long, Grass strips, Lengthen; Buildings: main
   Terminal / Cargo Hub, wings and Support Buildings). Each tile has a top-down picture, its name and its price;
   tiles that are locked or cost more than the money left after pending changes are greyed out and can't be picked.
   After something is placed the cursor is free (nothing follows it) until the next tool or tile is picked; Demolish
   stays on so several things can be cleared in a row.
 - **Main buildings:** a whole Terminal (10 × 4 tiles) or Cargo Hub (7 × 4) can always be built, anywhere and as
-  many as wanted, standing alone and with no Unlockable (`build.ts → MAIN_BUILDING`). A wing (3 × 4, smaller) must
-  touch a building of its kind; it needs no Unlockable (the Terminal wing and Cargo Hub wing Unlockables were retired
+  many as wanted, standing alone and with no Unlockable (`build.ts → MAIN_BUILDING`). A wing (3 × 4, smaller) joins a
+  building of its kind it touches, or stands alone as a small building of its own (flagged in amber); it needs no Unlockable (the Terminal wing and Cargo Hub wing Unlockables were retired
   and their 400 Air Miles each refunded). Price 1,500 per tile. (The Second Terminal Unlockable was
   retired; owners get its 1,500 Air Miles back.)
-- **Runway end zones:** nothing (Taxiways included) may be built in the 4 tiles past each end of a Runway, across
-  its full width (`layout.ts → RUNWAY_END_CLEAR_TILES`); a new or lengthened Runway also needs its own end zones
-  clear. The zones may reach into land not bought yet. Build Mode shows them as red hatching.
+- **Runway end zones:** nothing (Taxiways included) may be built past each end of a Runway, across its full width,
+  as deep as the Runway is long: 4 tiles for a Grass strip (or any Short Runway), 8 for a Medium and 12 for a Long
+  Runway (`layout.ts → RUNWAY_END_CLEAR_TILES`); a new or lengthened Runway also needs its own end zones clear (a
+  Medium Runway lengthened to Long needs 12). The zones may reach into land not bought yet, or off the map. Build Mode
+  shows them as red hatching. Anything already standing in a zone when it grew (a save from before the zones were
+  deepened) stays and keeps working.
 - **Zoom and pan in Build Mode:** the wheel or a pinch zooms toward the cursor (from the whole map down to about 12
   tiles across); the right or middle mouse button, Shift-drag or two fingers move the map; the left button (or one
   finger) builds.
-- Build Mode: placements are checked (owned land, no overlap, Taxiway access, attachment, Runway end zones) and priced before they are
+- **Build freely, in any order:** nothing has to be connected first. A Taxiway may stand alone, joined to nothing; a
+  Stand or Holding Bay may go where no Taxiway runs past it yet; a wing may stand away from its building. Such
+  placements are allowed and only flagged in amber in the checks and the ghost ("Not joined to a Taxiway or Runway
+  yet", "No Taxiway in front yet: unused until one runs past it", "Stands alone"). Until it is connected a piece does
+  nothing: aircraft only use Stands and Holding Bays they can reach from a Runway and leave by, and the Schedule only
+  counts reachable Stands (`taxi.ts → reachableSpotsOf`), so a Stand planned ahead brings no flights yet. When a build
+  is confirmed, every Stand or Holding Bay with no Taxiway at its open side turns to open onto one if a Taxiway now
+  runs past another side with the same footprint (a square Medium spot any way; Small and Large ones the opposite
+  way) (`build.ts → faceSpots`).
+- Build Mode: placements are checked (owned land, no overlap, crossing no Runway, Runway end zones) and priced before they are
   confirmed; Demolish refunds what building the same thing again would cost (so removing and rebuilding is free); Move keeps a structure and re-checks it at the new place.
   Changes are pending until confirmed. Leaving Build Mode (switching to Overview or pressing Start Day) with pending
   changes asks: build them (if they can't be built, the reason shows and the Player stays), discard them, or keep
@@ -252,7 +278,8 @@ of the Day can be watched again. Tuning: `analysis.ts → ANALYSIS`.
   it shows exactly what happened. It plays at Normal (1.5 game minutes per real second), Slow (0.5) or Fast (4), with
   the flight strips, Tower panel, Waiting now and the overlay as they were (Alerts not shown, Emergency Actions do
   nothing), and stops at its end. Its bar shows the time, a progress line, what to watch for, and Pause/Play, the
-  speeds, Again and Back to report (Esc). Replays exist only for the Day just played, until its report is closed.
+  speeds, Again and Back to report (Esc). Replays exist only for the last Day played, from its Day report and from
+  Plan Mode's Last Day tab (the airfield shown as it was that Day), until the next Day starts or the page is reloaded.
 
 ## Low fuel and Mayday
 
@@ -275,7 +302,7 @@ of the Day can be watched again. Tuning: `analysis.ts → ANALYSIS`.
   second Medium Runway and a Large Stand costs about 148k instead of 188k.)
 - Daily Quota: 75% of the Day's Demand in Movements, 90% on the Sunday Boss Day.
 - **Plan Mode Overview** is a dashboard for the next Day, in tabs Overview · Build · Last Day (the Last Day tab shows
-  the previous Day's report, Summary and Details, again).
+  the previous Day's report again, the same as the Day report, replays included).
   - **Money Warnings** run across the top (`plan.ts → moneyWarnings`), worst first, each with an icon, what it costs
     in fees (Arrival + Departure Fees of the flights lost, at the typical fee of their size and Purpose), the fix and a
     button (Buy for an upgrade, else Build): the Quota can't be met (even a perfect Day — two Movements per arrival,
@@ -308,8 +335,15 @@ A reward for winning a Week that also steers the rest of the Run (`contracts.ts 
 
 - **When:** after the Boss Day of Weeks 1, 2 and 3 is won, and after every won Endless Week (not after the Week 4
   win itself). Before the next Plan Mode a "Week N won · pick an Airline Contract" screen shows **three** Contract
-  cards (icon, name, what it gives, a Trade-off or Growth badge, any catch in amber) and a **Skip** button worth
-  $10,000. Keys 1–3 pick a card, S skips. The pick is saved with the Run, so it waits after a reload.
+  cards (icon, name, what it gives, a Trade-off or Growth badge, any catch in amber), a **Reroll** button and a
+  **Skip** button worth $10,000. Keys 1–3 pick a card, R rerolls, S skips. The pick is saved with the Run, so it
+  waits after a reload.
+- **Reroll** (`contracts.ts → CONTRACT_RULES.reroll`): pays for three new Contracts in place of the offer. It costs
+  5,000 × 1.6^(Week won − 1 + rerolls already made of this offer), rounded to 2,500: 5,000, 7,500, 12,500, 20,000…
+  after Week 1; 7,500 to start after Week 2, 12,500 after Week 3 and on up through Endless (the bonuses grow with the
+  Week too). The count starts again with every new offer. It needs the money (no Debt). The new offer is drawn from
+  the Run Seed, the Week and the reroll's number (the same Run always rerolls to the same offers), by the same rules,
+  leaving out the Contracts just shown while at least three others are left.
 - **The offer** is drawn from the Run Seed and the Week (the same Run always gets the same offer). It never repeats
   a Contract already signed (Signing Bonus and Land Grant may come again), offers Night Mail only when a Runway is Lit
   or ILS, holds at most one Trade-off Contract, and offers Trade-off and Growth Contracts only once their Unlockable
@@ -396,7 +430,7 @@ A reward for winning a Week that also steers the rest of the Run (`contracts.ts 
   yellow lines across the drawn paving, with a red sign such as "09-27" beside them).
 - **Stands and Holding Bays** are concrete pads with a curved yellow lead-in from the lane in front, a stop bar and
   their number (or B1, B2…) at the open side left of the lead-in line; Stands have a red dashed outline, Holding Bays a
-  yellow one. Contact Stands at a Terminal get a jet bridge (light grey): a round rotunda on a column by the building,
+  yellow one. Stands attached to a Terminal get a jet bridge (light grey): a round rotunda on a column by the building,
   on the left of a parked aircraft, with a steel roof cap, a window band and a steel service stair down to the apron along
   the building; from it two telescoping tunnel sections, each with a window strip (the outer one, towards the
   aircraft, a little larger and sliding over the inner one, so the step between them shows), a drive bogie (two legs
@@ -503,13 +537,21 @@ A reward for winning a Week that also steers the rest of the Run (`contracts.ts 
   livery, with one spare aircraft of each, are built while the menus or Plan Mode are open, so an aircraft's first
   appearance in a Day doesn't stutter.
 - **Day report and Score Screen** open on a **Summary** tab and keep the full numbers on a **Details** tab. The Day
-  report's Summary shows the Quota result with Movements against the Quota as a bar, then three tiles (Net today with
-  the money now; Landed with how many diverted; Safety: Crashes and Incidents, or ✓), then **Where the Day went**: the
-  three worst Bottlenecks as cards (icon and title, minutes waited and Movements lost, a bar against the worst one, what
-  happened, the fix, and "▶ Watch hh:mm–hh:mm", which hides the report and plays the Replay) or "No Bottleneck", and
-  the Day's timeline: one column per 15 minutes from 05:00, stacked by cause in its colour (Stands amber, Runway teal,
-  closed red, Taxiway yellow, Incident violet; a legend with icons under it), each column replaying its slice (from 2
-  minutes before, for 19 minutes, over the whole airport) when clicked. The Details tab lists every Bottleneck first.
+  report's Summary shows the Quota result with Movements against the Quota as a bar, then **the Day's chart**, then
+  three tiles (Net today with the money now; Landed with how many diverted; Safety: Crashes and Incidents, or ✓), then
+  **Where the Day went** in short: the three worst Bottlenecks as small cards (icon and title, minutes waited and
+  Movements lost, the fix, and "▶ Watch hh:mm–hh:mm", which hides the report and plays the Replay), or "No
+  Bottleneck". The Details tab lists every Bottleneck in full (with a bar against the worst one and what happened),
+  then money, traffic, safety and the Run Seed. **The Day's chart** has one column per 15 minutes from 05:00 on a
+  shared time axis (hours under it): Movements as teal bars above, aircraft-minutes waited below, stacked by cause in
+  its colour (Stands amber, Runway teal, closed red, Taxiway yellow, Incident violet), Crashes ✖, Runway and Taxiway
+  Incidents ⚠, Maydays M and Diversions ↗ (not those the Player chose) marked at their minute in a band between
+  them, and red shading ("Runway blocked") over the times a Crash or Incident closed a Runway; the scale of each half is written at its
+  edge and a legend sits under it. Pointing at a column shows its numbers (Movements, waiting by cause, most aircraft
+  in Holding, what happened in it); clicking it replays that slice (from 2 minutes before, for 19 minutes, over the
+  whole airport). Plan Mode's **Last Day** tab shows the very same report. The analysis behind it is saved with the
+  Run for the last Day only; replays need the Day's recording, which lives as long as the page (after a reload the
+  chart and Bottlenecks stay, without Watch buttons).
   Under both tabs the next Day
   with its Twists and the button to plan it. Details lists money (fees, the part Airline Contracts added, Upkeep, net), traffic (landed by Purpose,
   diversions by reason, parked overnight, busiest hour), every Crash and Incident with its time, and the Run Seed. The

@@ -190,6 +190,15 @@ function runwayAccess(layout: AirportLayout, runway: Runway, index: number): Run
   return { index, runway, vertical, holdPoint: first, runwayExit: last, connectors: meets };
 }
 
+const reachableCache = new WeakMap<AirportLayout, ReadonlySet<string>>();
+
+/** Stands and Holding Bays aircraft can reach from a Runway and leave by (cached per layout). */
+export function reachableSpotsOf(layout: AirportLayout): ReadonlySet<string> {
+  let spots = reachableCache.get(layout);
+  if (!spots) reachableCache.set(layout, (spots = layout.runways.length ? buildTaxiNetwork(layout).reachableSpots : new Set()));
+  return spots;
+}
+
 export function buildTaxiNetwork(layout: AirportLayout): TaxiNetwork {
   if (!layout.runways[0]) throw new Error('A layout needs a Runway');
   const tiles = new Set<string>();

@@ -116,8 +116,11 @@ export function loadMeta(store: KeyValueStore): MetaState {
 /** Boosts the game no longer has (Lower Crash Fines went with the fines): their Air Miles come back. */
 const RETIRED_BOOSTS = ['lowerCrashFines'];
 
-/** Unlockables the game no longer has (a second Terminal is now always buildable), with what they cost. */
-const RETIRED_UNLOCKS: Record<string, number> = { secondTerminal: 1_500, grassStrip: 300, terminalWing: 400, cargoWing: 400 };
+/**
+ * Unlockables the game no longer has, with what they cost: a second Terminal, Grass strips and wings are always
+ * buildable, and every Stand may now stand away from its building (Remote Stands).
+ */
+const RETIRED_UNLOCKS: Record<string, number> = { secondTerminal: 1_500, grassStrip: 300, terminalWing: 400, cargoWing: 400, remoteStands: 300 };
 
 function refundRetiredBoosts(meta: MetaState): MetaState {
   const boosts: Record<string, number> = { ...meta.boosts };

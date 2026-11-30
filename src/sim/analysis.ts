@@ -51,6 +51,8 @@ export interface DayTally {
   readonly buckets: Array<Record<WaitCause, number>>;
   /** Most aircraft in Holding at once, per slice. */
   readonly holdingPeak: number[];
+  /** Movements (landings and takeoffs) per slice. */
+  readonly movements: number[];
   /** Aircraft-minutes waited for a kind of Stand ("terminal:medium"), per slice. */
   readonly standGroups: Map<string, number[]>;
   /** Aircraft-minutes waited for (`runway`) or in front of a closed (`closed`) Runway, by Runway index, per slice. */
@@ -90,7 +92,7 @@ const add = <K>(map: Map<K, number[]>, key: K, bucket: number, minutes: number) 
 
 export function createTally(sim: Simulation): DayTally {
   return {
-    buckets: [], holdingPeak: [], standGroups: new Map(), runwayWait: new Map(), closedWait: new Map(), tiles: [], flights: new Map(),
+    buckets: [], holdingPeak: [], movements: [], standGroups: new Map(), runwayWait: new Map(), closedWait: new Map(), tiles: [], flights: new Map(),
     runwayBusy: sim.layout.runways.map(() => 0), operatingMinutes: 0, heat: new Map(), now: { holding: 0, samples: [] },
     moments: [], calledOut: new Map(), holdingStep: 0,
   };
@@ -126,6 +128,7 @@ export function tallyStep(t: DayTally, prev: Simulation, next: Simulation): void
   }
   const holding = next.flights.filter((f) => f.phase === 'holding').length;
   t.holdingPeak[b] = Math.max(t.holdingPeak[b] ?? 0, holding);
+  t.movements[b] = (t.movements[b] ?? 0) + (next.movements - prev.movements);
   if (now >= HOURS.operationsStart) {
     t.operatingMinutes += STEP_MINUTES;
     next.layout.runways.forEach((_, i) => {
@@ -255,9 +258,23 @@ export interface Bottleneck {
   readonly worst: ReplayWindow;
 }
 
+/** Something to mark on the Day's timeline. */
+export interface TimelineMarker {
+  readonly minute: number;
+  readonly kind: 'crash' | 'incident' | 'taxiIncident' | 'mayday' | 'diversion';
+  /** e.g. "Taxiway Incident: EW 231". */
+  readonly text: string;
+}
+
 export interface DayAnalysis {
   /** Worst first. */
   readonly bottlenecks: readonly Bottleneck[];
+  /** Movements per slice of the Day (from 05:00, ANALYSIS.bucketMinutes long). */
+  readonly movements: readonly number[];
+  /** Crashes, Incidents, Maydays and Diversions (the Player's own excepted), in time order. */
+  readonly markers: readonly TimelineMarker[];
+  /** When a Runway was closed by a Crash or Incident (minutes; overlapping ones merged). */
+  readonly closures: ReadonlyArray<{ readonly from: number; readonly to: number }>;
   /** Aircraft-minutes waited per cause, per slice of the Day (from 05:00, ANALYSIS.bucketMinutes long). */
   readonly timeline: ReadonlyArray<Readonly<Record<WaitCause, number>>>;
   /** Most aircraft in Holding at once, per slice. */
@@ -384,11 +401,33 @@ export function analyseDay(t: DayTally, sim: Simulation): DayAnalysis {
   }
   const weight = (b: Bottleneck) => b.waitedMinutes + b.movementsLost * 30;
   const bottlenecks = out.filter((b) => b.waitedMinutes >= ANALYSIS.minListedMinutes || b.movementsLost > 0).sort((a, b) => weight(b) - weight(a));
-  const timeline = Array.from({ length: t.buckets.length }, (_, i) => t.buckets[i] ?? zero());
+  const slices = Math.max(t.buckets.length, t.movements.length);
+  const timeline = Array.from({ length: slices }, (_, i) => t.buckets[i] ?? zero());
+  const callsign = (id: string) => byId.get(id)?.callsign ?? id;
+  const NAMES = { crash: 'Crash', incident: 'Runway Incident', taxiIncident: 'Taxiway Incident', mayday: 'Mayday', diversion: 'Diverted' } as const;
+  const markers: TimelineMarker[] = [];
+  const closed: Array<{ from: number; to: number }> = [];
+  for (const e of sim.events) {
+    if (e.kind === 'diversion' && (e.reason === 'manual' || e.reason === 'lowFuel')) continue;
+    if (e.kind === 'crash' || e.kind === 'incident' || e.kind === 'taxiIncident' || e.kind === 'mayday' || e.kind === 'diversion') {
+      markers.push({ minute: e.minute, kind: e.kind, text: `${NAMES[e.kind]}: ${callsign(e.flightId)}` });
+    }
+    if ((e.kind === 'crash' || e.kind === 'incident') && e.blockedUntil !== undefined) closed.push({ from: e.minute, to: e.blockedUntil });
+  }
+  closed.sort((a, b) => a.from - b.from);
+  const closures: Array<{ from: number; to: number }> = [];
+  for (const c of closed) {
+    const last = closures[closures.length - 1];
+    if (last && c.from <= last.to) last.to = Math.max(last.to, c.to);
+    else closures.push({ ...c });
+  }
   return {
     bottlenecks,
+    movements: Array.from({ length: slices }, (_, i) => t.movements[i] ?? 0),
+    markers: markers.sort((a, b) => a.minute - b.minute),
+    closures,
     timeline,
-    holdingPeak: Array.from({ length: t.buckets.length }, (_, i) => t.holdingPeak[i] ?? 0),
+    holdingPeak: Array.from({ length: slices }, (_, i) => t.holdingPeak[i] ?? 0),
     totalWaitedMinutes: timeline.reduce((n, r) => n + WAIT_CAUSES.reduce((m, c) => m + r[c], 0), 0),
     runwayUse: t.runwayBusy.map((m) => (t.operatingMinutes ? m / t.operatingMinutes : 0)),
   };

@@ -2,11 +2,12 @@ import { worldBounds } from '../render/bounds';
 import { AirportView } from '../render/view';
 import {
   applyChange, BUILD_COSTS, MAIN_BUILDING, checkChange, confirmBuild, lengthened, newBuilding, newHoldingBay, newRunway, newStand, nextPlotPrice, openBuild, placeSpot,
-  priceOf, ROLE_NAME, pendingTotal, structureAt, taxiwayFromDrag, undoPending, type BuildSession, type Change, type PlacementCheck,
+  priceOf, ROLE_NAME, pendingTotal, snappedTaxiway, structureAt, undoPending, type BuildSession, type Change, type PlacementCheck,
 } from '../sim/build';
-import { runwayEndZones, spotEntry, WORLD, type RunwayLength, type SizeClass, type Stand, type Structure, type SupportRole, type TileRect } from '../sim/layout';
+import { runwayEndZones, spotEntry, standGap, WORLD, type RunwayLength, type SizeClass, type Stand, type Structure, type SupportRole, type TileRect } from '../sim/layout';
 import type { RunState } from '../sim/run';
 import type { UnlockableId } from '../sim/meta';
+import { standDistanceFactor } from '../sim/simulation';
 import type { Tile } from '../sim/taxi';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -19,12 +20,12 @@ const TOOLS: ReadonlyArray<readonly [Tool, string, string]> = [
 ];
 const HINT: Record<Tool, string> = {
   taxiway: 'Drag on the map to draw a Taxiway.',
-  stand: 'Click to place a Stand (top-left at the cursor).',
+  stand: 'Click to place a Stand (top-left at the cursor). Touching its building it works at full speed; away from it the outline turns amber and Turnarounds take 15% longer per tile of gap (at most twice as long).',
   holdingBay: 'Click to place a Holding Bay (top-left at the cursor).',
   runway: 'Click to place a new Runway (paved: Medium or Long; Grass strip: Short, Small aircraft, daylight), or pick “Lengthen” and click the end of a paved Runway to grow it on that side.',
   building: 'Click to place a building (top-left at the cursor).',
   land: 'Click a dimmed Land Plot next to your land to buy it.',
-  move: 'Click a building, Holding Bay or Remote Stand, then click where it should go. Free.',
+  move: 'Click a building, Stand or Holding Bay, then click where it should go (a building takes its Stands along). Free.',
   demolish: 'Click something to demolish it. You get back what building it again would cost.',
 };
 
@@ -36,7 +37,7 @@ const SUPPORT_ROLES = ['rampAgentStation', 'adminOffice', 'airlineOffice', 'fire
 
 /** The options a tool places with; each variant tile sets some of them. */
 interface BuildOptions {
-  size: SizeClass; placement: Stand['placement']; serves: Stand['serves'];
+  size: SizeClass; serves: Stand['serves'];
   length: RunwayLength; orientation: 'horizontal' | 'vertical'; runwayAction: 'new' | 'lengthen'; building: Building; surface: 'asphalt' | 'grass';
 }
 
@@ -59,11 +60,11 @@ const plane = (cx: number, cy: number, k: number, color = '#dfe8e4') =>
   `<path fill="${color}" d="M${cx} ${cy - 6 * k}l${1 * k} ${3 * k}l${5 * k} ${3 * k}v${1.2 * k}l${-5 * k} ${-1.2 * k}l${-0.4 * k} ${3 * k}l${1.8 * k} ${1.4 * k}v${0.8 * k}l${-2.4 * k} ${-0.6 * k}l${-2.4 * k} ${0.6 * k}v${-0.8 * k}l${1.8 * k} ${-1.4 * k}l${-0.4 * k} ${-3 * k}l${-5 * k} ${1.2 * k}v${-1.2 * k}l${5 * k} ${-3 * k}z"/>`;
 const SIZE_K: Record<SizeClass, number> = { small: 0.75, medium: 1, large: 1.3 };
 const SIZE_W: Record<SizeClass, number> = { small: 12, medium: 17, large: 22 };
-function spotIcon(size: SizeClass, kind: 'stand' | 'holdingBay', placement: Stand['placement'] = 'contact', serves: Stand['serves'] = 'terminal'): string {
+function spotIcon(size: SizeClass, kind: 'stand' | 'holdingBay', serves: Stand['serves'] = 'terminal'): string {
   const w = SIZE_W[size];
   const x = 16 - w / 2;
   const building = serves === 'terminal' ? '#4d6f8c' : '#8c6f3e';
-  return svg(`${kind === 'stand' && placement === 'contact' ? `<rect x="2" y="1" width="28" height="5" rx="1" fill="${building}"/>` : ''}
+  return svg(`${kind === 'stand' ? `<rect x="2" y="1" width="28" height="5" rx="1" fill="${building}"/>` : ''}
     <rect x="${x}" y="7" width="${w}" height="15" rx="1" fill="#1d2a26" stroke="${kind === 'holdingBay' ? '#7fa89a' : '#f0d24a'}" stroke-width="0.8" ${kind === 'holdingBay' ? 'stroke-dasharray="2 1.5"' : ''}/>
     ${plane(16, 14.5, SIZE_K[size])}`);
 }
@@ -114,11 +115,11 @@ export async function mountBuildMode(root: HTMLElement, run: RunState, handlers:
   /** The tool whose variants the picker shows (the last one picked). */
   let shown: Tool = 'taxiway';
   const opt: BuildOptions = {
-    size: 'medium', placement: 'contact', serves: 'terminal',
+    size: 'medium', serves: 'terminal',
     length: 'medium', orientation: 'horizontal', runwayAction: 'new', building: 'terminalWing', surface: 'asphalt',
   };
   /** Which variant tile of each tool was picked last. */
-  const picked: Partial<Record<Tool, string>> = { stand: 'stand-contact-terminal-medium', holdingBay: 'bay-medium', runway: 'runway-medium-h', building: 'terminalWing' };
+  const picked: Partial<Record<Tool, string>> = { stand: 'stand-terminal-medium', holdingBay: 'bay-medium', runway: 'runway-medium-h', building: 'terminalWing' };
 
   /** The variant tiles a tool offers, priced for the layout as it is with the pending changes. */
   const variantsOf = (t: Tool): Variant[] => {
@@ -127,17 +128,15 @@ export async function mountBuildMode(root: HTMLElement, run: RunState, handlers:
     switch (t) {
       case 'stand': {
         const out: Variant[] = [];
-        for (const placement of ['contact', 'remote'] as const) {
-          for (const serves of ['terminal', 'cargoHub'] as const) {
-            for (const size of ['small', 'medium', 'large'] as const) {
-              const st = newStand(session, at, size, placement, serves);
-              out.push({
-                id: `stand-${placement}-${serves}-${size}`,
-                group: `${serves === 'terminal' ? 'Terminal' : 'Cargo'} · ${placement === 'contact' ? 'Contact' : 'Remote'}`, label: SIZE_NAME[size],
-                icon: spotIcon(size, 'stand', placement, serves), price: price(st), unlock: placement === 'remote' ? 'remoteStands' : null,
-                set: { size, placement, serves },
-              });
-            }
+        for (const serves of ['terminal', 'cargoHub'] as const) {
+          for (const size of ['small', 'medium', 'large'] as const) {
+            const st = newStand(session, at, size, serves);
+            out.push({
+              id: `stand-${serves}-${size}`,
+              group: serves === 'terminal' ? 'Terminal Stands' : 'Cargo Stands', label: SIZE_NAME[size],
+              icon: spotIcon(size, 'stand', serves), price: price(st), unlock: null,
+              set: { size, serves },
+            });
           }
         }
         return out;
@@ -220,7 +219,10 @@ export async function mountBuildMode(root: HTMLElement, run: RunState, handlers:
         unowned.push({ x: px * WORLD.plotW, y: py * WORLD.plotH, w: WORLD.plotW, h: WORLD.plotH });
       }
     }
-    view.setOverlay(worldBounds, { w: WORLD.plotW, h: WORLD.plotH }, unowned, `Land Plot · ${money(nextPlotPrice(session))}`, session.layout.runways.flatMap(runwayEndZones));
+    // Stands away from their building, in amber with how much slower they turn aircraft round
+    const marks = session.layout.stands.filter((st) => standGap(session.layout, st) > 0)
+      .map((st) => ({ r: st as TileRect, label: `+${Math.round((standDistanceFactor(session.layout, st) - 1) * 100)}%` }));
+    view.setOverlay(worldBounds, { w: WORLD.plotW, h: WORLD.plotH }, unowned, `Land Plot · ${money(nextPlotPrice(session))}`, session.layout.runways.flatMap(runwayEndZones), marks);
   };
   const redraw = () => {
     view.setLayout(session.layout);
@@ -241,10 +243,13 @@ export async function mountBuildMode(root: HTMLElement, run: RunState, handlers:
       const e = spotEntry(spot);
       leadIn = { from: [e.x + 0.5, e.y + 0.5], to: [spot.x + spot.w / 2, spot.y + spot.h / 2] };
     }
-    view.setGhost(candidate.rects, candidate.change.kind !== 'remove' && candidate.check.ok, leadIn, moving);
+    const fits = candidate.change.kind !== 'remove' && candidate.check.ok;
+    view.setGhost(candidate.rects, fits && candidate.check.items.some((i) => i.warn) ? 'warn' : fits, leadIn, moving);
     const c = candidate.check;
     const r0 = candidate.rects[0]!;
-    ghostLabel.textContent = `${c.label} · ${c.cost < 0 ? `refund ${money(-c.cost)}` : money(c.cost)}${c.upkeep ? ` · ${c.upkeep > 0 ? '+' : '−'}${money(Math.abs(c.upkeep))}/Day` : ''}`;
+    const warn = c.ok ? c.items.find((i) => i.warn) : undefined;
+    ghostLabel.textContent = `${c.label} · ${c.cost < 0 ? `refund ${money(-c.cost)}` : money(c.cost)}${c.upkeep ? ` · ${c.upkeep > 0 ? '+' : '−'}${money(Math.abs(c.upkeep))}/Day` : ''}${warn ? ` · ${warn.label}` : ''}`;
+    ghostLabel.classList.toggle('warn', !!warn);
     const at = view.screenOf(r0.x, r0.y);
     ghostLabel.style.left = `${Math.max(0, at.x)}px`;
     ghostLabel.style.top = `${Math.max(0, at.y - 18)}px`;
@@ -254,7 +259,7 @@ export async function mountBuildMode(root: HTMLElement, run: RunState, handlers:
     const c = candidate;
     side.querySelector('.candidate')!.innerHTML = c
       ? `<p><b>${esc(c.check.label)}</b> · ${c.check.cost < 0 ? `refund ${money(-c.check.cost)}` : money(c.check.cost)}${c.check.upkeep ? ` · Upkeep ${c.check.upkeep > 0 ? '+' : '−'}${money(Math.abs(c.check.upkeep))}/Day` : ''}</p>
-         <ul class="checks">${c.check.items.map((i) => `<li class="${i.ok ? 'ok' : 'bad'}">${i.ok ? '✓' : '✗'} ${esc(i.label)}</li>`).join('')}</ul>`
+         <ul class="checks">${c.check.items.map((i) => `<li class="${i.warn ? 'warn' : i.ok ? 'ok' : 'bad'}">${i.warn ? '◐' : i.ok ? '✓' : '✗'} ${esc(i.label)}</li>`).join('')}</ul>`
       : `<p class="empty">${moving ? 'Click where it should go. Esc cancels.' : tool ? HINT[tool] : 'Pick what to build next: a tool, a tile or its key.'}</p>`;
     side.querySelector('.pending')!.innerHTML = session.pending.map((p) => `<li>${esc(p.label)} <span>${p.cost < 0 ? `+${money(-p.cost)}` : money(p.cost)}</span></li>`).join('') || '<li class="empty">Nothing yet</li>';
     const total = pendingTotal(session);
@@ -313,11 +318,12 @@ export async function mountBuildMode(root: HTMLElement, run: RunState, handlers:
     switch (tool) {
       case null: return null;
       case 'taxiway': {
-        const s = taxiwayFromDrag(dragFrom ?? t, t);
+        // fitted to the Taxiways already there; before the drag starts, a one-tile preview under the cursor
+        const s = snappedTaxiway(session.layout, dragFrom ?? t, t);
         return { change: { kind: 'add', structure: s }, rects: [s] };
       }
       case 'stand': {
-        const s = newStand(session, t, opt.size, opt.placement, opt.serves);
+        const s = newStand(session, t, opt.size, opt.serves);
         return { change: { kind: 'add', structure: s }, rects: [s] };
       }
       case 'holdingBay': {
@@ -351,7 +357,7 @@ export async function mountBuildMode(root: HTMLElement, run: RunState, handlers:
       case 'move': {
         if (!moving) return null;
         const to = (moving.kind === 'stand'
-          ? { ...moving, ...placeSpot(session.layout, t, moving.size, moving.placement === 'contact' ? moving.serves : undefined) }
+          ? { ...moving, ...placeSpot(session.layout, t, moving.size, moving.serves) }
           : moving.kind === 'holdingBay'
             ? { ...moving, ...placeSpot(session.layout, t, moving.size) }
             : { ...moving, x: t.x, y: t.y }) as Structure;
@@ -442,7 +448,7 @@ export async function mountBuildMode(root: HTMLElement, run: RunState, handlers:
       drawGhost();
       return;
     }
-    if (tool && (tool !== 'taxiway' || dragFrom)) update(toTile(e));
+    if (tool) update(toTile(e));
   });
   const finish = (e: PointerEvent) => {
     pointers.delete(e.pointerId);

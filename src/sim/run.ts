@@ -9,8 +9,9 @@ import { FAMILIES, describeTwist, simulationEffects, twistsFor, type Twist } fro
 import { createRandom } from './random';
 import { emptyMeta, modifiersFrom, type MetaState, type RunModifiers } from './meta';
 import { AIRCRAFT_TYPES } from './aircraft';
-import { CONTRACT_RULES, contractDef, contractEffects, feeBonus, offerContracts, turnaroundBonus, type ContractRef } from './contracts';
+import { CONTRACT_RULES, contractDef, contractEffects, feeBonus, offerContracts, rerollPrice, turnaroundBonus, type ContractRef } from './contracts';
 import { HOURS, TIMINGS, acknowledgeAlert, type DiversionReason, carryOver, createSimulation, daySettled, finishDay, stepSimulation, type ScheduledFlight, type Simulation } from './simulation';
+import type { DayAnalysis } from './analysis';
 
 export interface LandPlot {
   readonly px: number;
@@ -62,6 +63,8 @@ export interface DayReport {
   readonly contractFees?: number;
   /** Crashes and Incidents, in order. */
   readonly highlights: readonly DayHighlight[];
+  /** Where the Day went (Bottlenecks, the timeline): kept for the last Day played only, to keep saves small. */
+  readonly analysis?: DayAnalysis;
 }
 
 export interface DayHighlight {
@@ -114,6 +117,8 @@ export interface RunState {
   readonly contracts?: readonly ContractRef[];
   /** Contracts to pick from after winning a Week (the pick comes before the next Plan Mode). */
   readonly contractOffer?: readonly ContractRef[] | null;
+  /** Rerolls made of the Contract offer now open (0 or unset: none). */
+  readonly contractRerolls?: number;
   /** Land Plots the Player may still buy for free (Land Grant). */
   readonly freePlots?: number;
 }
@@ -193,16 +198,24 @@ function structureUpkeep(s: Structure): number {
       return UPKEEP.holdingBay[s.size];
     case 'supportBuilding':
       return UPKEEP.supportBuilding;
-    case 'taxiway':
-      return UPKEEP.taxiwayPerTile * s.w * s.h;
     default:
-      return 0;
+      return 0; // Taxiways: by tile, below
   }
+}
+
+/** Tiles of Taxiway on the layout, each counted once where Taxiways overlap. */
+function taxiwayTiles(run: RunState): number {
+  const tiles = new Set<number>();
+  for (const s of run.layout.structures) {
+    if (s.kind !== 'taxiway') continue;
+    for (let y = s.y; y < s.y + s.h; y++) for (let x = s.x; x < s.x + s.w; x++) tiles.add(y * 4096 + x);
+  }
+  return tiles.size;
 }
 
 export function upkeep(run: RunState): number {
   const modules = Object.values(run.towerModules).reduce((n, level) => n + Math.max(0, level - 1), 0);
-  const total = run.layout.structures.reduce((n, s) => n + structureUpkeep(s), 0) +
+  const total = run.layout.structures.reduce((n, s) => n + structureUpkeep(s), 0) + taxiwayTiles(run) * UPKEEP.taxiwayPerTile +
     modules * UPKEEP.towerModuleLevel +
     run.fireRescueLevel * UPKEEP.fireRescueLevel;
   return Math.round(total * (run.modifiers?.upkeepFactor ?? 1));
@@ -328,7 +341,7 @@ export function startLiveDay(run: RunState): Simulation {
 }
 
 /** At 24:00: pay Upkeep, check the Daily Quota and move to the next Day (or end the Run). */
-export function endDay(run: RunState, sim: Simulation): RunState {
+export function endDay(run: RunState, sim: Simulation, analysis?: DayAnalysis): RunState {
   const quota = dayPlan(run).quota;
   const quotaMet = sim.movements >= quota;
   const endOfWeek = run.weekday === 6;
@@ -350,6 +363,7 @@ export function endDay(run: RunState, sim: Simulation): RunState {
     crashes: sim.crashes, diversions: sim.diversions, quotaMet, moneyAfter: money, net: sim.fees - cost - penalties,
     landed, diversionsByReason, busiestHour: sim.movementsByHour.indexOf(Math.max(...sim.movementsByHour)), highlights,
     ...(sim.contractFees ? { contractFees: sim.contractFees } : {}),
+    ...(analysis ? { analysis } : {}),
   };
   const won = quotaMet && !run.endless && endOfWeek && run.week === WEEKS_TO_WIN;
   // A won Week (but not the last of the four) earns a pick of Airline Contracts
@@ -381,9 +395,32 @@ export function endDay(run: RunState, sim: Simulation): RunState {
       largeLandings: run.stats.largeLandings + sim.flights.filter((f) =>
         AIRCRAFT_TYPES[f.type].size === 'large' && f.landedSeq > 0 && f.phase !== 'holding' && f.phase !== 'landing' && f.phase !== 'crashed' && f.phase !== 'diverted').length,
     },
-    history: [...run.history, report],
+    // only the newest Day keeps its analysis
+    history: [...run.history.map(({ analysis: _dropped, ...older }) => older), report],
     contractOffer: offer && offer.length ? offer : null,
+    contractRerolls: 0,
   };
+}
+
+/** The Week whose win the open Contract offer rewards. */
+const offerWeek = (run: RunState) => run.history[run.history.length - 1]?.week ?? Math.max(1, run.week - 1);
+
+/** What rerolling the open Contract offer costs now (null: no offer open). */
+export function contractRerollPrice(run: RunState): number | null {
+  return run.contractOffer ? rerollPrice(offerWeek(run), run.contractRerolls ?? 0) : null;
+}
+
+/** Pays for three new Contracts in place of the offer (none of the ones shown, while there are enough others). */
+export function rerollContracts(run: RunState): RunState {
+  const price = contractRerollPrice(run);
+  if (price === null) throw new Error('No Contract offer to reroll');
+  if (run.money < price) throw new Error('Not enough money to reroll');
+  const rerolls = (run.contractRerolls ?? 0) + 1;
+  const offer = offerContracts({
+    seed: run.seed, week: offerWeek(run), reroll: rerolls, exclude: run.contractOffer ?? [], signed: run.contracts ?? [],
+    unlocks: run.modifiers.unlocks, hasLitRunway: run.layout.runways.some((r) => r.surface === 'lit' || r.surface === 'ils'),
+  });
+  return { ...run, money: run.money - price, contractOffer: offer, contractRerolls: rerolls, stats: { ...run.stats, spending: run.stats.spending + price } };
 }
 
 /** Signs one of the Contracts on offer: its one-off money or free Land Plot now, its traffic and fees from the next Day. */

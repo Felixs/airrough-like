@@ -2,10 +2,11 @@
  * Build Mode: a session of pending placements on top of the Run's layout, validated with a checks list,
  * paid for and applied on Confirm. The simulation routes on the new layout from the next Day.
  */
-import { airportSurface, createLayout, runwayEndZones, sharesEdge, spotEntry, WORLD, type Facing, type AirportLayout, type HoldingBay, type Runway, type RunwayLength, type SizeClass, type Stand, type Structure, type SupportBuilding, type SupportRole, type TileRect } from './layout';
+import { airportSurface, createLayout, RUNWAY_END_CLEAR_TILES, runwayEndZones, sharesEdge, standGap, spotEntry, WORLD, type Facing, type AirportLayout, type HoldingBay, type Runway, type RunwayLength, type SizeClass, type Stand, type Structure, type SupportBuilding, type SupportRole, type TileRect } from './layout';
 import { UPKEEP, type LandPlot, type RunState } from './run';
 import { AIRCRAFT_TYPES, sizeRank } from './aircraft';
 import { unlockableName, type UnlockableId } from './meta';
+import { standDistanceFactor } from './simulation';
 import type { Tile } from './taxi';
 
 /** Prices *(first guess)*. */
@@ -15,7 +16,6 @@ export const BUILD_COSTS = {
   /** Taxiways have one width that fits every aircraft. */
   taxiwayWidth: 3,
   stand: { small: 8_000, medium: 16_000, large: 36_000 },
-  remoteStandFactor: 0.75,
   holdingBay: { small: 4_000, medium: 8_000, large: 16_000 },
   runway: { short: 30_000, medium: 80_000, long: 160_000 },
   runwayTiles: { short: 24, medium: 36, long: 48 },
@@ -66,6 +66,17 @@ export interface BuildSession {
 export interface Check {
   readonly label: string;
   readonly ok: boolean;
+  /** Fine, but worth knowing (shown in amber), e.g. a Stand away from its building. */
+  readonly warn?: boolean;
+}
+
+/** "6 tiles from the Terminal: Turnaround +90%" (or "No Terminal: Turnaround +100%"). */
+export function standDistanceLabel(layout: AirportLayout, s: Stand): string {
+  const gap = standGap(layout, s);
+  const building = s.serves === 'terminal' ? 'Terminal' : 'Cargo Hub';
+  const slower = `Turnaround +${Math.round((standDistanceFactor(layout, s) - 1) * 100)}%`;
+  if (gap === 0) return `Attached to the ${building}`;
+  return Number.isFinite(gap) ? `${gap} tile${gap === 1 ? '' : 's'} from the ${building}: ${slower}` : `No ${building}: ${slower}`;
 }
 
 export interface PlacementCheck {
@@ -87,6 +98,59 @@ export function taxiwayFromDrag(from: Tile, to: Tile): Structure {
   return vertical
     ? { kind: 'taxiway', x: from.x - half, y: Math.min(from.y, to.y), w: BUILD_COSTS.taxiwayWidth, h: Math.abs(to.y - from.y) + 1 }
     : { kind: 'taxiway', x: Math.min(from.x, to.x), y: from.y - half, w: Math.abs(to.x - from.x) + 1, h: BUILD_COSTS.taxiwayWidth };
+}
+
+/**
+ * The Taxiway Build Mode draws for a drag: as taxiwayFromDrag, then fitted to the Taxiways already there, so strips
+ * join cleanly without the Player having to hit the exact middle row. Its centre line moves onto a parallel Taxiway
+ * whose centre line is up to TAXIWAY_SNAP_TILES away and that it touches or overlaps along its length; an end that
+ * stops inside, or one tile short of, a Taxiway crossing its way is stretched across that Taxiway's full width.
+ */
+export function snappedTaxiway(layout: AirportLayout, from: Tile, to: Tile): Structure {
+  const W = BUILD_COSTS.taxiwayWidth;
+  const half = Math.floor(W / 2);
+  const vertical = Math.abs(to.y - from.y) >= Math.abs(to.x - from.x);
+  // along: the drag's axis; across: the other one
+  const along = (t: Tile) => (vertical ? t.y : t.x);
+  let centre = vertical ? from.x : from.y;
+  let lo = Math.min(along(from), along(to));
+  let hi = Math.max(along(from), along(to));
+  const strips = layout.structures.filter((o): o is Extract<Structure, { kind: 'taxiway' }> => o.kind === 'taxiway');
+  // a square piece (a short connector) runs neither way, so it is left alone
+  const runsAlong = (o: TileRect) => (vertical ? o.w === W && o.h > W : o.h === W && o.w > W);
+  const runsAcross = (o: TileRect) => (vertical ? o.h === W && o.w > W : o.w === W && o.h > W);
+  const span = (o: TileRect) => (vertical ? [o.y, o.y + o.h - 1] : [o.x, o.x + o.w - 1]) as [number, number];
+  const acrossSpan = (o: TileRect) => (vertical ? [o.x, o.x + o.w - 1] : [o.y, o.y + o.h - 1]) as [number, number];
+  // 1. onto a parallel Taxiway's centre line
+  let best: number | null = null;
+  for (const o of strips.filter(runsAlong)) {
+    const c = acrossSpan(o)[0] + half;
+    const [a, b] = span(o);
+    if (Math.abs(c - centre) > TAXIWAY_SNAP_TILES || a > hi + 1 || b < lo - 1) continue;
+    if (best === null || Math.abs(c - centre) < Math.abs(best - centre)) best = c;
+  }
+  if (best !== null) centre = best;
+  // 2. ends across a crossing Taxiway's full width
+  for (const o of strips.filter(runsAcross)) {
+    // it must run across our centre line, and its rows (or columns) are what our end stretches across
+    if (centre < (vertical ? o.x : o.y) || centre > (vertical ? o.x + o.w - 1 : o.y + o.h - 1)) continue;
+    const [a, b] = span(o);
+    if (lo >= a && lo <= b + 1) lo = Math.min(lo, a);
+    if (hi >= a - 1 && hi <= b) hi = Math.max(hi, b);
+  }
+  return vertical
+    ? { kind: 'taxiway', x: centre - half, y: lo, w: W, h: hi - lo + 1 }
+    : { kind: 'taxiway', x: lo, y: centre - half, w: hi - lo + 1, h: W };
+}
+
+/** How far (in tiles) a dragged Taxiway's centre line moves to line up with a parallel one. */
+export const TAXIWAY_SNAP_TILES = 2;
+
+/** Tiles of a Taxiway not already Taxiway on the layout: what building it costs (painting over Taxiway is free). */
+export function newTaxiwayTiles(layout: AirportLayout, t: TileRect): number {
+  let n = 0;
+  for (let y = t.y; y < t.y + t.h; y++) for (let x = t.x; x < t.x + t.w; x++) if (!isTaxiwayAt(layout, { x, y })) n++;
+  return n;
 }
 
 const overlaps = (a: TileRect, b: TileRect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -140,8 +204,31 @@ function nextId(layout: AirportLayout, prefix: string, numeric: boolean): string
   }
 }
 
-/** A new Stand with its top-left tile at `at`. Contact Stands get the building's numbering (1, 2… / C1, C2…), Remote ones R1, R2… */
+/** A new Stand with its top-left tile at `at`, numbered for its building (1, 2… / C1, C2…). */
 const FACINGS: readonly Facing[] = ['south', 'north', 'east', 'west'];
+
+/** The same footprint opening another way (same size on the map) onto a Taxiway: for a spot planned before its Taxiway. */
+function otherFacings(layout: AirportLayout, s: TileRect & { readonly facing?: Facing }): Facing[] {
+  const across = (f: Facing) => f === 'south' || f === 'north';
+  return FACINGS.filter((f) => f !== (s.facing ?? 'south') &&
+    (s.w === s.h || across(f) === across(s.facing ?? 'south')) && isTaxiwayAt(layout, spotEntry({ ...s, facing: f })));
+}
+
+/**
+ * Stands and Holding Bays planned before their Taxiway turn to open onto one once it is there (only ways that keep
+ * the same footprint: a square Stand any way, the others the opposite way). Done when the build is confirmed.
+ */
+export function faceSpots(layout: AirportLayout): AirportLayout {
+  let changed = false;
+  const structures = layout.structures.map((s) => {
+    if ((s.kind !== 'stand' && s.kind !== 'holdingBay') || isTaxiwayAt(layout, spotEntry(s))) return s;
+    const facing = otherFacings(layout, s)[0];
+    if (!facing) return s;
+    changed = true;
+    return { ...s, facing };
+  });
+  return changed ? createLayout(layout.width, layout.height, structures) : layout;
+}
 
 /**
  * Footprint and facing for a new Stand or Holding Bay with its top-left at `at`: it opens towards whichever side has
@@ -165,10 +252,11 @@ export function placeSpot(layout: AirportLayout, at: Tile, size: SizeClass, buil
   return towardsBuilding ?? open[0] ?? options[0]!;
 }
 
-export function newStand(session: BuildSession, at: Tile, size: SizeClass, placement: Stand['placement'], serves: Stand['serves']): Stand {
-  const id = placement === 'remote' ? nextId(session.layout, 'R', false) : serves === 'terminal' ? nextId(session.layout, '', true) : nextId(session.layout, 'C', false);
-  const spot = placeSpot(session.layout, at, size, placement === 'contact' ? serves : undefined);
-  return { kind: 'stand', id, ...spot, size, serves, placement };
+/** A Stand anywhere with Taxiway access; facing away from its building when it is attached (standGap). */
+export function newStand(session: BuildSession, at: Tile, size: SizeClass, serves: Stand['serves']): Stand {
+  const id = serves === 'terminal' ? nextId(session.layout, '', true) : nextId(session.layout, 'C', false);
+  const spot = placeSpot(session.layout, at, size, serves);
+  return { kind: 'stand', id, ...spot, size, serves };
 }
 
 export function newHoldingBay(session: BuildSession, at: Tile, size: SizeClass): HoldingBay {
@@ -200,7 +288,6 @@ export const isMainBuilding = (s: Structure) =>
 
 /** The Unlockable a new structure needs, if any. */
 export function unlockNeeded(s: Structure): UnlockableId | null {
-  if (s.kind === 'stand' && s.placement === 'remote') return 'remoteStands';
   if (isMainBuilding(s)) return null;
   if (s.kind === 'supportBuilding') return s.role;
   return null;
@@ -220,7 +307,7 @@ const LENGTH_NAME: Record<RunwayLength, string> = { short: 'Short', medium: 'Med
 function basePrice(s: Structure): number {
   switch (s.kind) {
     case 'taxiway': return s.w * s.h * BUILD_COSTS.taxiwayPerTile;
-    case 'stand': return BUILD_COSTS.stand[s.size] * (s.placement === 'remote' ? BUILD_COSTS.remoteStandFactor : 1);
+    case 'stand': return BUILD_COSTS.stand[s.size];
     case 'holdingBay': return BUILD_COSTS.holdingBay[s.size];
     case 'runway': return s.surface === 'grass' ? BUILD_COSTS.grassStrip : BUILD_COSTS.runway[s.length];
     case 'supportBuilding': return BUILD_COSTS.supportBuilding[s.role];
@@ -244,7 +331,7 @@ function structureUpkeep(s: Structure): number {
 function describe(s: Structure): string {
   switch (s.kind) {
     case 'taxiway': return `Taxiway, ${s.w * s.h} tiles`;
-    case 'stand': return `${SIZE_NAME[s.size]} ${s.placement === 'remote' ? 'Remote' : 'Contact'} Stand ${s.id} (${s.serves === 'terminal' ? 'Terminal' : 'Cargo Hub'})`;
+    case 'stand': return `${SIZE_NAME[s.size]} Stand ${s.id} (${s.serves === 'terminal' ? 'Terminal' : 'Cargo Hub'})`;
     case 'holdingBay': return `${SIZE_NAME[s.size]} Holding Bay ${s.id}`;
     case 'runway': return `${s.surface === 'grass' ? 'Grass strip' : `${LENGTH_NAME[s.length]} Runway`} (${s.w >= s.h ? '09-27' : '18-36'})`;
     case 'supportBuilding': return ROLE_NAME[s.role];
@@ -254,8 +341,12 @@ function describe(s: Structure): string {
   }
 }
 
-/** Price of a new structure: fixed, however many of the same are already built (the layout is kept for callers). */
-export function priceOf(_layout: AirportLayout, s: Structure): number {
+/**
+ * Price of a new structure on `layout`: fixed, however many of the same are already built; a Taxiway pays only for
+ * its tiles that are not Taxiway yet.
+ */
+export function priceOf(layout: AirportLayout, s: Structure): number {
+  if (s.kind === 'taxiway') return newTaxiwayTiles(layout, s) * BUILD_COSTS.taxiwayPerTile;
   return Math.round(basePrice(s));
 }
 
@@ -264,10 +355,10 @@ export const sameStructure = (a: Structure, b: Structure) => JSON.stringify(a) =
 const without = (layout: AirportLayout, ...gone: Structure[]) =>
   createLayout(layout.width, layout.height, layout.structures.filter((o) => !gone.some((g) => sameStructure(o, g))));
 
-/** Contact Stands attached to a Terminal or Cargo Hub building (they move with it). */
+/** Stands attached to a Terminal or Cargo Hub building (they move with it). */
 export function attachedStands(layout: AirportLayout, b: Structure): Stand[] {
   if (b.kind !== 'terminal' && b.kind !== 'cargoHub') return [];
-  return layout.stands.filter((st) => st.placement === 'contact' && st.serves === b.kind && sharesEdge(b, st));
+  return layout.stands.filter((st) => st.serves === b.kind && sharesEdge(b, st));
 }
 
 /** Collinear, touching Taxiways (or same-height building wings) become one structure. */
@@ -295,18 +386,25 @@ function siteChecks(session: BuildSession, layout: AirportLayout, s: Structure, 
   const clearOfAll = !layout.structures.some((o) => overlaps(o, s));
   switch (s.kind) {
     case 'taxiway':
-      items.push({ label: 'Connects to a Taxiway or Runway', ok: connectsAtAnEnd(layout, s) });
+      // may stand alone: it only carries traffic once it joins the network
+      if (!connectsAtAnEnd(layout, s)) items.push({ label: 'Not joined to a Taxiway or Runway yet: no aircraft can use it until it is', ok: true, warn: true });
       items.push({ label: 'Crosses no Runway', ok: !layout.runways.some((r) => overlaps(r, s)) });
       items.push({ label: 'Clear of buildings and Stands', ok: !layout.structures.some((o) => o.kind !== 'taxiway' && o.kind !== 'runway' && overlaps(o, s)) });
       break;
     case 'stand':
     case 'holdingBay': {
       items.push({ label: 'Clear of other structures', ok: clearOfAll });
-      items.push({ label: 'Taxiway access', ok: isTaxiwayAt(layout, spotEntry(s)) });
-      if (s.kind === 'stand' && s.placement === 'contact') {
-        const building = s.serves === 'terminal' ? 'terminal' : 'cargoHub';
-        const attached = layout.structures.some((b) => b.kind === building && sharesEdge(b, s));
-        items.push({ label: s.serves === 'terminal' ? 'Attached to the Terminal' : 'Attached to the Cargo Hub', ok: attached });
+      // may be planned ahead of its Taxiway: it is only used once a Taxiway runs past its open side
+      if (!isTaxiwayAt(layout, spotEntry(s)) && !otherFacings(layout, s).length) {
+        items.push({ label: 'No Taxiway in front yet: unused until one runs past it', ok: true, warn: true });
+      }
+      if (s.kind === 'stand') {
+        // anywhere: away from its building it only turns aircraft round slower
+        const gap = standGap(layout, s);
+        const building = s.serves === 'terminal' ? 'Terminal' : 'Cargo Hub';
+        items.push(gap === 0
+          ? { label: `Attached to the ${building}: full-speed Turnaround`, ok: true }
+          : { label: standDistanceLabel(layout, s), ok: true, warn: true });
       }
       break;
     }
@@ -316,17 +414,17 @@ function siteChecks(session: BuildSession, layout: AirportLayout, s: Structure, 
       const touches = (b: TileRect) =>
         (b.x + b.w === s.x || s.x + s.w === b.x) && s.y < b.y + b.h && b.y < s.y + s.h ||
         (b.y + b.h === s.y || s.y + s.h === b.y) && s.x < b.x + b.w && b.x < s.x + s.w;
-      // a whole Terminal or Cargo Hub stands where it likes; a wing must touch its building
-      const freeStanding = isMainBuilding(s) || !layout.structures.some((b) => b.kind === s.kind && b !== s);
-      if (isNew && !freeStanding) items.push({ label: s.kind === 'terminal' ? 'Attached to the Terminal' : 'Attached to the Cargo Hub', ok: layout.structures.some((b) => b.kind === s.kind && touches(b)) });
+      // a whole Terminal or Cargo Hub, or a wing, stands where it likes; a wing alone is a small building of its own
+      const freeStanding = isMainBuilding(s) || layout.structures.some((b) => b.kind === s.kind && b !== s && touches(b));
+      if (isNew && !freeStanding) items.push({ label: `Stands alone: a small ${s.kind === 'terminal' ? 'Terminal' : 'Cargo Hub'} of its own`, ok: true, warn: true });
       break;
     }
     default:
       items.push({ label: 'Clear of other structures', ok: clearOfAll });
   }
-  // nothing in the 4 tiles past a Runway's ends, and a new Runway needs its own ends clear
-  items.push({ label: 'Clear of the Runway ends (4 tiles)', ok: !layout.runways.some((r) => r !== s && runwayEndZones(r).some((z) => overlaps(z, s))) });
-  if (s.kind === 'runway') items.push({ label: 'Nothing built past its ends (4 tiles)', ok: !layout.structures.some((o) => o !== s && runwayEndZones(s).some((z) => overlaps(z, o))) });
+  // nothing past a Runway's ends (4 / 8 / 12 tiles by its length), and a new Runway needs its own ends clear
+  items.push({ label: 'Clear of the Runway ends', ok: !layout.runways.some((r) => r !== s && runwayEndZones(r).some((z) => overlaps(z, s))) });
+  if (s.kind === 'runway') items.push({ label: `Nothing built past its ends (${RUNWAY_END_CLEAR_TILES[s.length]} tiles)`, ok: !layout.structures.some((o) => o !== s && runwayEndZones(s).some((z) => overlaps(z, o))) });
   items.push({ label: 'Inside owned land', ok: tilesOf(s).every((t) => ownsTile(session, t)) });
   return items;
 }
@@ -365,7 +463,7 @@ export function checkChange(session: BuildSession, change: Change): PlacementChe
       const needs = unlockNeeded(s);
       if (needs && !run.modifiers.unlocks.includes(needs)) items.unshift({ label: `🔒 Needs Unlockable: ${unlockableName(needs)}`, ok: false });
       cost = Math.round(priceOf(layout, s) * (s.kind === 'taxiway' ? run.modifiers.taxiwayCostFactor : 1));
-      upkeepCost = structureUpkeep(s);
+      upkeepCost = s.kind === 'taxiway' ? newTaxiwayTiles(layout, s) * UPKEEP.taxiwayPerTile : structureUpkeep(s);
       label = isMainBuilding(s)
         ? `${s.kind === 'terminal' ? 'Terminal' : 'Cargo Hub'}, ${s.w * s.h} tiles` : describe(s);
       break;
@@ -401,14 +499,12 @@ export function checkChange(session: BuildSession, change: Change): PlacementChe
       label = `Demolish ${describe(s)}`;
       // 100% back: what building it again costs
       cost = -Math.round(priceOf(after, s) * BUILD_COSTS.refundShare);
-      upkeepCost = -structureUpkeep(s);
+      upkeepCost = s.kind === 'taxiway' ? -newTaxiwayTiles(after, s) * UPKEEP.taxiwayPerTile : -structureUpkeep(s);
       if (s.kind === 'runway') items.push({ label: 'Not the last Runway', ok: after.runways.length > 0 });
       if (s.kind === 'atcTower') items.push({ label: 'Not the ATC Tower', ok: false });
       if (s.kind === 'terminal' || s.kind === 'cargoHub') {
-        const left = after.structures.filter((b) => b.kind === s.kind);
-        const orphan = layout.stands.some((st) => st.placement === 'contact' && st.serves === s.kind &&
-          !left.some((b) => sharesEdge(b, st)));
-        items.push({ label: 'No Contact Stands attached', ok: !orphan });
+        // Stands attached to it would be left standing alone: move or demolish them first
+        items.push({ label: 'No Stands attached', ok: attachedStands(layout, s).length === 0 });
       }
       if (s.kind === 'stand') items.push({ label: 'Not in use by an aircraft', ok: overnightFits(run, after) });
       break;
@@ -485,7 +581,7 @@ export function confirmBuild(session: BuildSession): RunState {
   if (run.money < cost) throw new Error('Not enough Money');
   // Upkeep follows from the layout, so it changes with it.
   return {
-    ...run, layout: session.layout, ownedPlots: session.ownedPlots, money: run.money - cost,
+    ...run, layout: faceSpots(session.layout), ownedPlots: session.ownedPlots, money: run.money - cost,
     ...(run.freePlots ? { freePlots: Math.max(0, run.freePlots - (session.ownedPlots.length - run.ownedPlots.length)) } : {}),
     stats: { ...run.stats, spending: run.stats.spending + Math.max(0, cost) },
   };

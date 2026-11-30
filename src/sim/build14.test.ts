@@ -3,7 +3,7 @@ import {
   addPending, applyChange, checkChange, confirmBuild, lengthened, newBuilding, newRunway, newStand, openBuild, pendingTotal,
   taxiwayFromDrag, type BuildSession,
 } from './build';
-import type { Structure } from './layout';
+import { RUNWAY_END_CLEAR_TILES, runwayEndZones, type Structure } from './layout';
 import { UNLOCKABLES } from './meta';
 import { startRun, upkeep, type RunState } from './run';
 
@@ -74,12 +74,14 @@ describe('Buildings', () => {
     expect(checkChange(s, { kind: 'add', structure: newBuilding(s, { x: 30, y: 15 }, 'airlineOffice') }).cost).toBe(20_000);
   });
 
-  it('Terminal and Cargo Hub wings must be attached to their building', () => {
+  it('Terminal and Cargo Hub wings join their building, or stand alone as a small building of their own', () => {
     const r = rich();
     const s = openBuild(r);
     const wing: Structure = { kind: 'terminal', x: 11, y: 0, w: 3, h: 4 }; // on top of the Terminal
     expect(checkChange(s, { kind: 'add', structure: wing })).toMatchObject({ ok: true, cost: 18_000 });
-    expect(failing(checkChange(s, { kind: 'add', structure: { ...wing, x: 2, y: 14 } }))).toContain('Attached to the Terminal');
+    const alone = checkChange(s, { kind: 'add', structure: { ...wing, x: 2, y: 14 } });
+    expect(alone.ok).toBe(true);
+    expect(alone.items.find((i) => i.warn)?.label).toBe('Stands alone: a small Terminal of its own');
   });
 });
 
@@ -122,7 +124,7 @@ describe('Demolish', () => {
   it('refuses what is still needed or in use', () => {
     const s = openBuild(rich());
     expect(failing(checkChange(s, { kind: 'remove', structure: s.layout.runways[0]! }))).toContain('Not the last Runway');
-    expect(failing(checkChange(s, { kind: 'remove', structure: find(s, (x) => x.kind === 'terminal') }))).toContain('No Contact Stands attached');
+    expect(failing(checkChange(s, { kind: 'remove', structure: find(s, (x) => x.kind === 'terminal') }))).toContain('No Stands attached');
     expect(failing(checkChange(s, { kind: 'remove', structure: find(s, (x) => x.kind === 'atcTower') }))).toContain('Not the ATC Tower');
     const parked: RunState = { ...rich(), overnight: [{ id: 'a', type: 'A320', arrivalMinute: 0, overnight: true }] };
     const ps = openBuild(parked);
@@ -145,7 +147,7 @@ describe('Land Plots', () => {
     const far = taxiwayFromDrag({ x: 42, y: 19 }, { x: 55, y: 19 });
     expect(() => addPending(s0, far)).toThrow();
     const s = applyChange(s0, { kind: 'buyPlot', plot: { px: 3, py: 1 } });
-    const built = confirmBuild(addPending(s, newStand(s, { x: 20, y: 15 }, 'medium', 'remote', 'terminal')));
+    const built = confirmBuild(addPending(s, newStand(s, { x: 20, y: 15 }, 'medium', 'terminal')));
     expect(built.ownedPlots).toContainEqual({ px: 3, py: 1 });
     expect(pendingTotal(s).cost).toBe(20_000);
   });
@@ -155,7 +157,7 @@ describe('Main buildings', () => {
   it('a whole Terminal or Cargo Hub can be built standing alone, with no Unlockable, any time', () => {
     const run = { ...startRun(1), money: 1_000_000 };
     let s = openBuild(run);
-    for (const st of s.layout.stands.filter((x) => x.serves === 'cargoHub' && x.placement === 'contact')) s = applyChange(s, { kind: 'remove', structure: st });
+    for (const st of s.layout.stands.filter((x) => x.serves === 'cargoHub')) s = applyChange(s, { kind: 'remove', structure: st });
     s = applyChange(s, { kind: 'remove', structure: find(s, (x) => x.kind === 'cargoHub') });
     const hub: Structure = { kind: 'cargoHub', x: 2, y: 2, w: 7, h: 4 };
     const fails = failing(checkChange(s, { kind: 'add', structure: hub }));
@@ -164,10 +166,10 @@ describe('Main buildings', () => {
     // a whole second Cargo Hub may stand anywhere too, with no Unlockable
     const second = failing(checkChange(openBuild(run), { kind: 'add', structure: hub }));
     expect(second.some((f) => f.includes('Unlockable') || f.includes('Attached'))).toBe(false);
-    // a smaller piece is a wing: no Unlockable, but it must touch its building
+    // a smaller piece is a wing: no Unlockable, and it may stand alone too
     const wing = checkChange(openBuild(run), { kind: 'add', structure: { kind: 'cargoHub', x: 2, y: 2, w: 3, h: 4 } });
     expect(failing(wing).some((f) => f.includes('Unlockable'))).toBe(false);
-    expect(failing(wing).some((f) => f.includes('Attached'))).toBe(true);
+    expect(failing(wing).some((f) => f.includes('Attached'))).toBe(false);
   });
 });
 
@@ -183,15 +185,22 @@ describe('Grass strips', () => {
 });
 
 describe('Runway end zones', () => {
-  it('nothing may be built in the 4 tiles past a Runway end; a new Runway needs its own ends clear', () => {
+  it('nothing may be built past a Runway end (8 tiles for a Medium Runway); a new Runway needs its own ends clear', () => {
     const s = openBuild(rich());
-    // the starting Runway runs x 6–41 on rows 24–27: x 42–45 there is its east end zone
-    const inZone = taxiwayFromDrag({ x: 43, y: 24 }, { x: 43, y: 27 });
-    expect(failing(checkChange(s, { kind: 'add', structure: inZone }))).toContain('Clear of the Runway ends (4 tiles)');
-    const pastZone = newBuilding(s, { x: 46, y: 24 }, 'rampAgentStation');
-    expect(failing(checkChange(s, { kind: 'add', structure: pastZone }))).not.toContain('Clear of the Runway ends (4 tiles)');
-    // a vertical Runway whose south end zone would cover the parallel Taxiway
+    // the starting Medium Runway runs x 6–41 on rows 24–27: x 42–49 there is its east end zone
+    const inZone = taxiwayFromDrag({ x: 47, y: 24 }, { x: 47, y: 27 });
+    expect(failing(checkChange(s, { kind: 'add', structure: inZone }))).toContain('Clear of the Runway ends');
+    const pastZone = newBuilding(s, { x: 50, y: 24 }, 'rampAgentStation');
+    expect(failing(checkChange(s, { kind: 'add', structure: pastZone }))).not.toContain('Clear of the Runway ends');
+    // a vertical Grass strip whose 4-tile south end zone would cover the parallel Taxiway
     const blocked = newRunway(s, { x: 30, y: -10 }, 'short', true, true); // its south end zone covers the link at x 33–35
     expect(failing(checkChange(s, { kind: 'add', structure: blocked }))).toContain('Nothing built past its ends (4 tiles)');
+  });
+
+  it('grows with the Runway: 4 tiles for a Grass strip, 8 for Medium, 12 for Long', () => {
+    expect(RUNWAY_END_CLEAR_TILES).toEqual({ short: 4, medium: 8, long: 12 });
+    const r = { x: 0, y: 0, w: 48, h: 4 };
+    expect(runwayEndZones({ ...r, length: 'long' })).toEqual([{ x: -12, y: 0, w: 12, h: 4 }, { x: 48, y: 0, w: 12, h: 4 }]);
+    expect(runwayEndZones({ x: 0, y: 0, w: 4, h: 24, length: 'short' })).toEqual([{ x: 0, y: -4, w: 4, h: 4 }, { x: 0, y: 24, w: 4, h: 4 }]);
   });
 });

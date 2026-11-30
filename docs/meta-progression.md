@@ -3,12 +3,11 @@
 Decided 2026-11-20 after playtest 1. Milestones are gone; Air Miles buy everything.
 
 ## Always available
-Runways (paved Medium and Long, and Short Grass strips), Taxiways, Contact Stands, Holding Bays, whole Terminals and Cargo Hubs and their wings, Land Plots, every Runway Surface (Grass, Asphalt, Lit, ILS), Tower Modules levels 1–3.
+Runways (paved Medium and Long, and Short Grass strips), Taxiways, Stands (attached to their building or anywhere else), Holding Bays, whole Terminals and Cargo Hubs and their wings, Land Plots, every Runway Surface (Grass, Asphalt, Lit, ILS), Tower Modules levels 1–3.
 
 ## Unlockables (bought once) *(prices are first guesses)*
 | Unlockable | Air Miles | Effect |
 |---|---|---|
-| Remote Stands | 300 | Place Remote Stands |
 | Admin Office | 300 | Building; enables Manual Divert |
 | Ramp Agent Station | 500 | Building; enables Rush Turnaround |
 | Cargo apron lighting | 500 | Cargo Turnarounds −20% after dusk |
@@ -20,6 +19,8 @@ Runways (paved Medium and Long, and Short Grass strips), Taxiways, Contact Stand
 | Trade-off Contracts | 600 | Airline Contracts with a big bonus and a catch can be offered (Hub Carrier, Heavy Freight, Low-cost Base) |
 | Growth Contracts | 800 | Airline Contracts that add Demand (and Quota) for a bigger bonus can be offered (Expansion Deal) |
 | Tower Modules 4–5 | 1,200 | Tower Module levels 4 and 5 |
+
+Retired (Air Miles refunded to owners): Second Terminal, Grass strip, Terminal wing, Cargo Hub wing, Remote Stands (every Stand may now stand away from its building).
 
 ## Boosts (levels, 500 Air Miles × next level)
 Higher fees (+5%/level), Lower Upkeep (−5%), Longer Fuel Reserve (+5 min), Shorter cooldowns (−10%), Faster Turnaround (−5%), Cheaper Taxiways (−10%), Cheaper Land (−10%), Faster fire crews (−10% blockage, needs Fire & Rescue Station), Starting Money (+15k), Starting Holding Bay (1 level: a third, Medium Holding Bay), Larger starting land (1 level), Better starting Radar (2 levels).
