@@ -506,7 +506,7 @@ A reward for winning a Week that also steers the rest of the Run (`contracts.ts 
   shared time axis (hours under it): Movements as teal bars above, aircraft-minutes waited below, stacked by cause in
   its colour (Stands amber, Runway teal, closed red, Taxiway yellow, Incident violet), Crashes ✖, Runway and Taxiway
   Incidents ⚠, Maydays M and Diversions ↗ (not those the Player chose) marked at their minute in a band between
-  them, and red shading over the times a Crash or Incident closed a Runway; the scale of each half is written at its
+  them, and red shading ("Runway blocked") over the times a Crash or Incident closed a Runway; the scale of each half is written at its
   edge and a legend sits under it. Pointing at a column shows its numbers (Movements, waiting by cause, most aircraft
   in Holding, what happened in it); clicking it replays that slice (from 2 minutes before, for 19 minutes, over the
   whole airport). Plan Mode's **Last Day** tab shows the very same report. The analysis behind it is saved with the

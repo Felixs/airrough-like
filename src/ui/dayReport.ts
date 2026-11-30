@@ -142,12 +142,12 @@ export function showDayReport(root: HTMLElement, run: RunState, onContinue: () =
     </div>`;
   wireLastDayReport(el, run, watch, (hidden) => {
     el.hidden = hidden;
-    if (!hidden) el.querySelector<HTMLButtonElement>('button.primary')!.focus();
+    if (!hidden) el.querySelector<HTMLButtonElement>('button.primary')!.focus({ preventScroll: true }); // the report opens at its top
   });
   el.querySelector('button.primary')!.addEventListener('click', () => {
     el.remove();
     onContinue();
   });
   root.appendChild(el);
-  el.querySelector<HTMLButtonElement>('button.primary')!.focus();
+  el.querySelector<HTMLButtonElement>('button.primary')!.focus({ preventScroll: true }); // the report opens at its top
 }

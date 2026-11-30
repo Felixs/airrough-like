@@ -63,12 +63,12 @@ export function dayChart(a: DayAnalysis, canWatch: boolean): string {
         <span class="waits">${waits}</span>
       </button>`;
   }).join('');
-  const closures = a.closures.map((c) => `<span class="closure" style="left:${at(c.from)};width:calc(${at(c.to)} - ${at(c.from)})" title="Runway closed ${hhmm(c.from)}–${hhmm(c.to)}"></span>`).join('');
+  const closures = a.closures.map((c) => `<span class="closure" style="left:${at(c.from)};width:calc(${at(c.to)} - ${at(c.from)})" title="Runway blocked ${hhmm(c.from)}–${hhmm(c.to)}"></span>`).join('');
   const marks = a.markers.map((m) => `<span class="mark ${MARK[m.kind].cls}" style="left:${at(m.minute)}" title="${esc(`${hhmm(m.minute)} ${m.text}`)}" aria-hidden="true">${MARK[m.kind].icon}</span>`).join('');
   const hours = a.timeline.map((_, i) => (i % 8 === 4 ? `<span style="left:${(i / n) * 100}%">${hhmm(bucketStart(i)).slice(0, 2)}</span>` : '')).join('');
   const legend = [`<span class="moves-key"><i aria-hidden="true"></i>Movements</span>`,
     ...WAIT_CAUSES.map((c) => `<span class="c-${c}"><i aria-hidden="true"></i>${CAUSE[c].icon} ${CAUSE[c].name}</span>`),
-    `<span class="closure-key"><i aria-hidden="true"></i>Runway closed</span>`,
+    `<span class="closure-key"><i aria-hidden="true"></i>Runway blocked (Crash or Incident)</span>`,
     `<span class="bad">✖ Crash · ⚠ Incident · M Mayday</span><span class="warn">↗ Diverted</span>`].join('');
   return `<figure class="day-chart${canWatch ? ' can-watch' : ''}">
       <figcaption><b>The Day, every 15 minutes</b><small>${canWatch ? 'Point at a column for its numbers; click it to watch it again.' : 'Point at a column for its numbers. (Replays last until the page is reloaded.)'}</small></figcaption>
