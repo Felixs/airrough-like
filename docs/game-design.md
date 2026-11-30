@@ -509,6 +509,13 @@ A reward for winning a Week that also steers the rest of the Run (`contracts.ts 
   not parked; a flashing red beacon while moving; white strobes double-flashing on the Runway; a landing-light beam
   at night on the Runway and in the air.
 - Aircraft in Holding are not drawn; they appear only in the flight strips.
+- **Radar view** (option, on by default; `render/radar.ts`): at 4× and 8× a game hour passes in a second or two, too
+  fast for 3D models to read, so aircraft on the move (landing, taxiing, holding short, taking off) are drawn as
+  glowing discs instead, teal for arrivals, amber for departures and red for one standing still on the ground (stopped
+  by an Incident or waiting in line), each trailing a fading line through where it was over the last 14 game minutes
+  (a point a game minute), so the map shows where traffic flows and where it piles up. Parked aircraft (on a Stand
+  or in a Holding Bay) keep their 3D models. The full 3D models come back below 4×, during a Highlight's slow-down
+  and in replays.
 - **Landings and takeoffs:** a landing comes in from 60 world units before the threshold, descending steadily
   to touchdown 2 tiles past it (the first eighth or so of the landing time), then brakes evenly to its exit. A takeoff
   accelerates from its hold point, lifts off after 80% of its takeoff run and climbs until it leaves 60 units past the

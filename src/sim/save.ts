@@ -150,6 +150,8 @@ export interface Options {
   readonly highlights?: boolean;
   /** Congestion overlay: the map glows where aircraft stand waiting (unset: on). */
   readonly congestionOverlay?: boolean;
+  /** Radar view: at 4× and 8× moving aircraft are markers with trails instead of 3D models (unset: on). */
+  readonly radarView?: boolean;
   /** Steady instead of flashing aircraft lights; unset follows the system's reduced-motion setting. */
   readonly reduceMotion?: boolean;
   /** Keep the Live Day running while the game's tab is hidden (otherwise it pauses). */
