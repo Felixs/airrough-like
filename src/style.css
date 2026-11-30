@@ -303,6 +303,9 @@ kbd { padding: 0 4px; border: 1px solid var(--line); border-radius: 3px; font: 1
 .checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 12px; }
 .checks .ok { color: var(--green); }
 .checks .bad { color: var(--red); }
+.checks .warn { color: var(--amber); }
+.build-map .ghost-label.warn { color: #f0b54a; }
+.stand-mark-label { font-size: 10px; color: #f0b54a; padding: 0 4px; }
 .pending { margin: 0 0 8px; padding-left: 16px; font-size: 12px; display: grid; gap: 3px; }
 .pending span { float: right; color: var(--mute); }
 .build-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }

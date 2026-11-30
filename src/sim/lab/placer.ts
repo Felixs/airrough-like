@@ -5,7 +5,7 @@
  * connector to the network, buying Land on the way), and a longer Runway.
  */
 import { applyChange, checkChange, lengthened, newHoldingBay, newRunway, newStand, taxiwayFromDrag, type BuildSession, type Change } from '../build';
-import { WORLD, type SizeClass, type Stand, type Structure } from '../layout';
+import { standGap, WORLD, type SizeClass, type Stand, type Structure } from '../layout';
 import type { LandPlot } from '../run';
 import type { Tile } from '../taxi';
 
@@ -20,11 +20,16 @@ const tilesIn = (s: BuildSession) => {
   return out.filter((t) => s.ownedPlots.some((p) => Math.floor(t.x / WORLD.plotW) === p.px && Math.floor(t.y / WORLD.plotH) === p.py));
 };
 
-/** Places a Stand of this size for this building where one fits now (Contact first, Remote when allowed). */
-export function placeStand(s: BuildSession, size: SizeClass, serves: Stand['serves'], allowRemote: boolean): BuildSession | null {
-  for (const placement of allowRemote ? (['contact', 'remote'] as const) : (['contact'] as const)) {
+/**
+ * Places a Stand of this size for this building where one fits now, at most `maxGap` tiles from the building
+ * (0: attached), the nearest first.
+ */
+export function placeStand(s: BuildSession, size: SizeClass, serves: Stand['serves'], maxGap = 0): BuildSession | null {
+  for (let gap = 0; gap <= maxGap; gap++) {
     for (const t of tilesIn(s)) {
-      const next = tryChange(s, { kind: 'add', structure: newStand(s, t, size, placement, serves) });
+      const stand = newStand(s, t, size, serves);
+      if (standGap(s.layout, stand) !== gap) continue;
+      const next = tryChange(s, { kind: 'add', structure: stand });
       if (next) return next;
     }
   }

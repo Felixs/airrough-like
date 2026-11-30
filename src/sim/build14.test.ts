@@ -122,7 +122,7 @@ describe('Demolish', () => {
   it('refuses what is still needed or in use', () => {
     const s = openBuild(rich());
     expect(failing(checkChange(s, { kind: 'remove', structure: s.layout.runways[0]! }))).toContain('Not the last Runway');
-    expect(failing(checkChange(s, { kind: 'remove', structure: find(s, (x) => x.kind === 'terminal') }))).toContain('No Contact Stands attached');
+    expect(failing(checkChange(s, { kind: 'remove', structure: find(s, (x) => x.kind === 'terminal') }))).toContain('No Stands attached');
     expect(failing(checkChange(s, { kind: 'remove', structure: find(s, (x) => x.kind === 'atcTower') }))).toContain('Not the ATC Tower');
     const parked: RunState = { ...rich(), overnight: [{ id: 'a', type: 'A320', arrivalMinute: 0, overnight: true }] };
     const ps = openBuild(parked);
@@ -145,7 +145,7 @@ describe('Land Plots', () => {
     const far = taxiwayFromDrag({ x: 42, y: 19 }, { x: 55, y: 19 });
     expect(() => addPending(s0, far)).toThrow();
     const s = applyChange(s0, { kind: 'buyPlot', plot: { px: 3, py: 1 } });
-    const built = confirmBuild(addPending(s, newStand(s, { x: 20, y: 15 }, 'medium', 'remote', 'terminal')));
+    const built = confirmBuild(addPending(s, newStand(s, { x: 20, y: 15 }, 'medium', 'terminal')));
     expect(built.ownedPlots).toContainEqual({ px: 3, py: 1 });
     expect(pendingTotal(s).cost).toBe(20_000);
   });
@@ -155,7 +155,7 @@ describe('Main buildings', () => {
   it('a whole Terminal or Cargo Hub can be built standing alone, with no Unlockable, any time', () => {
     const run = { ...startRun(1), money: 1_000_000 };
     let s = openBuild(run);
-    for (const st of s.layout.stands.filter((x) => x.serves === 'cargoHub' && x.placement === 'contact')) s = applyChange(s, { kind: 'remove', structure: st });
+    for (const st of s.layout.stands.filter((x) => x.serves === 'cargoHub')) s = applyChange(s, { kind: 'remove', structure: st });
     s = applyChange(s, { kind: 'remove', structure: find(s, (x) => x.kind === 'cargoHub') });
     const hub: Structure = { kind: 'cargoHub', x: 2, y: 2, w: 7, h: 4 };
     const fails = failing(checkChange(s, { kind: 'add', structure: hub }));

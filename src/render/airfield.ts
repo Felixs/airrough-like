@@ -311,7 +311,7 @@ export function buildAirfield(ctx: AirfieldContext, layout: AirportLayout): Airf
       dash(ou, ov + oh, ou + ow, ov + oh);
       dash(ou, ov, ou, ov + oh);
       // jet bridge from the Terminal to Contact Stands
-      if (s.placement === 'contact' && layout.structures.some((o) => o.kind === 'terminal' && sharesEdge(o, s))) {
+      if (layout.structures.some((o) => o.kind === 'terminal' && sharesEdge(o, s))) {
         bridges.set(s.id, jetBridge(scene, s, ctx.caster, { bridge: bridgeMat, metal: metalMat, dark: darkMat, glass: bridgeGlass, bellows: bellowsMat }));
       }
     } else {
