@@ -548,7 +548,7 @@ button.contract:hover, button.contract:focus-visible { background: var(--accent-
 .card > .corner + * { margin-right: 96px; }
 
 /* Where the Day went (Day report): Bottlenecks worst first, and the Day as 15-minute slices */
-.overlay[hidden] { display: none; }
+.overlay[hidden], .plan[hidden] { display: none; }
 .c-stands { --cause: var(--amber); }
 .c-runway { --cause: var(--teal); }
 .c-closed { --cause: var(--red); }
@@ -567,16 +567,38 @@ button.contract:hover, button.contract:focus-visible { background: var(--accent-
 .bottleneck .b-fix { color: var(--text); }
 .bottleneck .watch { justify-self: start; height: 28px; padding: 0 10px; border: 1px solid var(--cause); border-radius: 4px; background: transparent; color: var(--text); font: 600 11px var(--mono); cursor: pointer; }
 .bottleneck .watch:hover, .bottleneck .watch:focus-visible { background: var(--hover); }
-.day-timeline { display: grid; gap: 4px; margin-top: 12px; }
-.day-timeline .slices { display: flex; align-items: flex-end; gap: 1px; height: 64px; padding-bottom: 1px; border-bottom: 1px solid var(--line); }
-.day-timeline .slice { flex: 1; height: 100%; display: flex; flex-direction: column-reverse; padding: 0; border: 0; background: transparent; cursor: pointer; min-width: 0; }
-.day-timeline .slice.hour-start { box-shadow: -1px 0 0 var(--track); }
-.day-timeline .slice:hover, .day-timeline .slice:focus-visible { background: var(--hover); outline: none; }
-.day-timeline .slice span { display: block; width: 100%; background: var(--cause); flex: none; }
+.bottleneck.compact { gap: 4px; padding: 8px 10px; }
+.bottleneck.compact .b-fix { font-size: 12px; }
+.day-chart { display: grid; gap: 6px; margin: 14px 0; }
+.day-chart figcaption { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 13px; }
+.day-chart figcaption small { color: var(--mute); font-size: 11px; }
+.day-chart .chart { position: relative; height: 220px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.day-chart .axis { position: absolute; left: 4px; z-index: 2; font-size: 10px; color: var(--mute); pointer-events: none; }
+.day-chart .axis.top { top: 2px; }
+.day-chart .axis.bottom { bottom: 2px; }
+.day-chart .closures { position: absolute; inset: 0; pointer-events: none; }
+.day-chart .closure { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--red) 16%, transparent); border-left: 1px solid color-mix(in srgb, var(--red) 50%, transparent); }
+.day-chart .cols { position: absolute; inset: 0; display: flex; gap: 1px; }
+.day-chart .col { flex: 1; min-width: 0; height: 100%; display: grid; grid-template-rows: 46% 18% 36%; padding: 0; border: 0; background: transparent; cursor: default; }
+.day-chart.can-watch .col { cursor: pointer; }
+.day-chart .col.hour-start { box-shadow: -1px 0 0 var(--track); }
+.day-chart .col:hover, .day-chart .col:focus-visible { background: var(--hover); outline: none; }
+.day-chart .moves { grid-row: 1; display: flex; align-items: flex-end; }
+.day-chart .moves span { display: block; width: 100%; background: var(--teal); opacity: 0.85; }
+.day-chart .waits { grid-row: 3; display: flex; flex-direction: column; }
+.day-chart .waits span { display: block; width: 100%; background: var(--cause); flex: none; }
+.day-chart .marks { position: absolute; left: 0; right: 0; top: 46%; height: 18%; pointer-events: none; }
+.day-chart .mark { position: absolute; top: 50%; transform: translate(-50%, -50%); font: 700 11px var(--mono); line-height: 1; }
+.day-chart .mark.bad { color: var(--red); }
+.day-chart .mark.warn { color: var(--amber); }
 .timeline-hours { position: relative; height: 14px; font-size: 10px; color: var(--mute); }
 .timeline-hours span { position: absolute; transform: translateX(-50%); }
-.day-timeline .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; color: var(--mute); }
-.day-timeline .legend i { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 2px; background: var(--cause); }
+.day-chart .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; color: var(--mute); }
+.day-chart .legend i { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 2px; background: var(--cause); }
+.day-chart .legend .moves-key i { background: var(--teal); }
+.day-chart .legend .closure-key i { background: color-mix(in srgb, var(--red) 30%, transparent); }
+.day-chart .legend .bad { color: var(--red); }
+.day-chart .legend .warn { color: var(--amber); }
 
 /* Live Day: what is waiting now, Highlights and replays (over the map) */
 .insight { position: absolute; left: 12px; top: 48px; z-index: 1; display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--glass); font: 12px var(--mono); pointer-events: none; }

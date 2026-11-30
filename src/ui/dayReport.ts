@@ -2,8 +2,8 @@ import { dayTwists, type RunState } from '../sim/run';
 import { formatClock } from '../sim/clock';
 import { dayName } from './dayEnd';
 import { seedButton, wireSeedButtons } from './seed';
-import type { DayAnalysis, ReplayWindow } from '../sim/analysis';
-import { analysisSection, wireAnalysis } from './dayAnalysis';
+import type { ReplayWindow } from '../sim/analysis';
+import { bottleneckList, dayChart, wireAnalysis } from './dayAnalysis';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const money = (n: number) => `${n < 0 ? '−' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
@@ -69,8 +69,8 @@ export function reportTabs(summary: string, details: string): string {
 export const kpi = (label: string, value: string, note = '', cls = '') =>
   `<div class="kpi"><span class="kpi-label">${label}</span><b class="kpi-value ${cls}">${value}</b>${note ? `<span class="kpi-note">${note}</span>` : ''}</div>`;
 
-/** The Day at a glance: Quota, money, traffic and trouble. */
-export function daySummary(run: RunState): string {
+/** The Day at a glance: Quota, (the Day's chart,) money, traffic and trouble. */
+export function daySummary(run: RunState, chart = ''): string {
   const r = run.history[run.history.length - 1];
   if (!r) return '';
   const trouble = r.crashes + r.highlights.filter((h) => h.kind !== 'crash').length;
@@ -81,7 +81,7 @@ export function daySummary(run: RunState): string {
         <span class="quota-big">${r.quotaMet ? '✓ Quota met' : '✗ Quota missed'}</span>
         <span class="quota-count">${r.movements} / ${r.quota} Movements</span>
         <span class="bar"><span style="width:${share}%"></span></span>
-      </div>
+      </div>${chart}
       <div class="kpis">
         ${kpi('Net today', signed(r.net), `Money now ${money(r.moneyAfter)}`, r.net >= 0 ? 'ok' : 'bad')}
         ${kpi('Landed', String(r.landed.passenger + r.landed.cargo), `${r.diversions} diverted`)}
@@ -89,15 +89,38 @@ export function daySummary(run: RunState): string {
       </div>${run.inDebt ? '<p class="bad">In debt: building is blocked until the money is back above zero.</p>' : ''}`;
 }
 
-/** What the Day's report can show of the Day just played (only right after it: not kept with the Run). */
-export interface DayReplay {
-  readonly analysis: DayAnalysis;
-  /** Plays a stretch of the Day again; `reopen` brings the report back. */
-  watch(window: ReplayWindow, reopen: () => void): void;
+/** Plays a stretch of the Day just played again (while the page keeps its recording); `reopen` brings the report back. */
+export type WatchDay = (window: ReplayWindow, reopen: () => void) => void;
+
+/**
+ * The last Day's report, shared by the Day report and Plan Mode's Last Day tab: Summary (the Quota, the Day's chart,
+ * the tiles, the three worst Bottlenecks in short) and Details (every Bottleneck, money, traffic, safety, Run Seed).
+ */
+export function lastDayReport(run: RunState, canWatch: boolean): string {
+  const a = run.history[run.history.length - 1]?.analysis;
+  return reportTabs(
+    daySummary(run, a ? dayChart(a, canWatch) : '') + (a ? bottleneckList(a, canWatch, 3) : ''),
+    `${a ? bottleneckList(a, canWatch) : ''}${daySections(run)}
+      <p class="seed-line">${seedButton(run)} <small>Found a bug? Copy this and send it along.</small></p>`);
+}
+
+/**
+ * Wires a report made by lastDayReport: its tabs, its Seed button (unless `seeds` is false: wired by a parent already)
+ * and, with `watch`, its replays; `hide` hides or shows whatever covers the map while one plays.
+ */
+export function wireLastDayReport(el: HTMLElement, run: RunState, watch: WatchDay | undefined, hide: (hidden: boolean) => void, seeds = true): void {
+  if (seeds) wireSeedButtons(el, () => run);
+  wireReportTabs(el);
+  const a = run.history[run.history.length - 1]?.analysis;
+  if (!a || !watch) return;
+  wireAnalysis(el, a, (w) => {
+    hide(true);
+    watch(w, () => hide(false));
+  });
 }
 
 /** The end-of-Day overview: money, traffic, safety, where the Day went and what comes next. */
-export function showDayReport(root: HTMLElement, run: RunState, onContinue: () => void, replay?: DayReplay): void {
+export function showDayReport(root: HTMLElement, run: RunState, onContinue: () => void, watch?: WatchDay): void {
   if (!run.history.length) {
     onContinue();
     return;
@@ -111,24 +134,16 @@ export function showDayReport(root: HTMLElement, run: RunState, onContinue: () =
   el.innerHTML = `
     <div class="card report">
       <button type="button" class="options-button corner" data-options aria-keyshortcuts="O" title="Options (O)">⚙ Options</button>
-      ${reportTabs(daySummary(run) + (replay ? analysisSection(replay.analysis, 3) : ''), `${replay ? analysisSection(replay.analysis) : ''}${daySections(run)}
-        <p class="seed-line">${seedButton(run)} <small>Found a bug? Copy this and send it along.</small></p>`)}
+      ${lastDayReport(run, !!watch)}
       <div class="report-foot">
         <p class="lead">Next: <b>${dayName(run.week, run.weekday)}</b>${run.weekday === 6 ? ' · Boss Day' : run.weekday === 5 ? ' · Rush Day' : ''}${twists.map((t) => ` · ${esc(t.name)}`).join('')}</p>
         <button type="button" class="primary">Plan the next Day</button>
       </div>
     </div>`;
-  wireSeedButtons(el, () => run);
-  wireReportTabs(el);
-  if (replay) {
-    wireAnalysis(el, replay.analysis, (w) => {
-      el.hidden = true;
-      replay.watch(w, () => {
-        el.hidden = false;
-        el.querySelector<HTMLButtonElement>('button.primary')!.focus();
-      });
-    });
-  }
+  wireLastDayReport(el, run, watch, (hidden) => {
+    el.hidden = hidden;
+    if (!hidden) el.querySelector<HTMLButtonElement>('button.primary')!.focus();
+  });
   el.querySelector('button.primary')!.addEventListener('click', () => {
     el.remove();
     onContinue();

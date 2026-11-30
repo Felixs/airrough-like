@@ -11,6 +11,7 @@ import { emptyMeta, modifiersFrom, type MetaState, type RunModifiers } from './m
 import { AIRCRAFT_TYPES } from './aircraft';
 import { CONTRACT_RULES, contractDef, contractEffects, feeBonus, offerContracts, turnaroundBonus, type ContractRef } from './contracts';
 import { HOURS, TIMINGS, acknowledgeAlert, type DiversionReason, carryOver, createSimulation, daySettled, finishDay, stepSimulation, type ScheduledFlight, type Simulation } from './simulation';
+import type { DayAnalysis } from './analysis';
 
 export interface LandPlot {
   readonly px: number;
@@ -62,6 +63,8 @@ export interface DayReport {
   readonly contractFees?: number;
   /** Crashes and Incidents, in order. */
   readonly highlights: readonly DayHighlight[];
+  /** Where the Day went (Bottlenecks, the timeline): kept for the last Day played only, to keep saves small. */
+  readonly analysis?: DayAnalysis;
 }
 
 export interface DayHighlight {
@@ -328,7 +331,7 @@ export function startLiveDay(run: RunState): Simulation {
 }
 
 /** At 24:00: pay Upkeep, check the Daily Quota and move to the next Day (or end the Run). */
-export function endDay(run: RunState, sim: Simulation): RunState {
+export function endDay(run: RunState, sim: Simulation, analysis?: DayAnalysis): RunState {
   const quota = dayPlan(run).quota;
   const quotaMet = sim.movements >= quota;
   const endOfWeek = run.weekday === 6;
@@ -350,6 +353,7 @@ export function endDay(run: RunState, sim: Simulation): RunState {
     crashes: sim.crashes, diversions: sim.diversions, quotaMet, moneyAfter: money, net: sim.fees - cost - penalties,
     landed, diversionsByReason, busiestHour: sim.movementsByHour.indexOf(Math.max(...sim.movementsByHour)), highlights,
     ...(sim.contractFees ? { contractFees: sim.contractFees } : {}),
+    ...(analysis ? { analysis } : {}),
   };
   const won = quotaMet && !run.endless && endOfWeek && run.week === WEEKS_TO_WIN;
   // A won Week (but not the last of the four) earns a pick of Airline Contracts
@@ -381,7 +385,8 @@ export function endDay(run: RunState, sim: Simulation): RunState {
       largeLandings: run.stats.largeLandings + sim.flights.filter((f) =>
         AIRCRAFT_TYPES[f.type].size === 'large' && f.landedSeq > 0 && f.phase !== 'holding' && f.phase !== 'landing' && f.phase !== 'crashed' && f.phase !== 'diverted').length,
     },
-    history: [...run.history, report],
+    // only the newest Day keeps its analysis
+    history: [...run.history.map(({ analysis: _dropped, ...older }) => older), report],
     contractOffer: offer && offer.length ? offer : null,
   };
 }

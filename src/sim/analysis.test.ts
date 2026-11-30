@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { advance } from './clock';
 import { ANALYSIS, analyseDay, createTally, groupName, tallyStep } from './analysis';
 import { createRecording, recordInput, recordStep, replayAt } from './replay';
-import { playDay, startLiveDay, startRun, type RunState } from './run';
+import { endDay, playDay, startLiveDay, startRun, type RunState } from './run';
 import { acknowledgeAlert, daySettled, finishDay, resolveFuel, runTo, stepSimulation, type Simulation } from './simulation';
 
 /** An unbuilt airport some Days into its Run: busy enough to have Bottlenecks. */
@@ -73,6 +73,22 @@ describe('Day analysis', () => {
     expect(analysis.timeline.length).toBeGreaterThan(60);
     expect(analysis.runwayUse[0]!).toBeGreaterThan(0);
     expect(analysis.runwayUse[0]!).toBeLessThanOrEqual(1);
+  });
+
+  it('counts every Movement in the timeline and marks the trouble of the Day in time order', () => {
+    expect(analysis.movements.reduce((n, m) => n + m, 0)).toBe(day.sim.movements);
+    expect(analysis.movements.length).toBe(analysis.timeline.length);
+    const minutes = analysis.markers.map((m) => m.minute);
+    expect(minutes).toEqual([...minutes].sort((a, b) => a - b));
+    for (const c of analysis.closures) expect(c.to).toBeGreaterThan(c.from);
+  });
+
+  it('is kept with the last Day of the Run only', () => {
+    let r = endDay(run, day.sim, analysis);
+    expect(r.history[r.history.length - 1]!.analysis).toBe(analysis);
+    r = endDay(r, finishDay(startLiveDay(r)));
+    expect(r.history.filter((h) => h.analysis)).toHaveLength(0);
+    expect(JSON.parse(JSON.stringify(analysis))).toEqual(analysis); // saves as plain data
   });
 
   it('calls out Highlights as the Day plays', () => {

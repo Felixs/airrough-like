@@ -252,7 +252,8 @@ of the Day can be watched again. Tuning: `analysis.ts → ANALYSIS`.
   it shows exactly what happened. It plays at Normal (1.5 game minutes per real second), Slow (0.5) or Fast (4), with
   the flight strips, Tower panel, Waiting now and the overlay as they were (Alerts not shown, Emergency Actions do
   nothing), and stops at its end. Its bar shows the time, a progress line, what to watch for, and Pause/Play, the
-  speeds, Again and Back to report (Esc). Replays exist only for the Day just played, until its report is closed.
+  speeds, Again and Back to report (Esc). Replays exist only for the last Day played, from its Day report and from
+  Plan Mode's Last Day tab (the airfield shown as it was that Day), until the next Day starts or the page is reloaded.
 
 ## Low fuel and Mayday
 
@@ -275,7 +276,7 @@ of the Day can be watched again. Tuning: `analysis.ts → ANALYSIS`.
   second Medium Runway and a Large Stand costs about 148k instead of 188k.)
 - Daily Quota: 75% of the Day's Demand in Movements, 90% on the Sunday Boss Day.
 - **Plan Mode Overview** is a dashboard for the next Day, in tabs Overview · Build · Last Day (the Last Day tab shows
-  the previous Day's report, Summary and Details, again).
+  the previous Day's report again, the same as the Day report, replays included).
   - **Money Warnings** run across the top (`plan.ts → moneyWarnings`), worst first, each with an icon, what it costs
     in fees (Arrival + Departure Fees of the flights lost, at the typical fee of their size and Purpose), the fix and a
     button (Buy for an upgrade, else Build): the Quota can't be met (even a perfect Day — two Movements per arrival,
@@ -496,13 +497,21 @@ A reward for winning a Week that also steers the rest of the Run (`contracts.ts 
   livery, with one spare aircraft of each, are built while the menus or Plan Mode are open, so an aircraft's first
   appearance in a Day doesn't stutter.
 - **Day report and Score Screen** open on a **Summary** tab and keep the full numbers on a **Details** tab. The Day
-  report's Summary shows the Quota result with Movements against the Quota as a bar, then three tiles (Net today with
-  the money now; Landed with how many diverted; Safety: Crashes and Incidents, or ✓), then **Where the Day went**: the
-  three worst Bottlenecks as cards (icon and title, minutes waited and Movements lost, a bar against the worst one, what
-  happened, the fix, and "▶ Watch hh:mm–hh:mm", which hides the report and plays the Replay) or "No Bottleneck", and
-  the Day's timeline: one column per 15 minutes from 05:00, stacked by cause in its colour (Stands amber, Runway teal,
-  closed red, Taxiway yellow, Incident violet; a legend with icons under it), each column replaying its slice (from 2
-  minutes before, for 19 minutes, over the whole airport) when clicked. The Details tab lists every Bottleneck first.
+  report's Summary shows the Quota result with Movements against the Quota as a bar, then **the Day's chart**, then
+  three tiles (Net today with the money now; Landed with how many diverted; Safety: Crashes and Incidents, or ✓), then
+  **Where the Day went** in short: the three worst Bottlenecks as small cards (icon and title, minutes waited and
+  Movements lost, the fix, and "▶ Watch hh:mm–hh:mm", which hides the report and plays the Replay), or "No
+  Bottleneck". The Details tab lists every Bottleneck in full (with a bar against the worst one and what happened),
+  then money, traffic, safety and the Run Seed. **The Day's chart** has one column per 15 minutes from 05:00 on a
+  shared time axis (hours under it): Movements as teal bars above, aircraft-minutes waited below, stacked by cause in
+  its colour (Stands amber, Runway teal, closed red, Taxiway yellow, Incident violet), Crashes ✖, Runway and Taxiway
+  Incidents ⚠, Maydays M and Diversions ↗ (not those the Player chose) marked at their minute in a band between
+  them, and red shading over the times a Crash or Incident closed a Runway; the scale of each half is written at its
+  edge and a legend sits under it. Pointing at a column shows its numbers (Movements, waiting by cause, most aircraft
+  in Holding, what happened in it); clicking it replays that slice (from 2 minutes before, for 19 minutes, over the
+  whole airport). Plan Mode's **Last Day** tab shows the very same report. The analysis behind it is saved with the
+  Run for the last Day only; replays need the Day's recording, which lives as long as the page (after a reload the
+  chart and Bottlenecks stay, without Watch buttons).
   Under both tabs the next Day
   with its Twists and the button to plan it. Details lists money (fees, the part Airline Contracts added, Upkeep, net), traffic (landed by Purpose,
   diversions by reason, parked overnight, busiest hour), every Crash and Incident with its time, and the Run Seed. The
