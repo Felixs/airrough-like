@@ -1,4 +1,4 @@
-// Takes the README screenshots: serves the production build, plays through it in headless Chromium
+// Takes the screenshots for docs/screenshots.md (and the four in the README): serves the production build, plays through it in headless Chromium
 // and saves PNGs to docs/screenshots/. Run after `npm run build`:
 //   npx vite preview --port 4173 & node scripts/screenshots.mjs
 // With SHOTS=buildings only the building close-ups (look/wings-*, support-*, facing-*) are taken.
