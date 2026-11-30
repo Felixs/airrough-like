@@ -3,6 +3,7 @@ import { buyBoost, buyUnlockable, metaShop, type BoostId, type MetaState, type S
 import { parseSeed, type RunState } from '../sim/run';
 import type { Options } from '../sim/save';
 import { dayName } from './dayEnd';
+import { logo } from './logo';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const money = (n: number) => `${n < 0 ? '−' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
@@ -98,7 +99,7 @@ export function showMainMenu(root: HTMLElement, state: { meta: MetaState; saved:
     };
     el.innerHTML = `
       <div class="menu-card">
-        <header><h1>Airport Auto Battler</h1><span class="miles" title="Air Miles">✈ ${meta.airMiles.toLocaleString('en-US')}</span></header>
+        <header><span class="brand">${logo(96)}<h1>Airport Auto Battler</h1></span><span class="miles" title="Air Miles">✈ ${meta.airMiles.toLocaleString('en-US')}</span></header>
         <nav class="tabs" role="tablist">${(['play', 'shop', 'options', 'about'] as Tab[]).map((t) => `<button type="button" role="tab" data-tab="${t}" aria-selected="${t === tab}">${{ play: 'Play', shop: 'Unlockables & Boosts', options: 'Options', about: 'About' }[t]}</button>`).join('')}</nav>
         <div class="menu-body">${body[tab]()}</div>
       </div>`;

@@ -7,6 +7,7 @@ import { mountBuildMode, type BuildModeView } from './buildMode';
 import { dayName } from './dayEnd';
 import { seedButton, wireSeedButtons } from './seed';
 import { contractCard } from './contracts';
+import { logo } from './logo';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const money = (n: number) => `${n < 0 ? '−' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
@@ -108,6 +109,7 @@ export function showPlanMode(root: HTMLElement, initial: RunState, handlers: Pla
 
     el.innerHTML = `
       <header class="plan-head">
+        <span class="brand-small" title="Airport Auto Battler">${logo(30)}</span>
         <div class="tabs" role="tablist">
           <button type="button" role="tab" data-tab="overview" aria-selected="${tab === 'overview'}">Overview</button>
           <button type="button" role="tab" data-tab="build" aria-selected="${tab === 'build'}">Build</button>

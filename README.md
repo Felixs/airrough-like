@@ -1,4 +1,4 @@
-# Airport Auto Battler
+# <img src="public/favicon.svg" width="40" height="40" alt="" align="top"> Airport Auto Battler
 
 A browser roguelite where you build and grow an airport through Days of traffic until you miss a Daily Quota.
 
