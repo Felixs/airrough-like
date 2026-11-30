@@ -1,5 +1,5 @@
 import { moneyWarnings, upgradeOffers, runCalendar, suggestions, type MoneyWarning, type UpgradeId } from '../sim/plan';
-import { daySections, daySummary } from './dayReport';
+import { lastDayReport, wireLastDayReport, type WatchDay } from './dayReport';
 import { BONUS_TWIST_SCORE_PER_WEEK, canTakeBonusTwist, dayPlan, dayTwists, estimateDay, upkeep, type RunState } from '../sim/run';
 import { FAMILY_NAME, type Twist } from '../sim/twists';
 import { WEEKDAY_NAMES } from '../sim/schedule';
@@ -29,6 +29,8 @@ export interface PlanModeHandlers {
   onStartDay(): void;
   /** Opens the Options dialog. */
   onOpenOptions(): void;
+  /** Replays of the last Day, while the page still has its recording (none after a reload). */
+  watch?(): WatchDay | undefined;
 }
 
 /** Plan Mode · Overview between Days (UI baseline direction B). */
@@ -120,7 +122,7 @@ export function showPlanMode(root: HTMLElement, initial: RunState, handlers: Pla
         <button type="button" class="options-button" data-options aria-keyshortcuts="O" title="Options (O)">⚙ Options</button>
         <button type="button" class="start">Start Day ▶</button>
       </header>
-      ${tab === 'build' ? '<div class="plan-build"></div>' : tab === 'lastDay' ? `<div class="plan-body last-day"><div class="card report report-inline">${last ? `${daySummary(run)}${daySections(run)}` : '<p>No Day played yet.</p>'}</div></div>` : `<div class="plan-body dash">
+      ${tab === 'build' ? '<div class="plan-build"></div>' : tab === 'lastDay' ? `<div class="plan-body last-day"><div class="card report report-inline">${last ? lastDayReport(run, !!handlers.watch?.()) : '<p>No Day played yet.</p>'}</div></div>` : `<div class="plan-body dash">
         <section class="warnings${warnings.length ? '' : ' clear'}" aria-label="Money at risk tomorrow">${warnings.length
           ? `<h3>Money at risk · ${dayName(run.week, run.weekday)}${lostTotal ? ` <span class="lost">≈ −${money(lostTotal)} in fees</span>` : ''}</h3>
             <ul>${warnings.map((w) => `<li class="warning ${w.severity}"><span class="w-icon" aria-hidden="true">${WARN_ICON[w.kind]}</span>
@@ -192,6 +194,8 @@ export function showPlanMode(root: HTMLElement, initial: RunState, handlers: Pla
         </section>
       </div>`}`;
 
+    const lastDay = el.querySelector<HTMLElement>('.last-day .report-inline');
+    if (lastDay && last) wireLastDayReport(lastDay, run, handlers.watch?.(), (hidden) => (el.hidden = hidden), false);
     el.querySelector<HTMLButtonElement>('[data-options]')!.addEventListener('click', () => handlers.onOpenOptions());
     el.querySelector<HTMLButtonElement>('.start')!.addEventListener('click', () => leaveBuild(() => {
       build?.destroy();
