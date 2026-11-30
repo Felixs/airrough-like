@@ -44,10 +44,12 @@ describe('Stand and Holding Bay prices', () => {
 });
 
 describe('Invalid placements explain why', () => {
-  it('covers overlap, Taxiway access and owned land; away from its building a Stand is fine, only slower', () => {
+  it('covers overlap and owned land; without a Taxiway or away from its building a Stand is fine, only flagged', () => {
     const session = openBuild(run());
     expect(failing(session, newStand(session, { x: 13, y: 8 }, 'medium', 'terminal'))).toContain('Clear of other structures');
-    expect(failing(session, newStand(session, { x: 44, y: 13 }, 'medium', 'terminal'))).toContain('Taxiway access');
+    const noTaxiway = newStand(session, { x: 30, y: 40 }, 'medium', 'terminal');
+    expect(failing(session, noTaxiway).filter((f) => f !== 'Inside owned land')).toEqual([]);
+    expect(placementChecks(session, newStand(session, { x: 22, y: 28 }, 'medium', 'terminal')).items.some((i) => i.label.startsWith('No Taxiway in front yet'))).toBe(true);
     expect(failing(session, newStand(session, { x: 50, y: 13 }, 'medium', 'terminal'))).toContain('Inside owned land');
     const away = newStand(session, { x: 20, y: 15 }, 'medium', 'terminal');
     expect(failing(session, away)).toEqual([]);
@@ -96,7 +98,7 @@ describe('Stands on any side of a building', () => {
     const session = openBuild(run());
     const stand = newStand(session, { x: 44, y: 11 }, 'medium', 'terminal'); // the apron taxilane ends at x 43
     expect(stand.facing).toBe('west');
-    expect(placementChecks(session, stand).items.find((i) => i.label === 'Taxiway access')!.ok).toBe(true);
+    expect(placementChecks(session, stand).items.some((i) => i.label.startsWith('No Taxiway in front yet'))).toBe(false);
     const built = confirmBuild(addPending(session, stand));
     const network = buildTaxiNetwork(built.layout);
     const route = routeToStand(network, network.runwayExit, built.layout.stands.find((s) => s.id === stand.id)!);
@@ -118,5 +120,26 @@ describe('Stands away from their building', () => {
     expect(standGap(layout, at(18, 9))).toBe(1); // corner to corner
     expect(standDistanceFactor(layout, at(18, 9))).toBeCloseTo(1.15, 5);
     expect(standDistanceFactor(layout, at(24, 9))).toBeCloseTo(1.9, 5); // 6 tiles east of the Terminal: +90%
+  });
+});
+
+describe('Planning ahead', () => {
+  it('a Stand built before its Taxiway brings no flights, then turns to open onto the Taxiway when it comes', async () => {
+    const { planDay } = await import('./schedule');
+    const { reachableSpotsOf } = await import('./taxi');
+    const before = run();
+    // a Medium Stand on open ground west of the apron (x 1–3, rows 13–15), no Taxiway next to it
+    let session = openBuild(before);
+    const stand = { ...newStand(session, { x: 1, y: 13 }, 'medium', 'terminal'), facing: 'north' as const };
+    expect(placementChecks(session, stand).ok).toBe(true);
+    const planned = confirmBuild(addPending(session, stand));
+    expect(reachableSpotsOf(planned.layout).has(stand.id)).toBe(false);
+    const day = (layout: typeof before.layout) => planDay({ layout, week: 4, weekday: 5, seed: 5 }).forecast;
+    expect(day(planned.layout).turnedAway.standCapacity).toBe(day(before.layout).turnedAway.standCapacity);
+    // later: a Taxiway along its south side, joining the parallel Taxiway: the Stand turns to face it and is reached
+    session = openBuild(planned);
+    const built = confirmBuild(addPending(session, { kind: 'taxiway', x: 0, y: 16, w: 6, h: 3 }));
+    expect(built.layout.stands.find((s) => s.id === stand.id)!.facing).toBe('south');
+    expect(reachableSpotsOf(built.layout).has(stand.id)).toBe(true);
   });
 });

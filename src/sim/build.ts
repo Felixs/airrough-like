@@ -207,6 +207,29 @@ function nextId(layout: AirportLayout, prefix: string, numeric: boolean): string
 /** A new Stand with its top-left tile at `at`, numbered for its building (1, 2… / C1, C2…). */
 const FACINGS: readonly Facing[] = ['south', 'north', 'east', 'west'];
 
+/** The same footprint opening another way (same size on the map) onto a Taxiway: for a spot planned before its Taxiway. */
+function otherFacings(layout: AirportLayout, s: TileRect & { readonly facing?: Facing }): Facing[] {
+  const across = (f: Facing) => f === 'south' || f === 'north';
+  return FACINGS.filter((f) => f !== (s.facing ?? 'south') &&
+    (s.w === s.h || across(f) === across(s.facing ?? 'south')) && isTaxiwayAt(layout, spotEntry({ ...s, facing: f })));
+}
+
+/**
+ * Stands and Holding Bays planned before their Taxiway turn to open onto one once it is there (only ways that keep
+ * the same footprint: a square Stand any way, the others the opposite way). Done when the build is confirmed.
+ */
+export function faceSpots(layout: AirportLayout): AirportLayout {
+  let changed = false;
+  const structures = layout.structures.map((s) => {
+    if ((s.kind !== 'stand' && s.kind !== 'holdingBay') || isTaxiwayAt(layout, spotEntry(s))) return s;
+    const facing = otherFacings(layout, s)[0];
+    if (!facing) return s;
+    changed = true;
+    return { ...s, facing };
+  });
+  return changed ? createLayout(layout.width, layout.height, structures) : layout;
+}
+
 /**
  * Footprint and facing for a new Stand or Holding Bay with its top-left at `at`: it opens towards whichever side has
  * a Taxiway right in front (preferring the side away from its building), so it can sit on any side of a building.
@@ -363,14 +386,18 @@ function siteChecks(session: BuildSession, layout: AirportLayout, s: Structure, 
   const clearOfAll = !layout.structures.some((o) => overlaps(o, s));
   switch (s.kind) {
     case 'taxiway':
-      items.push({ label: 'Connects to a Taxiway or Runway', ok: connectsAtAnEnd(layout, s) });
+      // may stand alone: it only carries traffic once it joins the network
+      if (!connectsAtAnEnd(layout, s)) items.push({ label: 'Not joined to a Taxiway or Runway yet: no aircraft can use it until it is', ok: true, warn: true });
       items.push({ label: 'Crosses no Runway', ok: !layout.runways.some((r) => overlaps(r, s)) });
       items.push({ label: 'Clear of buildings and Stands', ok: !layout.structures.some((o) => o.kind !== 'taxiway' && o.kind !== 'runway' && overlaps(o, s)) });
       break;
     case 'stand':
     case 'holdingBay': {
       items.push({ label: 'Clear of other structures', ok: clearOfAll });
-      items.push({ label: 'Taxiway access', ok: isTaxiwayAt(layout, spotEntry(s)) });
+      // may be planned ahead of its Taxiway: it is only used once a Taxiway runs past its open side
+      if (!isTaxiwayAt(layout, spotEntry(s)) && !otherFacings(layout, s).length) {
+        items.push({ label: 'No Taxiway in front yet: unused until one runs past it', ok: true, warn: true });
+      }
       if (s.kind === 'stand') {
         // anywhere: away from its building it only turns aircraft round slower
         const gap = standGap(layout, s);
@@ -387,9 +414,9 @@ function siteChecks(session: BuildSession, layout: AirportLayout, s: Structure, 
       const touches = (b: TileRect) =>
         (b.x + b.w === s.x || s.x + s.w === b.x) && s.y < b.y + b.h && b.y < s.y + s.h ||
         (b.y + b.h === s.y || s.y + s.h === b.y) && s.x < b.x + b.w && b.x < s.x + s.w;
-      // a whole Terminal or Cargo Hub stands where it likes; a wing must touch its building
-      const freeStanding = isMainBuilding(s) || !layout.structures.some((b) => b.kind === s.kind && b !== s);
-      if (isNew && !freeStanding) items.push({ label: s.kind === 'terminal' ? 'Attached to the Terminal' : 'Attached to the Cargo Hub', ok: layout.structures.some((b) => b.kind === s.kind && touches(b)) });
+      // a whole Terminal or Cargo Hub, or a wing, stands where it likes; a wing alone is a small building of its own
+      const freeStanding = isMainBuilding(s) || layout.structures.some((b) => b.kind === s.kind && b !== s && touches(b));
+      if (isNew && !freeStanding) items.push({ label: `Stands alone: a small ${s.kind === 'terminal' ? 'Terminal' : 'Cargo Hub'} of its own`, ok: true, warn: true });
       break;
     }
     default:
@@ -554,7 +581,7 @@ export function confirmBuild(session: BuildSession): RunState {
   if (run.money < cost) throw new Error('Not enough Money');
   // Upkeep follows from the layout, so it changes with it.
   return {
-    ...run, layout: session.layout, ownedPlots: session.ownedPlots, money: run.money - cost,
+    ...run, layout: faceSpots(session.layout), ownedPlots: session.ownedPlots, money: run.money - cost,
     ...(run.freePlots ? { freePlots: Math.max(0, run.freePlots - (session.ownedPlots.length - run.ownedPlots.length)) } : {}),
     stats: { ...run.stats, spending: run.stats.spending + Math.max(0, cost) },
   };

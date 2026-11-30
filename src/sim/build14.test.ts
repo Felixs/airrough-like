@@ -74,12 +74,14 @@ describe('Buildings', () => {
     expect(checkChange(s, { kind: 'add', structure: newBuilding(s, { x: 30, y: 15 }, 'airlineOffice') }).cost).toBe(20_000);
   });
 
-  it('Terminal and Cargo Hub wings must be attached to their building', () => {
+  it('Terminal and Cargo Hub wings join their building, or stand alone as a small building of their own', () => {
     const r = rich();
     const s = openBuild(r);
     const wing: Structure = { kind: 'terminal', x: 11, y: 0, w: 3, h: 4 }; // on top of the Terminal
     expect(checkChange(s, { kind: 'add', structure: wing })).toMatchObject({ ok: true, cost: 18_000 });
-    expect(failing(checkChange(s, { kind: 'add', structure: { ...wing, x: 2, y: 14 } }))).toContain('Attached to the Terminal');
+    const alone = checkChange(s, { kind: 'add', structure: { ...wing, x: 2, y: 14 } });
+    expect(alone.ok).toBe(true);
+    expect(alone.items.find((i) => i.warn)?.label).toBe('Stands alone: a small Terminal of its own');
   });
 });
 
@@ -164,10 +166,10 @@ describe('Main buildings', () => {
     // a whole second Cargo Hub may stand anywhere too, with no Unlockable
     const second = failing(checkChange(openBuild(run), { kind: 'add', structure: hub }));
     expect(second.some((f) => f.includes('Unlockable') || f.includes('Attached'))).toBe(false);
-    // a smaller piece is a wing: no Unlockable, but it must touch its building
+    // a smaller piece is a wing: no Unlockable, and it may stand alone too
     const wing = checkChange(openBuild(run), { kind: 'add', structure: { kind: 'cargoHub', x: 2, y: 2, w: 3, h: 4 } });
     expect(failing(wing).some((f) => f.includes('Unlockable'))).toBe(false);
-    expect(failing(wing).some((f) => f.includes('Attached'))).toBe(true);
+    expect(failing(wing).some((f) => f.includes('Attached'))).toBe(false);
   });
 });
 
