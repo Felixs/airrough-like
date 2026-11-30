@@ -11,6 +11,8 @@ const STEPS_PER_REAL_SECOND = 30;
 export const REAL_TIME = 1 / (STEPS_PER_REAL_SECOND * STEP_MINUTES * 60);
 
 export const SPEEDS = [0, REAL_TIME, 1, 2, 4, 8] as const;
+/** Game minutes per real second at 1×. */
+export const MINUTES_PER_SECOND_AT_1X = STEPS_PER_REAL_SECOND * STEP_MINUTES;
 export type Speed = (typeof SPEEDS)[number];
 
 /** Parses a speed button's value: "0" … "8", or "live" for real time. */
@@ -41,8 +43,11 @@ export function isDayOver(day: Day): boolean {
   return day.minute >= DAY_END_MINUTE;
 }
 
-/** Advances the Day by `realMs` of real time at the given speed, in whole fixed steps, stopping at 24:00. */
-export function advance(day: Day, realMs: number, speed: Speed): Day {
+/**
+ * Advances the Day by `realMs` of real time at the given speed (a Speed, or any multiple of 1×, e.g. the slower pace
+ * of a Highlight), in whole fixed steps, stopping at 24:00.
+ */
+export function advance(day: Day, realMs: number, speed: Speed | number): Day {
   if (isDayOver(day)) return day;
   const realMsPerStep = 1000 / STEPS_PER_REAL_SECOND;
   const total = day.pendingRealMs + realMs * speed;

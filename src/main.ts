@@ -1,7 +1,7 @@
 import './style.css';
 import { airportBounds } from './render/bounds';
 import { AirportView } from './render/view';
-import { advance, formatClock, isDayOver, REAL_TIME, stepFraction, type Speed } from './sim/clock';
+import { advance, formatClock, isDayOver, MINUTES_PER_SECOND_AT_1X, REAL_TIME, STEP_MINUTES, stepFraction, type Speed } from './sim/clock';
 import { buyUpgrade } from './sim/plan';
 import { continueEndless, dayPlan, dayTwists, endDay, runInfo, setBonusTwist, signContract, skipContracts, startLiveDay, startRun, type RunState } from './sim/run';
 import { showContractOffer } from './ui/contracts';
@@ -18,7 +18,16 @@ import { showMainMenu } from './ui/mainMenu';
 import { showDayReport } from './ui/dayReport';
 import { showNotice } from './ui/resume';
 import { BUILD, copyText } from './ui/seed';
-import { createLayout, type Structure } from './sim/layout';
+import { createLayout, TILE_SIZE, type Structure } from './sim/layout';
+import { analyseDay, createTally, standsWaitingNow, tallyStep, type DayTally, type Moment, type ReplayWindow } from './sim/analysis';
+import { advanceReplay, createRecording, recordInput, recordStep, replayAt, type DayInput, type ReplayCursor } from './sim/replay';
+import { mountLiveInsight, REPLAY_SPEEDS } from './ui/liveInsight';
+import type { CongestionCell } from './render/congestion';
+import type { CameraState } from './render/view';
+
+/** Highlights: how slow a fast Day plays for a moment (game minutes per real second), how long, and how often. */
+const HIGHLIGHT = { minutesPerSecond: 1, ms: 2600, gapMs: 6000, captionMs: 1800, radius: 150, quietAfterDragMs: 4000 } as const;
+const HIGHLIGHT_KINDS: ReadonlySet<Moment['kind']> = new Set(['crash', 'incident', 'taxiIncident', 'mayday', 'jam', 'stands', 'holding']);
 
 // `?seed=123` makes every New Run use that seed (used for README screenshots and bug reports).
 const fixedSeed = Number(new URLSearchParams(location.search).get('seed'));
@@ -47,6 +56,14 @@ async function start(): Promise<void> {
   let sim: Simulation = startLiveDay(run);
   let quota = dayPlan(run).quota;
   let ended = true; // the Run opens in Plan Mode
+  // The Day is recorded as it plays: where aircraft waited (the report's "Where the Day went", the overlay, the
+  // Highlights) and keyframes plus the Player's inputs (replays).
+  let tally: DayTally = createTally(sim);
+  let recording = createRecording(sim);
+  /** Applies a Player input to the Day, recorded so replays play it again. */
+  const input = (apply: DayInput) => {
+    sim = recordInput(recording, sim, apply);
+  };
 
   /** Shows the Run's layout (rebuilt only when it changed), framed to the whole airport. */
   const mountAirfield = () => {
@@ -78,23 +95,27 @@ async function start(): Promise<void> {
   });
   const liveDay = mountLiveDay(appEl, {
     onAction(id, targetId) {
+      if (ended) return;
       try {
-        sim = useAction(sim, id, targetId);
+        input((s) => useAction(s, id, targetId));
         liveDay.message('');
       } catch (e) {
         liveDay.message((e as Error).message);
       }
     },
     onFuelChoice(choice) {
-      sim = resolveFuel(sim, choice);
+      if (!ended) input((s) => resolveFuel(s, choice));
     },
     onAcknowledgeAlert() {
-      sim = acknowledgeAlert(sim);
+      if (!ended) input(acknowledgeAlert);
     },
   });
 
   const beginDay = () => {
     sim = { ...startLiveDay(run), pauseOnEvents: options.eventPopups };
+    tally = createTally(sim);
+    recording = createRecording(sim);
+    director = { next: 0, until: 0, quietUntil: 0, saved: null, caption: null, captionUntil: 0 };
     topBar.setSpeed(options.defaultSpeed);
     quota = dayPlan(run).quota;
     ended = false;
@@ -200,7 +221,10 @@ async function start(): Promise<void> {
     autoSlow.checked = options.autoSlow;
     calmLights = reduceMotion(options);
     applyMusic();
-    if (!ended) sim = { ...sim, pauseOnEvents: options.eventPopups };
+    if (!ended) {
+      const pause = options.eventPopups;
+      input((s) => ({ ...s, pauseOnEvents: pause }));
+    }
   };
   /** The Options over the game (Plan Mode or a Live Day); a running Day pauses while it is open. */
   const openOptions = () => {
@@ -225,13 +249,22 @@ async function start(): Promise<void> {
   // Live Day keys: Space pause/resume, 1–5 Live / 1× / 2× / 4× / 8×, D / M answer a low-fuel decision, V resets the camera
   const SPEED_KEYS: Record<string, Speed> = { '1': REAL_TIME, '2': 1, '3': 2, '4': 4, '5': 8 };
   window.addEventListener('keydown', (e) => {
-    if (ended || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     const target = e.target as HTMLElement;
     if (target.closest('input, select, textarea')) return;
+    if (replay) {
+      if (e.key === 'Escape') closeReplay();
+      else if (e.key === ' ' && !target.closest('button')) {
+        e.preventDefault();
+        toggleReplay();
+      } else if (e.key.toLowerCase() === 'v') view.resetCamera();
+      return;
+    }
+    if (ended) return;
     const key = e.key.toLowerCase();
     if (sim.pendingAlert?.kind === 'fuel' && (key === 'd' || key === 'm')) {
       e.preventDefault();
-      sim = resolveFuel(sim, key === 'd' ? 'divert' : 'mayday');
+      input((s) => resolveFuel(s, key === 'd' ? 'divert' : 'mayday'));
     } else if (e.key === ' ' && !target.closest('button')) {
       e.preventDefault();
       topBar.setSpeed(speed === 0 ? lastRunning : 0);
@@ -246,11 +279,118 @@ async function start(): Promise<void> {
   const play = (realMs: number) => {
     // Auto-slow: watch landings and takeoffs at 1×, rush through the quiet minutes.
     const moving = sim.flights.some((f) => f.phase === 'landing' || f.phase === 'takeoff');
-    const effective: Speed = autoSlow.checked && moving && speed > 1 ? 1 : speed;
+    const highlight = !ended && speed !== 0 && performance.now() < director.until;
+    const effective: number = highlight ? Math.min(speed, HIGHLIGHT.minutesPerSecond / MINUTES_PER_SECOND_AT_1X) : autoSlow.checked && moving && speed > 1 ? 1 : speed;
     document.querySelector('.speed')?.classList.toggle('slowed', effective !== speed);
-    if (!ended) sim = runTo(sim, advance(sim.clock, realMs, effective));
+    if (!ended) {
+      sim = runTo(sim, advance(sim.clock, realMs, effective), (prev, next) => {
+        tallyStep(tally, prev, next);
+        recordStep(recording, next);
+      });
+    }
     // Nothing left to happen today (last departure gone, the rest parked for the night): end the Day now.
     if (!ended && !sim.pendingAlert && daySettled(sim)) sim = finishDay(sim);
+  };
+
+  // ---- Highlights: a fast Day slows down for a moment and the camera looks at what matters
+  let director: { next: number; until: number; quietUntil: number; saved: CameraState | null; caption: Moment | null; captionUntil: number } =
+    { next: 0, until: 0, quietUntil: 0, saved: null, caption: null, captionUntil: 0 };
+  const severity = { danger: 2, warn: 1, info: 0 } as const;
+  const direct = () => {
+    const now = performance.now();
+    if (director.saved && now >= director.until) {
+      // the moment is over: back to where the camera was (unless the Player has taken it since)
+      if (view.touched < director.until - HIGHLIGHT.ms) view.flyTo(director.saved, 700);
+      director.saved = null;
+    }
+    if (director.next >= tally.moments.length) return;
+    const fresh = tally.moments.slice(director.next);
+    director.next = tally.moments.length;
+    if (ended) return;
+    const best = fresh.reduce((a, b) => (severity[b.severity] > severity[a.severity] ? b : a));
+    director.caption = best;
+    director.captionUntil = now + HIGHLIGHT.captionMs;
+    const on = options.highlights !== false && speed >= 2;
+    if (!on || !HIGHLIGHT_KINDS.has(best.kind) || now < director.quietUntil) return;
+    director.until = now + HIGHLIGHT.ms;
+    director.quietUntil = now + HIGHLIGHT.gapMs;
+    director.captionUntil = director.until;
+    const recentlyDragged = now - view.touched < HIGHLIGHT.quietAfterDragMs;
+    if (best.focus && !recentlyDragged) {
+      director.saved ??= view.cameraState();
+      view.flyTo({ x: best.focus.x * TILE_SIZE, y: best.focus.y * TILE_SIZE, radius: HIGHLIGHT.radius }, 600);
+    }
+  };
+
+  // ---- the congestion overlay: red where aircraft stand waiting, and over the Stands they wait for
+  let overlayAt = -1;
+  const showCongestion = (t: DayTally | null, minute: number) => {
+    if (!view.congestion) return;
+    if (!t || options.congestionOverlay === false) {
+      if (overlayAt !== -2) view.congestion.clear();
+      overlayAt = -2;
+      return;
+    }
+    if (minute === overlayAt) return;
+    overlayAt = minute;
+    const cells: CongestionCell[] = [];
+    for (const [key, v] of t.heat) {
+      const level = Math.min(1, v / 30);
+      if (level < 0.1) continue;
+      const [x, y] = key.split(',').map(Number) as [number, number];
+      cells.push({ x: x - 1, y: y - 1, w: 3, h: 3, level });
+    }
+    for (const [group, n] of standsWaitingNow(t)) {
+      const [serves, size] = group.split(':');
+      for (const st of run.layout.stands) if (st.serves === serves && st.size === size) cells.push({ x: st.x, y: st.y, w: st.w, h: st.h, level: Math.min(1, 0.25 + 0.15 * n) });
+    }
+    view.congestion.set(cells);
+  };
+
+  // ---- replays of the Day just played (from the Day report)
+  let replay: { window: ReplayWindow; cursor: ReplayCursor; minute: number; playing: boolean; speed: number; tally: DayTally; reopen: () => void } | null = null;
+  const insight = mountLiveInsight(mapEl, {
+    onReplayToggle: () => toggleReplay(),
+    onReplaySpeed(i) {
+      if (replay) replay.speed = i;
+    },
+    onReplayAgain() {
+      if (replay) startReplay(replay.window, replay.reopen);
+    },
+    onReplayClose: () => closeReplay(),
+  });
+  const startReplay = (w: ReplayWindow, reopen: () => void) => {
+    const cursor = replayAt(recording, w.from);
+    replay = { window: w, cursor, minute: cursor.sim.clock.minute, playing: true, speed: replay?.speed ?? 1, tally: createTally(cursor.sim), reopen };
+    document.body.classList.add('replaying');
+    if (w.focus) view.flyTo({ x: w.focus.x * TILE_SIZE, y: w.focus.y * TILE_SIZE, radius: HIGHLIGHT.radius * 1.2 }, 900);
+    else view.resetCamera();
+  };
+  const toggleReplay = () => {
+    if (!replay) return;
+    if (!replay.playing && replay.minute >= replay.window.to) startReplay(replay.window, replay.reopen);
+    else replay.playing = !replay.playing;
+  };
+  const closeReplay = () => {
+    if (!replay) return;
+    const { reopen } = replay;
+    replay = null;
+    document.body.classList.remove('replaying');
+    insight.showReplay(null);
+    insight.showNow(null);
+    showCongestion(null, -1);
+    view.resetCamera();
+    reopen();
+  };
+  const stepReplay = (ms: number) => {
+    if (!replay) return;
+    if (replay.playing) {
+      replay.minute = Math.min(replay.window.to, replay.minute + (REPLAY_SPEEDS[replay.speed]!.perSecond * ms) / 1000);
+      const r = replay;
+      const target = Math.floor(r.minute / STEP_MINUTES + 1e-9) * STEP_MINUTES;
+      r.cursor = advanceReplay(recording, r.cursor, target, (prev, next) => tallyStep(r.tally, prev, next));
+      if (r.minute >= r.window.to) r.playing = false;
+    }
   };
   // A hidden tab gets no animation frames, so the Day stops; with "Keep running in the background" a timer runs it
   // on by the real time that passed (drawing catches up when the tab is shown again).
@@ -270,31 +410,44 @@ async function start(): Promise<void> {
     view.onFrame(() => drawn++);
     const showLayout = (structures?: readonly Structure[]) =>
       view.setLayout(structures ? createLayout(run.layout.width, run.layout.height, structures) : run.layout);
-    Object.assign(window, { aab: { view, sim: () => sim, layout: () => run.layout, frames: () => drawn, showLayout } });
+    Object.assign(window, { aab: { view, sim: () => sim, layout: () => run.layout, frames: () => drawn, showLayout, tally: () => tally } });
   }
   view.onFrame((ms) => {
     lastBackground = performance.now();
     play(Math.min(ms, 100));
+    direct();
+    stepReplay(Math.min(ms, 100));
     view.aircraft.calm = calmLights;
     view.aircraft.highlight = liveDay.highlighted();
-    const darkness = view.setTime(ended ? null : sim.clock.minute);
-    view.aircraft.update(sim.flights, darkness, performance.now(), sim.clock.minute, stepFraction(sim.clock), view.cabinLight());
+    // a replay draws the Day again as it was (without its Alerts); otherwise the Day itself
+    const shown = replay ? { ...replay.cursor.sim, pendingAlert: null } : sim;
+    const fraction = replay ? Math.min(1, Math.max(0, (replay.minute - shown.clock.minute) / STEP_MINUTES)) : stepFraction(sim.clock);
+    const darkness = view.setTime(ended && !replay ? null : shown.clock.minute);
+    view.aircraft.update(shown.flights, darkness, performance.now(), shown.clock.minute, fraction, view.cabinLight());
     // between Days the Day report and Plan Mode cover the map: keep its last picture instead of drawing, and build the
     // aircraft models a Day may need (and a spare aircraft of each), one every few frames, so none stutters on first sight
-    view.paused = ended;
-    if (ended && ++frames % 5 === 0) view.aircraft.prewarmStep();
-    topBar.showClock(formatClock(sim.clock), isDayOver(sim.clock));
-    liveDay.update(sim, quota);
+    view.paused = ended && !replay;
+    if (ended && !replay && ++frames % 5 === 0) view.aircraft.prewarmStep();
+    topBar.showClock(formatClock(shown.clock), !replay && isDayOver(sim.clock));
+    liveDay.update(shown, quota);
+    const live = replay ? replay.tally : ended ? null : tally;
+    insight.showNow(live);
+    showCongestion(live, shown.clock.minute);
+    insight.showHighlight(!replay && !ended && performance.now() < director.captionUntil ? director.caption : null);
+    insight.showReplay(replay ? { window: replay.window, minute: replay.minute, playing: replay.playing, speed: replay.speed } : null);
     if (!ended && isDayOver(sim.clock)) {
       ended = true;
       run = endDay(run, sim);
       if (run.status === 'lost') clearRun(store);
       if (run.status === 'won') saveRun(store, run);
       // Every Day ends with its report; a lost or won Run goes on to the Score Screen.
+      if (director.saved) view.flyTo(director.saved, 1);
+      director.saved = null;
+      const analysis = analyseDay(tally, sim);
       showDayReport(appEl, run, () => {
         if (run.status === 'lost' || run.status === 'won') showScore();
         else openPlan();
-      });
+      }, { analysis, watch: startReplay });
     }
   });
 }

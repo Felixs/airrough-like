@@ -2,6 +2,8 @@ import { dayTwists, type RunState } from '../sim/run';
 import { formatClock } from '../sim/clock';
 import { dayName } from './dayEnd';
 import { seedButton, wireSeedButtons } from './seed';
+import type { DayAnalysis, ReplayWindow } from '../sim/analysis';
+import { analysisSection, wireAnalysis } from './dayAnalysis';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const money = (n: number) => `${n < 0 ? '−' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
@@ -87,8 +89,15 @@ export function daySummary(run: RunState): string {
       </div>${run.inDebt ? '<p class="bad">In debt: building is blocked until the money is back above zero.</p>' : ''}`;
 }
 
-/** The end-of-Day overview: money, traffic, safety and what comes next. */
-export function showDayReport(root: HTMLElement, run: RunState, onContinue: () => void): void {
+/** What the Day's report can show of the Day just played (only right after it: not kept with the Run). */
+export interface DayReplay {
+  readonly analysis: DayAnalysis;
+  /** Plays a stretch of the Day again; `reopen` brings the report back. */
+  watch(window: ReplayWindow, reopen: () => void): void;
+}
+
+/** The end-of-Day overview: money, traffic, safety, where the Day went and what comes next. */
+export function showDayReport(root: HTMLElement, run: RunState, onContinue: () => void, replay?: DayReplay): void {
   if (!run.history.length) {
     onContinue();
     return;
@@ -102,7 +111,7 @@ export function showDayReport(root: HTMLElement, run: RunState, onContinue: () =
   el.innerHTML = `
     <div class="card report">
       <button type="button" class="options-button corner" data-options aria-keyshortcuts="O" title="Options (O)">⚙ Options</button>
-      ${reportTabs(daySummary(run), `${daySections(run)}
+      ${reportTabs(daySummary(run) + (replay ? analysisSection(replay.analysis, 3) : ''), `${replay ? analysisSection(replay.analysis) : ''}${daySections(run)}
         <p class="seed-line">${seedButton(run)} <small>Found a bug? Copy this and send it along.</small></p>`)}
       <div class="report-foot">
         <p class="lead">Next: <b>${dayName(run.week, run.weekday)}</b>${run.weekday === 6 ? ' · Boss Day' : run.weekday === 5 ? ' · Rush Day' : ''}${twists.map((t) => ` · ${esc(t.name)}`).join('')}</p>
@@ -111,6 +120,15 @@ export function showDayReport(root: HTMLElement, run: RunState, onContinue: () =
     </div>`;
   wireSeedButtons(el, () => run);
   wireReportTabs(el);
+  if (replay) {
+    wireAnalysis(el, replay.analysis, (w) => {
+      el.hidden = true;
+      replay.watch(w, () => {
+        el.hidden = false;
+        el.querySelector<HTMLButtonElement>('button.primary')!.focus();
+      });
+    });
+  }
   el.querySelector('button.primary')!.addEventListener('click', () => {
     el.remove();
     onContinue();

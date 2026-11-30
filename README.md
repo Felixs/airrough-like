@@ -19,7 +19,7 @@ Then open http://localhost:8080. Versions and their images are listed under [Rel
 | ![Live Day: flight strips, the airfield, Emergency Actions and the Quota bar](docs/screenshots/live-day.png) | ![Plan Mode: Forecast, Run Calendar and upgrades](docs/screenshots/plan-mode.png) |
 | **Live Day**: the ATC Tower handles the traffic; you watch the Quota, fuel and Alerts, and click a strip or alert to ring its aircraft | **Plan Mode**: Money Warnings, Forecast, a clickable Run Calendar with Day details, grouped upgrades |
 | ![Build Mode: drawing Taxiways and placing Stands on the tile grid](docs/screenshots/build-mode.png) | ![The end-of-Day report](docs/screenshots/day-report.png) |
-| **Build Mode**: pick Stands, Runways and buildings from priced tiles; draw Taxiways, buy Land | **Day report**: money, traffic and safety at a glance |
+| **Build Mode**: pick Stands, Runways and buildings from priced tiles; draw Taxiways, buy Land | **Day report**: money, traffic and safety at a glance, and where the Day went: the Bottlenecks, each with a fix |
 | ![Main Menu](docs/screenshots/main-menu.png) | ![Unlockables and Boosts](docs/screenshots/unlockables-boosts.png) |
 | **Main Menu** | **Unlockables & Boosts** bought with Air Miles |
 | ![Live Day at dawn: aircraft lights over the dark airfield](docs/screenshots/live-day-dawn.png) | ![Leaving Build Mode with unconfirmed changes](docs/screenshots/build-confirm.png) |
@@ -28,6 +28,8 @@ Then open http://localhost:8080. Versions and their images are listed under [Rel
 | **Airline Contracts**: after a won Week, pick one of three (or skip for money); each steers the traffic for the rest of the Run | **Light look**: Options → Look switches the menus and panels to a pale "tower by day" console |
 | ![A phone: the Live Day with the map on top and the flight strips below](docs/screenshots/phone-live-day.png) | ![A phone: Plan Mode in one column](docs/screenshots/phone-plan-mode.png) |
 | **On a phone** the Live Day stacks: the 3D map on top, flight strips and the Tower panel below | **Plan Mode on a phone**: one column |
+| ![Replaying the worst Bottleneck of the Day from the Day report](docs/screenshots/replay.png) | |
+| **Replay**: the Day report's "Where the Day went" lists what held the airport back; ▶ Watch plays its worst stretch again | |
 
 ### The look
 

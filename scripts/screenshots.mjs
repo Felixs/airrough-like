@@ -29,6 +29,8 @@ if (!buildingsOnly) {
   // No pop-ups while we fast-forward, then a New Run
   await page.click('[data-tab="options"]');
   await page.uncheck('input[data-opt="eventPopups"]');
+  // no Highlights either: they slow the Day down, and the script plays to set times
+  await page.uncheck('input[data-opt="highlights"]');
   await page.click('[data-tab="play"]');
   await page.click('[data-go="new"]');
 
@@ -107,6 +109,17 @@ if (!buildingsOnly) {
   await settle();
   await page.screenshot({ path: out('day-report') });
 
+  // A replay from the report's "Where the Day went": the worst Bottleneck played again, then back to the report
+  const watch = await page.$('.report button.watch');
+  if (watch) {
+    await watch.click();
+    await page.waitForSelector('.replay-bar:not([hidden])');
+    await page.waitForTimeout(5000);
+    await page.screenshot({ path: out('replay') });
+    await page.click('.replay-bar button[data-replay="close"]');
+    await page.waitForSelector('.report:not([hidden])');
+  } else console.warn('No Bottleneck to replay on this Day: replay.png not taken');
+
   // The Airline Contract pick after a won Week: give the saved Run an offer (as a won Boss Day would), then Continue
   await page.click('.report button.primary');
   await page.waitForSelector('.start');
@@ -140,6 +153,7 @@ if (!buildingsOnly) {
   await pp.waitForSelector('.menu-card');
   await pp.click('[data-tab="options"]');
   await pp.uncheck('input[data-opt="eventPopups"]');
+  await pp.uncheck('input[data-opt="highlights"]');
   await pp.click('[data-tab="play"]');
   await pp.click('[data-go="new"]');
   await pp.waitForSelector('.start');
@@ -174,12 +188,14 @@ await lp.goto(`${url}?seed=7&debug&quality=low`);
 await lp.waitForSelector('.menu-card');
 await lp.click('[data-tab="options"]');
 await lp.uncheck('input[data-opt="eventPopups"]');
+await lp.uncheck('input[data-opt="highlights"]');
+await lp.uncheck('input[data-opt="congestionOverlay"]');
 await lp.click('[data-tab="play"]');
 await lp.click('[data-go="new"]');
 await lp.waitForSelector('.start');
 await lp.click('.start');
 await lp.uncheck('#auto-slow');
-await lp.addStyleTag({ content: '.clean :is(#top-bar, .rail, .panel, .hours, .chips) { visibility: hidden !important; }' });
+await lp.addStyleTag({ content: '.clean :is(#top-bar, .rail, .panel, .hours, .chips, .insight, .highlight-toast) { visibility: hidden !important; }' });
 const lookClock = () => lp.$eval('#clock', (el) => el.textContent ?? '');
 // speed buttons are pressed in the page itself: the Playwright click waits for frames, which are slow here
 const speedTo = async (s) => {

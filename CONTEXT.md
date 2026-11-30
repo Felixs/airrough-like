@@ -143,7 +143,7 @@ The pause when a Holding aircraft's Fuel Reserve runs low (always, whatever the 
 _Avoid_: Fuel warning, low-fuel pause
 
 **Mayday**:
-A declared fuel emergency: the aircraft lands next, every Runway stops for it until it is down, and if its landing goes wrong it Crashes, having no fuel to go around. It may land with no Stand free and then waits by its exit.
+A declared fuel emergency: the aircraft lands next, every Runway stops for it until it is down, and if its landing goes wrong it Crashes, having no fuel to go around. It may land with no Stand free and then waits by its exit, standing aside so other aircraft pass it.
 _Avoid_: Emergency landing, priority
 
 **ATC Tower**:
@@ -161,6 +161,18 @@ _Avoid_: Spacing, interval, slot time
 **Routing Rule**:
 A Player-set constraint the ATC Tower would follow (e.g. "Runway 2 is cargo only"). Not in the game: an unlikely later idea (see `docs/later-ideas.md`).
 _Avoid_: Policy, setting
+
+**Bottleneck**:
+What held the airport back on a Day, worked out from where aircraft waited and why: a kind of Stand full, a Runway at capacity, a Runway closed, Taxiway jams or Taxiway Incidents (and evening arrivals turned away for want of a Lit Runway). The Day report lists them worst first under "Where the Day went", each with the time aircraft lost, the Movements it cost, a fix and a Replay of its worst stretch.
+_Avoid_: Problem, weak spot, damage meter
+
+**Highlight**:
+A moment of a fast Live Day worth seeing (a Crash or Incident, a Taxiway jam, aircraft waiting for full Stands, a growing Holding stack): the Day slows down for a couple of seconds and the camera looks at it, with a caption. An Option, on by default.
+_Avoid_: Slow-mo, cutscene, Alert (that pauses and asks the Player)
+
+**Replay**:
+A stretch of the Day just played, shown again exactly as it happened (the Day is deterministic), slowly and with the camera on the spot; started from the Day report.
+_Avoid_: Rewind, recording, Undo
 
 **Airline Contract**:
 A reward picked after winning a Week's Boss Day (one of three, or skipped for money): for the rest of the Run it changes which flights come (more Cargo, more Large aircraft…) and pays a bonus, mostly higher fees; a Trade-off Contract also has a catch, a Growth Contract raises Demand and the Daily Quota.
