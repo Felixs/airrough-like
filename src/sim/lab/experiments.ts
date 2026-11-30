@@ -63,13 +63,13 @@ export const EXPERIMENTS: readonly Experiment[] = [
   },
   {
     id: 'growth',
-    title: 'Remote Stands',
-    question: 'With free wings and room for two each, what do Remote Stands (75% price, 2× Turnaround) still add?',
-    players: ['planner'],
+    title: 'Stands away from the building',
+    question: 'How much does the Turnaround malus of Stands away from their building matter (per tile of gap)?',
+    players: ['planner', 'reactive'],
     variants: [
       CURRENT,
-      { label: '+ Remote Stands', meta: { unlocks: ['remoteStands'] } },
-      { label: '+ Remote Stands at the old 50% / 1.5×', meta: { unlocks: ['remoteStands'] }, overrides: { 'BUILD_COSTS.remoteStandFactor': 0.5, 'TIMINGS.remoteStandFactor': 1.5 } },
+      { label: '+10% per tile', overrides: { 'TIMINGS.standDistancePerTile': 0.1 } },
+      { label: '+25% per tile', overrides: { 'TIMINGS.standDistancePerTile': 0.25 } },
     ],
   },
   {

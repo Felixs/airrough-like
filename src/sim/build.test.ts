@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BUILD_COSTS, addPending, confirmBuild, openBuild, pendingTotal, placementChecks, taxiwayFromDrag, undoPending } from './build';
+import { BUILD_COSTS, addPending, confirmBuild, openBuild, pendingTotal, placementChecks, snappedTaxiway, taxiwayFromDrag, undoPending } from './build';
 import { holdShortLines, taxiwayEdgeLights } from './markings';
 import { startRun, upkeep } from './run';
 import { buildTaxiNetwork, routeToStand, taxiRoute } from './taxi';
@@ -41,7 +41,9 @@ describe('Drawing a Taxiway', () => {
   it('explains why a placement is invalid', () => {
     const session = openBuild(run());
     const reasons = (s: ReturnType<typeof taxiwayFromDrag>) => placementChecks(session, s).items.filter((c: { ok: boolean }) => !c.ok).map((c: { label: string }) => c.label);
-    expect(reasons(taxiwayFromDrag({ x: 21, y: 15 }, { x: 21, y: 16 }))).toContain('Connects to a Taxiway or Runway');
+    // standing alone is allowed (planned ahead), only flagged
+    expect(reasons(taxiwayFromDrag({ x: 21, y: 15 }, { x: 21, y: 16 }))).toEqual([]);
+    expect(placementChecks(session, taxiwayFromDrag({ x: 21, y: 15 }, { x: 21, y: 16 })).items.find((c) => c.warn)?.label).toMatch(/^Not joined to a Taxiway/);
     expect(reasons(taxiwayFromDrag({ x: 21, y: 21 }, { x: 21, y: 29 }))).toContain('Crosses no Runway');
     expect(reasons(taxiwayFromDrag({ x: 44, y: 17 }, { x: 60, y: 17 }))).toContain('Inside owned land');
     expect(reasons(taxiwayFromDrag({ x: -10, y: 17 }, { x: 4, y: 17 }))).toContain('Inside owned land');
@@ -66,7 +68,7 @@ describe('Pending changes', () => {
   });
 
   it('refuses invalid placements and Confirm while in Debt or short of Money', () => {
-    expect(() => addPending(openBuild(run()), taxiwayFromDrag({ x: 21, y: 15 }, { x: 21, y: 16 }))).toThrow();
+    expect(() => addPending(openBuild(run()), taxiwayFromDrag({ x: 21, y: 21 }, { x: 21, y: 29 }))).toThrow(); // across the Runway
     const link = taxiwayFromDrag({ x: 21, y: 14 }, { x: 21, y: 17 });
     expect(() => confirmBuild(addPending(openBuild({ ...run(), money: 1_000 }), link))).toThrow();
     expect(() => addPending(openBuild({ ...run(), money: -5, inDebt: true }), link)).toThrow();
@@ -102,5 +104,47 @@ describe('Markings', () => {
     // the link from the apron joins
     expect(key(20.5, 18.5)).toBe(true);
     expect(key(16.5, 18.5)).toBe(false);
+  });
+});
+
+describe('Drawing a Taxiway next to the ones already there', () => {
+  // Starting Airport: apron lane rows 11–13 (x 7–43), parallel Taxiway rows 18–20 (x 6–41)
+  it('pays only for tiles that are not Taxiway yet: painting over a Taxiway is free', () => {
+    const r = run();
+    expect(placementChecks(openBuild(r), taxiwayFromDrag({ x: 10, y: 19 }, { x: 20, y: 19 })).cost).toBe(0);
+    expect(placementChecks(openBuild(r), taxiwayFromDrag({ x: 10, y: 19 }, { x: 20, y: 19 })).upkeep).toBe(0);
+    // 3 tiles past the end of the parallel Taxiway are new
+    expect(placementChecks(openBuild(r), taxiwayFromDrag({ x: 40, y: 19 }, { x: 42, y: 19 })).cost).toBe(3 * 600);
+  });
+
+  it('counts Upkeep once per tile where Taxiways overlap', () => {
+    const r = run();
+    const built = confirmBuild(addPending(openBuild(r), taxiwayFromDrag({ x: 21, y: 12 }, { x: 21, y: 19 })));
+    // the new strip covers rows 11–20 at x 20–22: only rows 14–17 (12 tiles) are new
+    expect(upkeep(built) - upkeep(r)).toBe(12 * BUILD_COSTS.taxiwayUpkeepPerTile);
+  });
+
+  it('lines a strip up with a parallel Taxiway it touches when its middle row is 1 or 2 tiles off', () => {
+    const r = run();
+    expect(snappedTaxiway(r.layout, { x: 42, y: 18 }, { x: 46, y: 18 })).toEqual({ kind: 'taxiway', x: 42, y: 18, w: 5, h: 3 });
+    expect(snappedTaxiway(r.layout, { x: 42, y: 21 }, { x: 46, y: 21 })).toEqual({ kind: 'taxiway', x: 42, y: 18, w: 5, h: 3 });
+    // far from any Taxiway: centred on the dragged line, as before
+    expect(snappedTaxiway(r.layout, { x: 20, y: 31 }, { x: 30, y: 31 })).toEqual(taxiwayFromDrag({ x: 20, y: 31 }, { x: 30, y: 31 }));
+  });
+
+  it('stretches an end that stops in or just short of a crossing Taxiway across its full width', () => {
+    const r = run();
+    // a link drawn from the row below the apron lane to the row above the parallel Taxiway
+    expect(snappedTaxiway(r.layout, { x: 25, y: 14 }, { x: 25, y: 17 })).toEqual({ kind: 'taxiway', x: 24, y: 11, w: 3, h: 10 });
+    expect(snappedTaxiway(r.layout, { x: 25, y: 12 }, { x: 25, y: 19 })).toEqual({ kind: 'taxiway', x: 24, y: 11, w: 3, h: 10 });
+    const check = placementChecks(openBuild(r), snappedTaxiway(r.layout, { x: 25, y: 14 }, { x: 25, y: 17 }));
+    expect(check.ok).toBe(true);
+    expect(check.cost).toBe(12 * 600);
+  });
+
+  it('merges a lined-up extension into the Taxiway it extends', () => {
+    const r = run();
+    const s = addPending(openBuild(r), snappedTaxiway(r.layout, { x: 42, y: 21 }, { x: 46, y: 21 }));
+    expect(s.layout.structures.filter((o) => o.kind === 'taxiway' && o.y === 18)).toEqual([{ kind: 'taxiway', x: 6, y: 18, w: 41, h: 3 }]);
   });
 });

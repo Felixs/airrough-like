@@ -3,7 +3,7 @@ import { airportBounds } from './render/bounds';
 import { AirportView } from './render/view';
 import { advance, formatClock, isDayOver, MINUTES_PER_SECOND_AT_1X, REAL_TIME, STEP_MINUTES, stepFraction, type Speed } from './sim/clock';
 import { buyUpgrade } from './sim/plan';
-import { continueEndless, dayPlan, dayTwists, endDay, runInfo, setBonusTwist, signContract, skipContracts, startLiveDay, startRun, type RunState } from './sim/run';
+import { continueEndless, dayPlan, dayTwists, endDay, runInfo, rerollContracts, setBonusTwist, signContract, skipContracts, startLiveDay, startRun, type RunState } from './sim/run';
 import { showContractOffer } from './ui/contracts';
 import { acknowledgeAlert, daySettled, resolveFuel, finishDay, runTo, useAction, type Simulation } from './sim/simulation';
 import { dayName, showScoreScreen } from './ui/dayEnd';
@@ -59,6 +59,8 @@ async function start(): Promise<void> {
   // The Day is recorded as it plays: where aircraft waited (the report's "Where the Day went", the overlay, the
   // Highlights) and keyframes plus the Player's inputs (replays).
   let tally: DayTally = createTally(sim);
+  /** The recording below is of the last Day in the Run's history (not after a reload, nor once a new Day starts). */
+  let replayable = false;
   let recording = createRecording(sim);
   /** Applies a Player input to the Day, recorded so replays play it again. */
   const input = (apply: DayInput) => {
@@ -114,6 +116,7 @@ async function start(): Promise<void> {
   const beginDay = () => {
     sim = { ...startLiveDay(run), pauseOnEvents: options.eventPopups };
     tally = createTally(sim);
+    replayable = false;
     recording = createRecording(sim);
     director = { next: 0, until: 0, quietUntil: 0, saved: null, caption: null, captionUntil: 0 };
     topBar.setSpeed(options.defaultSpeed);
@@ -129,8 +132,9 @@ async function start(): Promise<void> {
     // a won Week: pick an Airline Contract first
     if (run.contractOffer?.length) {
       showContractOffer(appEl, run, (index) => {
-        run = index === null ? skipContracts(run) : signContract(run, index);
-        openPlan();
+        run = index === 'reroll' ? rerollContracts(run) : index === null ? skipContracts(run) : signContract(run, index);
+        saveRun(store, run);
+        openPlan(); // after a reroll: the new offer
       });
       return;
     }
@@ -143,6 +147,8 @@ async function start(): Promise<void> {
         return run;
       },
       onOpenOptions: () => openOptions(),
+      // the last Day can be replayed while this page keeps its recording
+      watch: () => (replayable ? startReplay : undefined),
       onBuilt(next) {
         run = next;
         saveRun(store, run);
@@ -361,6 +367,8 @@ async function start(): Promise<void> {
   });
   const startReplay = (w: ReplayWindow, reopen: () => void) => {
     const cursor = replayAt(recording, w.from);
+    // the airfield as it was that Day (Plan Mode may have built since)
+    if (!replay) view.setLayout(cursor.sim.layout);
     replay = { window: w, cursor, minute: cursor.sim.clock.minute, playing: true, speed: replay?.speed ?? 1, tally: createTally(cursor.sim), reopen };
     document.body.classList.add('replaying');
     if (w.focus) view.flyTo({ x: w.focus.x * TILE_SIZE, y: w.focus.y * TILE_SIZE, radius: HIGHLIGHT.radius * 1.2 }, 900);
@@ -379,6 +387,7 @@ async function start(): Promise<void> {
     insight.showReplay(null);
     insight.showNow(null);
     showCongestion(null, -1);
+    view.setLayout(run.layout);
     view.resetCamera();
     reopen();
   };
@@ -437,17 +446,17 @@ async function start(): Promise<void> {
     insight.showReplay(replay ? { window: replay.window, minute: replay.minute, playing: replay.playing, speed: replay.speed } : null);
     if (!ended && isDayOver(sim.clock)) {
       ended = true;
-      run = endDay(run, sim);
+      run = endDay(run, sim, analyseDay(tally, sim));
+      replayable = true;
       if (run.status === 'lost') clearRun(store);
       if (run.status === 'won') saveRun(store, run);
       // Every Day ends with its report; a lost or won Run goes on to the Score Screen.
       if (director.saved) view.flyTo(director.saved, 1);
       director.saved = null;
-      const analysis = analyseDay(tally, sim);
       showDayReport(appEl, run, () => {
         if (run.status === 'lost' || run.status === 'won') showScore();
         else openPlan();
-      }, { analysis, watch: startReplay });
+      }, startReplay);
     }
   });
 }

@@ -28,17 +28,17 @@ describe('Unlockables', () => {
     expect(UNLOCKABLES.length).toBeGreaterThanOrEqual(10);
     expect(Math.min(...UNLOCKABLES.map((u) => u.cost))).toBe(300);
     let meta = rich();
-    meta = buyUnlockable(meta, 'remoteStands');
-    expect(meta.unlocks).toContain('remoteStands');
+    meta = buyUnlockable(meta, 'adminOffice');
+    expect(meta.unlocks).toContain('adminOffice');
     expect(meta.airMiles).toBe(100_000 - 300);
-    expect(() => buyUnlockable(meta, 'remoteStands')).toThrow();
+    expect(() => buyUnlockable(meta, 'adminOffice')).toThrow();
     expect(() => buyUnlockable(emptyMeta(), 'adminOffice')).toThrow();
   });
 
   it('lock buildings and features until bought, but never what the airport needs to run', () => {
     const locked = openBuild({ ...startRun(1), money: 1_000_000 });
-    const stand = newStand(locked, { x: 20, y: 15 }, 'medium', 'remote', 'terminal');
-    expect(failing(checkChange(locked, { kind: 'add', structure: stand }))).toContain('🔒 Needs Unlockable: Remote Stands');
+    const stand = newStand(locked, { x: 20, y: 15 }, 'medium', 'terminal'); // away from the Terminal: never locked
+    expect(failing(checkChange(locked, { kind: 'add', structure: stand })).join()).not.toMatch(/🔒/);
     expect(failing(checkChange(locked, { kind: 'add', structure: newBuilding(locked, { x: 30, y: 15 }, 'adminOffice') }))).toContain('🔒 Needs Unlockable: Admin Office');
     expect(failing(checkChange(locked, { kind: 'add', structure: { kind: 'terminal', x: 11, y: 4, w: 3, h: 4 } })).join()).not.toMatch(/🔒/); // wings are free
     // Long Runways and ILS are never locked
@@ -46,8 +46,7 @@ describe('Unlockables', () => {
     const lit = { ...startRun(1), money: 1e6 };
     expect(upgradeOffers(lit).find((o) => o.id === 'surface')!.reason).toBe(null);
 
-    const unlocked = openBuild({ ...startRun(1, { ...emptyMeta(), unlocks: ['remoteStands', 'adminOffice'] }), money: 1_000_000 });
-    expect(checkChange(unlocked, { kind: 'add', structure: newStand(unlocked, { x: 20, y: 15 }, 'medium', 'remote', 'terminal') }).ok).toBe(true);
+    const unlocked = openBuild({ ...startRun(1, { ...emptyMeta(), unlocks: ['adminOffice'] }), money: 1_000_000 });
     expect(checkChange(unlocked, { kind: 'add', structure: newBuilding(unlocked, { x: 30, y: 15 }, 'adminOffice') }).ok).toBe(true);
   });
 
@@ -92,7 +91,8 @@ describe('Boosts', () => {
     expect(boosted.ownedPlots.length).toBe(plain.ownedPlots.length + 1);
     expect(boosted.towerModules.radar).toBe(3);
     expect(boosted.layout.holdingBays).toHaveLength(3);
-    expect(upkeep(boosted)).toBe(Math.round((upkeep(plain) + 60 + 9 * 2 + 2 * 150) * 0.9)); // + Holding Bay and its lane + Radar 3
+    // + Holding Bay and Radar 3; its lane lies on Taxiway already there, and Upkeep counts each Taxiway tile once
+    expect(upkeep(boosted)).toBe(Math.round((upkeep(plain) + 60 + 2 * 150) * 0.9));
     const sim = startLiveDay(boosted);
     expect(sim.feeFactor).toBeCloseTo(1.1);
     expect(sim.cooldownFactor).toBeCloseTo(0.9);

@@ -4,9 +4,11 @@
  *
  * - idle: never builds or buys anything.
  * - reactive: fixes what tomorrow's Money Warnings point at, when it has the money; little else.
- * - planner: the "expert" reference. Looks three Days ahead (and at the Week's Boss Day) and builds Stands for every
- *   flight that would be turned away, a longer Runway for Large aircraft, Lit before evening flights divert and ILS
- *   before an ILS-only storm, a Holding Bay per size, Radar 3 and Controller Training; keeps two Days of Upkeep back.
+ * - planner: the "expert" reference. Buys Lit early; looks three Days ahead (and at the Week's Boss Day) and builds
+ *   Stands for every flight that would be turned away (attached, on a wing, close by, else a new pier), a longer
+ *   Runway for Large aircraft, a second Runway as soon as the coming Week's busiest Day needs one (saving up for it
+ *   first), ILS before an ILS-only storm, two Holding Bays per size, Radar 3 and Controller Training 3; keeps two Days
+ *   of Upkeep back.
  * - random: each Day, with even odds, does one random affordable thing (a Stand, a pier, a longer Runway, an upgrade).
  */
 import { AIRCRAFT_TYPES, type Purpose } from '../aircraft';
@@ -82,16 +84,17 @@ function needsLongerRunway(run: RunState, days: readonly number[]): boolean {
 function addStand(run: RunState, budget: number, size: SizeClass, purpose: Purpose, log: Purchase[]): RunState | null {
   const serves = purpose === 'passenger' ? 'terminal' : 'cargoHub';
   const s = budgetSession(run, budget);
-  const contact = placeStand(s, size, serves, false);
+  const contact = placeStand(s, size, serves);
   if (contact) return confirmWithin(run, contact, log, `${size} ${purpose} Stand`);
   // grow the building with a wing (when unlocked) and put the Stand under it, before Remote Stands or a pier
   const wing = placeWing(s, serves);
-  const onWing = wing && placeStand(wing, size, serves, false);
+  const onWing = wing && placeStand(wing, size, serves);
   if (onWing) return confirmWithin(run, onWing, log, `${serves === 'terminal' ? 'Terminal' : 'Cargo'} wing + ${size} Stand`);
-  const remote = run.modifiers.unlocks.includes('remoteStands') ? placeStand(s, size, serves, true) : null;
-  if (remote) return confirmWithin(run, remote, log, `${size} ${purpose} Remote Stand`);
+  // a Stand close by (up to 2 tiles of gap: Turnaround +30% at most) before a whole new pier
+  const near = placeStand(s, size, serves, 2);
+  if (near) return confirmWithin(run, near, log, `${size} ${purpose} Stand near the building`);
   const pier = buildPier(s, serves);
-  const onPier = pier && placeStand(pier, size, serves, false);
+  const onPier = pier && placeStand(pier, size, serves);
   if (onPier) return confirmWithin(run, onPier, log, `${serves === 'terminal' ? 'Terminal' : 'Cargo'} pier + ${size} Stand`);
   return null;
 }
@@ -147,68 +150,72 @@ export function makePlanner(skip: readonly PlannerSkip[] = []): Player {
 }
 
 function planAhead(run: RunState, log: Purchase[], skips: ReadonlySet<PlannerSkip>): RunState {
-  {
-    const reserve = 2 * upkeep(run) + 5_000;
-    const budget = () => spendable(run, reserve);
-    const bossIn = 6 - run.weekday;
-    const horizon = [0, 1, 2, ...(bossIn > 2 ? [bossIn] : [])];
-    // 0. Lit first when evening flights would divert tomorrow: it pays for itself within days
-    if (!skips.has('lit') && moneyWarnings(run).some((w) => w.kind === 'dark')) run = tryUpgrade(run, 'surface', budget(), log) ?? run;
-    // 1. a Runway Large aircraft can use, if they are coming
-    if (needsLongerRunway(run, horizon)) {
-      const s = lengthenRunway(budgetSession(run, budget()));
-      if (s) run = confirmWithin(run, s, log, 'longer Runway');
-    }
-    // 2. Stands for every flight that would be turned away in the horizon, biggest shortfall first
-    const busiest = Math.max(...horizon.map((d) => dayPlan(daysAhead(run, d)).forecast.quota));
-    const wantRunway = !skips.has('secondRunway') && busiest > RUNWAY_QUOTA * run.layout.runways.length;
-    const standDays = horizon;
-    for (let guard = 0; guard < 12; guard++) {
-      const needs = [...standsNeeded(run, standDays).values()].sort((a, b) => b.stands - a.stands);
-      const need = needs[0];
-      if (!need) break;
-      const next = addStand(run, budget(), need.size, need.purpose, log);
-      if (!next) break;
-      run = next;
-    }
-    // still short of Stands that could be built with more money (a new pier costs ~100k): save up, buy nothing else
-    const short = [...standsNeeded(run, standDays).values()][0];
-    if (short && addStand(run, Number.MAX_SAFE_INTEGER, short.size, short.purpose, [])) return run;
-    // 3. Lit before evening arrivals divert (they come every Day)
-    if (!skips.has('lit') && level(run, 'surface') < 2) run = tryUpgrade(run, 'surface', budget(), log) ?? run;
-    // 4. throughput: shorter Runway Separation from Radar and Controller Training
-    for (const [id, upTo] of [['radar', 3], ['controllerTraining', 2]] as const) {
-      if (!skips.has('tower') && level(run, id) < upTo) run = tryUpgrade(run, id, budget(), log) ?? run;
-    }
-    // 5. a second Runway once one can't carry the busiest Day ahead (about RUNWAY_QUOTA Movements); save up for it
-    if (wantRunway) {
-      // a paved Medium Runway if the money is there, else a Grass strip (cheap, Small aircraft only) to carry the Small traffic
-      const paved = buildParallelRunway(budgetSession(run, budget()), 'medium');
-      const grass = !paved && run.layout.runways.length === 1 ? buildParallelRunway(budgetSession(run, budget()), 'grass') : null;
-      if (paved) run = confirmWithin(run, paved, log, 'second Runway');
-      else if (grass) run = confirmWithin(run, grass, log, 'Grass strip');
-    }
-    // 4. ILS before an ILS-only storm in the next three Days
-    const storm = [0, 1, 2].some((d) => {
-      const day = daysAhead(run, d);
-      return twistsFor(run.seed, day.week, day.weekday).some((t) => t.family === 'weather' && t.severity >= 3);
-    });
-    if (storm && !skips.has('ils') && level(run, 'surface') >= 2) run = tryUpgrade(run, 'surface', budget(), log) ?? run;
-    // 5. a Holding Bay of each size in use, so landed aircraft wait off the Taxiways
-    const sizes = new Set(Object.values(AIRCRAFT_TYPES).map((t) => t.size));
-    for (const size of sizes) {
-      if (skips.has('holdingBays') || run.layout.holdingBays.some((b) => b.size === size)) continue;
-      const comes = dayPlan(run).forecast.arrivalsBySize[size] > 0;
-      if (!comes) continue;
-      const s = placeHoldingBay(budgetSession(run, budget()), size);
-      if (s) run = confirmWithin(run, s, log, `${size} Holding Bay`);
-    }
-    // 6. safety and throughput with what is left over
-    for (const [id, upTo] of [['groundRadar', 2], ['weatherStation', 2]] as const) {
-      if (level(run, id) < upTo && budget() > 30_000) run = tryUpgrade(run, id, budget() - 20_000, log) ?? run;
-    }
-    return run;
+  const reserve = 2 * upkeep(run) + 5_000;
+  const budget = () => spendable(run, reserve);
+  const bossIn = 6 - run.weekday;
+  const horizon = [0, 1, 2, ...(bossIn > 2 ? [bossIn] : [])];
+  // 0. Lit early (from the third Day, or as soon as evening flights would divert): it pays for itself within days,
+  //    and a Run lost to darkness on a late Boss Day is the cheapest loss to avoid
+  if (!skips.has('lit') && level(run, 'surface') < 2 && (run.dayIndex >= 2 || moneyWarnings(run).some((w) => w.kind === 'dark'))) {
+    run = tryUpgrade(run, 'surface', budget(), log) ?? run;
   }
+  // 1. a Runway Large aircraft can use, if they are coming
+  if (needsLongerRunway(run, horizon)) {
+    const s = lengthenRunway(budgetSession(run, budget()));
+    if (s) run = confirmWithin(run, s, log, 'longer Runway');
+  }
+  // 2. a second Runway is due once one can't carry the busiest Day of the coming Week (about RUNWAY_QUOTA Movements):
+  //    then Stands only for the next two Days, and the rest is saved for the Runway
+  const week = [0, 1, 2, 3, 4, 5, 6];
+  const busiest = Math.max(...week.map((d) => dayPlan(daysAhead(run, d)).forecast.quota));
+  const wantRunway = !skips.has('secondRunway') && busiest > RUNWAY_QUOTA * run.layout.runways.length;
+  const standDays = wantRunway ? [0, 1] : horizon;
+  for (let guard = 0; guard < 12; guard++) {
+    const needs = [...standsNeeded(run, standDays).values()].sort((a, b) => b.stands - a.stands);
+    const need = needs[0];
+    if (!need) break;
+    const next = addStand(run, budget(), need.size, need.purpose, log);
+    if (!next) break;
+    run = next;
+  }
+  if (wantRunway) {
+    // a paved Medium Runway if the money is there, else a Grass strip (cheap, Small aircraft only) for the Small traffic
+    const paved = buildParallelRunway(budgetSession(run, budget()), 'medium');
+    if (paved) run = confirmWithin(run, paved, log, 'second Runway');
+    else if (buildParallelRunway(budgetSession(run, Number.MAX_SAFE_INTEGER), 'medium')) return run; // save up for it
+    else if (run.layout.runways.length === 1 || run.dayIndex >= 21) {
+      const grass = buildParallelRunway(budgetSession(run, budget()), 'grass');
+      if (grass) run = confirmWithin(run, grass, log, 'Grass strip');
+    }
+  }
+  // still short of Stands that could be built with more money (a new pier costs ~100k): save up, buy nothing else
+  const short = [...standsNeeded(run, standDays).values()][0];
+  if (short && addStand(run, Number.MAX_SAFE_INTEGER, short.size, short.purpose, [])) return run;
+  // 3. throughput: shorter Runway Separation from Radar and Controller Training
+  for (const [id, upTo] of [['radar', 3], ['controllerTraining', 3]] as const) {
+    if (!skips.has('tower') && level(run, id) < upTo) run = tryUpgrade(run, id, budget(), log) ?? run;
+  }
+  // 4. ILS before an ILS-only storm in the next three Days
+  const storm = [0, 1, 2].some((d) => {
+    const day = daysAhead(run, d);
+    return twistsFor(run.seed, day.week, day.weekday).some((t) => t.family === 'weather' && t.severity >= 3);
+  });
+  if (storm && !skips.has('ils') && level(run, 'surface') >= 2) run = tryUpgrade(run, 'surface', budget(), log) ?? run;
+  // 5. Holding Bays, two of each size in use, so landed aircraft wait off the Runway instead of circling
+  const sizes = new Set(Object.values(AIRCRAFT_TYPES).map((t) => t.size));
+  for (const size of sizes) {
+    if (skips.has('holdingBays') || !dayPlan(run).forecast.arrivalsBySize[size]) continue;
+    for (let n = run.layout.holdingBays.filter((b) => b.size === size).length; n < 2; n++) {
+      const s = placeHoldingBay(budgetSession(run, budget()), size);
+      if (!s) break;
+      run = confirmWithin(run, s, log, `${size} Holding Bay`);
+    }
+  }
+  // 6. safety and throughput with what is left over
+  for (const [id, upTo] of [['groundRadar', 2], ['weatherStation', 2]] as const) {
+    if (level(run, id) < upTo && budget() > 30_000) run = tryUpgrade(run, id, budget() - 20_000, log) ?? run;
+  }
+  return run;
 }
 
 export const planner: Player = makePlanner();

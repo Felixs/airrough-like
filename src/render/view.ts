@@ -434,12 +434,12 @@ export class AirportView {
     if (!at) return;
     const left = this.canvas.offsetLeft;
     const top = this.canvas.offsetTop;
-    for (const { el, r } of this.plotLabels) {
+    for (const { el, r, small } of this.plotLabels) {
       const w = r.w * at.size;
-      el.style.display = w < 70 ? 'none' : '';
+      el.style.display = w < (small ? 24 : 70) ? 'none' : '';
       el.style.left = `${left + at.x + (r.x + r.w / 2) * at.size}px`;
       el.style.top = `${top + at.y + (r.y + r.h / 2) * at.size}px`;
-      el.style.fontSize = `${Math.round(clamp(w * 0.07, 10, 16))}px`;
+      if (!small) el.style.fontSize = `${Math.round(clamp(w * 0.07, 10, 16))}px`;
     }
   }
 
@@ -644,7 +644,7 @@ export class AirportView {
 
   private overlay: Array<{ dispose(): void }> = [];
   /** Build Mode: Land Plot prices as page text over the map (always crisp and readable, whatever the 3D light does). */
-  private plotLabels: Array<{ el: HTMLElement; r: TileRect }> = [];
+  private plotLabels: Array<{ el: HTMLElement; r: TileRect; small?: boolean }> = [];
   private grid: LinesMesh | null = null;
   private ghost: Array<{ dispose(): void }> = [];
 
@@ -678,7 +678,12 @@ export class AirportView {
   }
 
   /** Draws the tile grid, Land Plots not owned yet (dimmed, with their price) and the no-build zones past Runway ends. */
-  setOverlay(world: TileRect, plotSize: { w: number; h: number }, unowned: readonly TileRect[], plotLabel: string, endZones: readonly TileRect[]): void {
+  /**
+   * Build Mode's overlay: grid, Land Plots (unowned dimmed, with their price), Runway end zones (red hatching) and
+   * `marks`: Stands away from their building, outlined in amber with how much slower they work (e.g. "+45%").
+   */
+  setOverlay(world: TileRect, plotSize: { w: number; h: number }, unowned: readonly TileRect[], plotLabel: string, endZones: readonly TileRect[],
+    marks: ReadonlyArray<{ readonly r: TileRect; readonly label: string }> = []): void {
     for (const o of this.overlay) o.dispose();
     this.overlay = [];
     const y = 1.2;
@@ -713,13 +718,34 @@ export class AirportView {
       }
     }
     if (hatch.length) this.lines('hatch', hatch, '#ff6b5e', 0.6, this.overlay);
+    if (marks.length) {
+      const amber = this.overlayMat('stand-mark', '#f0b54a', 0.22);
+      const outlines: Vector3[][] = [];
+      for (const { r, label } of marks) {
+        this.flat('stand-mark', r, amber, this.overlay);
+        const x0 = r.x * T;
+        const x1 = (r.x + r.w) * T;
+        const z0 = -r.y * T;
+        const z1 = -(r.y + r.h) * T;
+        outlines.push([new Vector3(x0, y, z0), new Vector3(x1, y, z0), new Vector3(x1, y, z1), new Vector3(x0, y, z1), new Vector3(x0, y, z0)]);
+        const el = document.createElement('div');
+        el.className = 'plot-label stand-mark-label';
+        el.textContent = label;
+        this.canvas.parentElement?.append(el);
+        this.plotLabels.push({ el, r, small: true });
+        this.overlay.push({ dispose: () => el.remove() });
+      }
+      this.lines('stand-marks', outlines, '#f0b54a', 1, this.overlay);
+      this.placePlotLabels();
+    }
   }
 
   /** The placement ghost: rectangles in green (fits) or red (doesn't), a lead-in line, and the thing being moved. */
-  setGhost(rects: readonly TileRect[], ok: boolean, leadIn: { from: [number, number]; to: [number, number] } | null, moving: TileRect | null): void {
+  setGhost(rects: readonly TileRect[], ok: boolean | 'warn', leadIn: { from: [number, number]; to: [number, number] } | null, moving: TileRect | null): void {
     for (const g of this.ghost) g.dispose();
     this.ghost = [];
-    const colour = ok ? '#6fd08c' : '#ff6b5e';
+    // green: fits; amber: fits, but works slower (a Stand away from its building); red: doesn't fit
+    const colour = ok === 'warn' ? '#f0b54a' : ok ? '#6fd08c' : '#ff6b5e';
     const y = 1.6;
     const outline: Vector3[][] = [];
     const box = (r: TileRect) => {
