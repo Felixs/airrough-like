@@ -423,7 +423,16 @@ async function start(): Promise<void> {
     const shown = replay ? { ...replay.cursor.sim, pendingAlert: null } : sim;
     const fraction = replay ? Math.min(1, Math.max(0, (replay.minute - shown.clock.minute) / STEP_MINUTES)) : stepFraction(sim.clock);
     const darkness = view.setTime(ended && !replay ? null : shown.clock.minute);
-    view.aircraft.update(shown.flights, darkness, performance.now(), shown.clock.minute, fraction, view.cabinLight());
+    // Radar view: at 4× and 8× (outside a Highlight) moving aircraft become markers with trails; parked ones stay 3D
+    const radar = !replay && !ended && speed >= 4 && performance.now() >= director.until && options.radarView !== false;
+    if (radar) {
+      const parked = (f: (typeof shown.flights)[number]) => f.phase === 'onStand' || f.phase === 'inBay';
+      view.aircraft.update(shown.flights.filter(parked), darkness, performance.now(), shown.clock.minute, fraction, view.cabinLight());
+      view.radar?.update(shown.flights.filter((f) => f.position && !parked(f)), shown.clock.minute);
+    } else {
+      view.radar?.hide();
+      view.aircraft.update(shown.flights, darkness, performance.now(), shown.clock.minute, fraction, view.cabinLight());
+    }
     // between Days the Day report and Plan Mode cover the map: keep its last picture instead of drawing, and build the
     // aircraft models a Day may need (and a spare aircraft of each), one every few frames, so none stutters on first sight
     view.paused = ended && !replay;

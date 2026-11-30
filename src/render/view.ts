@@ -14,6 +14,7 @@ import { AircraftLayer } from './aircraftLayer';
 import { buildAirfield, type Airfield } from './airfield';
 import { buildLightPools, type LightPools } from './lightPools';
 import { CongestionLayer } from './congestion';
+import { RadarLayer } from './radar';
 import { PerfOverlay } from './perfOverlay';
 
 const GROUND_NIGHT = new Color3(0.02, 0.025, 0.03);
@@ -57,6 +58,8 @@ export class AirportView {
   readonly aircraft: AircraftLayer;
   /** Live Day: where aircraft stand waiting (null in Build Mode). */
   readonly congestion: CongestionLayer | null;
+  /** Live Day at 4× and 8×: moving aircraft as markers with trails (null in Build Mode). */
+  readonly radar: RadarLayer | null;
   private readonly camera: ArcRotateCamera;
   /** A camera move in progress (Highlights, replays); a drag or wheel by the Player cancels it. */
   private tween: { from: CameraState; to: CameraState; t: number; ms: number } | null = null;
@@ -188,6 +191,7 @@ export class AirportView {
     this.pipeline.bloomScale = 0.5;
     this.aircraft = new AircraftLayer(scene, (m) => this.glow.addIncludedOnlyMesh(m), (m) => this.shadows.addShadowCaster(m, false));
     this.congestion = mode === 'live' ? new CongestionLayer(scene) : null;
+    this.radar = mode === 'live' ? new RadarLayer(scene, (m) => this.glow.addIncludedOnlyMesh(m)) : null;
     const asked = TIERS.findIndex((t) => t.name === new URLSearchParams(location.search).get('quality'));
     if (asked >= 0) this.lockedTier = asked;
     this.setTier(asked >= 0 ? asked : 0);
