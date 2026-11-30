@@ -189,7 +189,7 @@ The meta-currency awarded at the end of a Run. Spent in the Main Menu on Unlocka
 _Avoid_: Meta-currency, points, gems
 
 **Unlockable**:
-A building or feature bought once with Air Miles that is available in every later Run (e.g. Support Buildings, Fire & Rescue Station, Tower Modules level 4–5). What the airport needs to run and grow (Runways, Taxiways, Contact Stands, Holding Bays, Terminals, Cargo Hubs and their wings, every Runway Surface) is never locked. Boosts for a locked building stay locked until it is unlocked.
+A building or feature bought once with Air Miles that is available in every later Run (e.g. Support Buildings, Fire & Rescue Station, Tower Modules level 4–5). What the airport needs to run and grow (Runways, Taxiways, Stands, Holding Bays, Terminals, Cargo Hubs and their wings, every Runway Surface) is never locked. Boosts for a locked building stay locked until it is unlocked.
 _Avoid_: Milestone, unlock, achievement
 
 **Boost**:
