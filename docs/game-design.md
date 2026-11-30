@@ -379,6 +379,13 @@ A reward for winning a Week that also steers the rest of the Run (`contracts.ts 
 
 ## Presentation
 
+- **Logo** (`ui/logo.ts`): the Battler Crest. A shield with an amber rim on near-black, a dark green field, the ATC
+  Tower in the middle in light teal (white cab glazing, red light on its mast), a silver airliner with a dark outline
+  climbing across it (teal cheatline and tail, cabin and cockpit windows, engine) and two teal Runway chevrons at the
+  base. It stands large (96 px) beside the name on the Main Menu and small (about 28 px) at the start of the Plan Mode
+  header and the Live Day top bar. The favicon (`public/favicon.svg`) is a simpler version that stays readable at 16 px:
+  the same shield and colours, the tower and the plane as plain shapes, one chevron.
+
 - **View:** the airfield in realistic 3D (ADR 0003). In a Live Day the map fills the whole window and the top bar,
   flight strips, Tower panel and hour bars float over it (the strips and the Tower panel collapse to narrow rails).
   The camera is free: it starts close over the airport, tilted (about 55° from straight down) and framing most of

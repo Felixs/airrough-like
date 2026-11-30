@@ -640,3 +640,9 @@ body.replaying #alert-banner, body.replaying .highlight-toast, body.replaying .s
   .map .highlight-toast { bottom: 96px; }
   .map .replay-bar { bottom: 96px; }
 }
+
+/* The logo: large on the Main Menu, small in the Plan Mode header and the Live Day top bar */
+.brand { display: inline-flex; align-items: center; gap: 16px; }
+.brand .logo { flex: none; filter: drop-shadow(0 4px 12px rgb(0 0 0 / 0.35)); }
+.brand-small { display: inline-flex; align-items: center; flex: none; }
+.brand-small :is(svg, img) { display: block; }
