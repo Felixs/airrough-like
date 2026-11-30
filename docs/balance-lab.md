@@ -11,8 +11,8 @@ often each player wins, when and why Runs are lost, and where the money went.
   `results.json` (every Run, Day by Day).
 - On GitHub: Actions → **Balance lab** → Run workflow (pick branch, experiments, seeds). The summary shows on the run
   page; the full report is the `balance-report` artifact.
-- A small **balance gate** runs with the normal tests (`src/sim/lab/lab.test.ts`): an idle player must lose within
-  the first two Weeks and survive at least two Days.
+- A small **balance gate** runs with the normal tests (`src/sim/lab/lab.test.ts`): an idle player must survive at
+  least two Days and lose by Day 10 (the start of Week 2).
 
 ## Scripted players (`src/sim/lab/players.ts`)
 
@@ -26,7 +26,7 @@ loop round the old Runway's end), Holding Bays.
 |---|---|
 | `idle` | builds and buys nothing |
 | `reactive` | fixes tomorrow's Money Warnings when it can afford to; Radar 2 with spare money |
-| `planner` | the expert reference: Lit first, then Stands for every flight that would be turned away in the next 3 Days and on the Week's Boss Day (saving up when a pier is needed), Long Runway for Large aircraft, Radar 3 + Controller Training 2, ILS before an ILS-only storm, a second Runway once the busiest Day ahead needs more than ~130 Movements per Runway, Holding Bays, then the rest |
+| `planner` | the expert reference: Lit from the third Day, then Stands for every flight that would be turned away in the next 3 Days and on the Week's Boss Day (attached, on a wing, within 2 tiles, else a new pier; saving up when a pier is needed), Long Runway for Large aircraft, another parallel Runway as soon as the coming Week's busiest Day needs more than ~130 Movements per Runway (then Stands only for the next 2 Days, and saving up for the Runway first; a Grass strip if a paved one can't be built), Radar 3 + Controller Training 3, ILS before an ILS-only storm, two Holding Bays of each size in use, then the rest. It only builds Stands and Bays aircraft can reach (Build Mode allows planning ahead) |
 | `planner-no-…` | the planner leaving something out (`lit`, `tower`, `secondRunway`, `holdingBays`, `ils`), to measure its value |
 | `random` | on half the Days, one random affordable thing |
 
@@ -45,12 +45,16 @@ Current set: `baseline`, `meta`, `meta-split`, `growth`, `upgrade-value`, `stand
 
 ## Targets (no meta-progression unless said)
 
+Tightened 30 Nov 2026 (playtest: a human beat the game easily without any meta-progression, so the curve should be
+steeper for the scripted players too).
+
 | Player | Target |
 |---|---|
-| idle | always loses, between Day 3 and Day 14 |
-| reactive | wins about 25–35% |
-| planner (expert) | wins about 70–80% |
-| planner with all Unlockables and Boosts | wins 90% or more |
+| idle | always loses, between Day 3 and Day 10 (the gate in the tests) |
+| random | always loses, in Week 1 or 2 |
+| reactive | loses at the latest on the Week 3 Boss Day; wins under 10% |
+| planner (expert) | wins about 50–70%; reaches the Week 4 Boss Day in most Runs |
+| planner with all Unlockables and Boosts | wins 80% or more |
 
 ## Findings so far (20 Nov 2026: all experiments, 30 seeds each, 1,230 Runs in 29 minutes on GitHub)
 
@@ -120,6 +124,28 @@ Current set: `baseline`, `meta`, `meta-split`, `growth`, `upgrade-value`, `stand
 - Unlocking Trade-off and Growth Contracts adds nothing on top for these players.
 - The reactive player can't use them: it still loses on the Week 2 Boss Day ("holding"), with or without.
 - With Contracts answered by best fit (the lab's default now), the baseline planner wins 20%.
+
+## Fourth run (30 Nov 2026: smarter planner, one kind of Stand, free building, deeper Runway end zones; 10 seeds)
+
+| Player | Win rate (95% CI) | Median Days | Lost most on |
+|---|---|---|---|
+| idle | 0% | 6 (lost Day 4–9) | W1 Sat |
+| random | 0% | 6 (lost Day 5–12) | W1 Sat |
+| reactive | 0% | 19 (lost Day 13–26) | W2 Sun |
+| planner (before) | 20% (6–51%) | 27 | W4 Sun |
+| planner (smarter) | **40% (17–69%)** | 27 | W4 Sun |
+
+- What the old planner did wrong: it saved up for piers and rarely reached its second Runway (once in 10 Runs), never
+  built a third, kept one Holding Bay per size and finished Runs with 1.5–2 million unspent. The new one buys Lit early,
+  saves for a second Runway as soon as the coming Week needs it (built around Day 16 in every Run), builds a third
+  below it from Week 4, and keeps two Holding Bays per size.
+- Losses now: "holding" on the Week 4 Boss Day (389 Movements needed: even three Runways are tight) and "darkness" on
+  a Power outage Boss Day (no lights: evening arrivals divert, and 90% of Demand can't be reached by daylight alone).
+- Within the new targets: idle, random and reactive. Below them: the planner (40% against 50–70%), so it still plays
+  weaker than a human; the next step is more planner skill (Support Buildings, spending its surplus), not an easier
+  game.
+- The lab's builder had to change with the game: it now keeps its Runway loop outside the deeper end zones, and only
+  places Stands and Holding Bays aircraft can reach.
 
 ## Next steps
 
