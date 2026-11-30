@@ -5,9 +5,9 @@
  * connector to the network, buying Land on the way), and a longer Runway.
  */
 import { applyChange, checkChange, lengthened, newHoldingBay, newRunway, newStand, taxiwayFromDrag, type BuildSession, type Change } from '../build';
-import { standGap, WORLD, type SizeClass, type Stand, type Structure } from '../layout';
+import { RUNWAY_END_CLEAR_TILES, standGap, WORLD, type SizeClass, type Stand, type Structure } from '../layout';
 import type { LandPlot } from '../run';
-import type { Tile } from '../taxi';
+import { reachableSpotsOf, type Tile } from '../taxi';
 
 /** Applies a change if the game allows it (including money), else null. */
 export function tryChange(s: BuildSession, change: Change): BuildSession | null {
@@ -30,7 +30,8 @@ export function placeStand(s: BuildSession, size: SizeClass, serves: Stand['serv
       const stand = newStand(s, t, size, serves);
       if (standGap(s.layout, stand) !== gap) continue;
       const next = tryChange(s, { kind: 'add', structure: stand });
-      if (next) return next;
+      // Build Mode allows Stands planned ahead of their Taxiway; the lab's players only build ones aircraft can use
+      if (next && reachableSpotsOf(next.layout).has(stand.id)) return next;
     }
   }
   return null;
@@ -39,8 +40,9 @@ export function placeStand(s: BuildSession, size: SizeClass, serves: Stand['serv
 /** Places a Holding Bay of this size where one fits. */
 export function placeHoldingBay(s: BuildSession, size: SizeClass): BuildSession | null {
   for (const t of tilesIn(s)) {
-    const next = tryChange(s, { kind: 'add', structure: newHoldingBay(s, t, size) });
-    if (next) return next;
+    const bay = newHoldingBay(s, t, size);
+    const next = tryChange(s, { kind: 'add', structure: bay });
+    if (next && reachableSpotsOf(next.layout).has(bay.id)) return next;
   }
   return null;
 }
@@ -157,9 +159,10 @@ export function lengthenRunway(s: BuildSession, maxPlots = 1): BuildSession | nu
  * parallel Taxiway to the new one. Buys the Land it needs (up to `maxPlots`). Built for layouts like the Starting
  * Airport (a horizontal Runway with its Taxiways above it); returns null for others.
  */
-export function buildParallelRunway(s: BuildSession, length: 'medium' | 'long' | 'grass', maxPlots = 4): BuildSession | null {
-  const r1 = s.layout.runways[0];
-  if (!r1 || r1.h > r1.w) return null;
+export function buildParallelRunway(s: BuildSession, length: 'medium' | 'long' | 'grass', maxPlots = 6): BuildSession | null {
+  // parallel to the southernmost horizontal Runway (so a third Runway goes below the second)
+  const r1 = [...s.layout.runways].filter((r) => r.w > r.h).sort((a, b) => b.y - a.y)[0];
+  if (!r1) return null;
   // the existing parallel Taxiway: the long horizontal one closest above the Runway
   const t1 = s.layout.structures
     .filter((o) => o.kind === 'taxiway' && o.w >= 10 && o.h === 3 && o.y + o.h <= r1.y && o.y >= r1.y - 12)
@@ -170,7 +173,9 @@ export function buildParallelRunway(s: BuildSession, length: 'medium' | 'long' |
   const r2y = row2 + 4; // the new Runway, with 2 rows of connector between
   const tiles = { grass: 24, medium: 36, long: 48 }[length];
   for (const side of ['west', 'east'] as const) {
-    const loopX = side === 'west' ? r1.x - 6 : r1.x + r1.w + 6;
+    // round the old Runway's end, outside its end zone (the loop's 3-wide Taxiway stays clear of it)
+    const zone = RUNWAY_END_CLEAR_TILES[r1.length];
+    const loopX = side === 'west' ? r1.x - zone - 2 : r1.x + r1.w + zone + 1;
     const r2x = side === 'west' ? r1.x : r1.x + r1.w - tiles;
     const r2 = length === 'grass' ? newRunway(s, { x: r2x, y: r2y }, 'short', false, true) : newRunway(s, { x: r2x, y: r2y }, length, false);
     const stubs = [r2.x + 1, r2.x + r2.w - 2].map((x) => taxiwayFromDrag({ x, y: row2 + 2 }, { x, y: r2y - 1 }));

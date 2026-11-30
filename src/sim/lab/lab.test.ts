@@ -27,12 +27,12 @@ describe('Balance lab', () => {
     expect(lengthenRunway(s)?.pending.some((p) => p.label.includes('Lengthen'))).toBe(true);
   });
 
-  it('an idle player loses the Run in the first two Weeks (balance gate)', () => {
+  it('an idle player loses the Run by the start of Week 2 (balance gate)', () => {
     for (const seed of [1, 2, 3]) {
       const r = playRun(idle, seed);
       expect(r.won).toBe(false);
       expect(r.daysSurvived).toBeGreaterThanOrEqual(2);
-      expect(r.lostOn).toBeLessThan(14);
+      expect(r.lostOn).toBeLessThan(10);
     }
   }, 60_000);
 
