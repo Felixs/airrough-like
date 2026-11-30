@@ -143,6 +143,10 @@ export interface Options {
   readonly autoSlow: boolean;
   /** Pause with an info pop-up on Incidents, Crashes and Diversions. */
   readonly eventPopups: boolean;
+  /** Highlights: a fast Day slows down for a moment and points the camera at what matters (unset: on). */
+  readonly highlights?: boolean;
+  /** Congestion overlay: the map glows where aircraft stand waiting (unset: on). */
+  readonly congestionOverlay?: boolean;
   /** Steady instead of flashing aircraft lights; unset follows the system's reduced-motion setting. */
   readonly reduceMotion?: boolean;
   /** Keep the Live Day running while the game's tab is hidden (otherwise it pauses). */
@@ -161,7 +165,7 @@ export function reduceMotion(options: Options): boolean {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-export const DEFAULT_OPTIONS: Options = { defaultSpeed: 1, autoSlow: true, eventPopups: true, music: 'random', musicVolume: 40 };
+export const DEFAULT_OPTIONS: Options = { defaultSpeed: 1, autoSlow: true, eventPopups: false, music: 'random', musicVolume: 40 };
 
 export function loadOptions(store: KeyValueStore): Options {
   const r = readSave(store, KEYS.options, 1);

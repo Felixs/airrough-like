@@ -20,6 +20,7 @@
   --danger-bg: #2a1715;
   --danger-line: #5a2c2c;
   --pick: #f0d24a;
+  --violet: #b48cff;
   --pick-bg: #2a2a16;
   --chip-bg: rgb(11 18 16 / 0.85);
   --glass: rgb(17 26 23 / 0.78);
@@ -55,6 +56,7 @@
   --danger-bg: #f6e2df;
   --danger-line: #d29790;
   --pick: #8a6d00;
+  --violet: #5b2a86;
   --pick-bg: #f4efcf;
   --chip-bg: rgb(241 244 242 / 0.9);
   --glass: rgb(241 244 242 / 0.86);
@@ -544,3 +546,70 @@ button.contract:hover, button.contract:focus-visible { background: var(--accent-
 .card { position: relative; }
 .options-button.corner { position: absolute; top: 12px; right: 12px; height: 30px; padding: 0 10px; font-size: 11px; }
 .card > .corner + * { margin-right: 96px; }
+
+/* Where the Day went (Day report): Bottlenecks worst first, and the Day as 15-minute slices */
+.overlay[hidden] { display: none; }
+.c-stands { --cause: var(--amber); }
+.c-runway { --cause: var(--teal); }
+.c-closed { --cause: var(--red); }
+.c-taxiway { --cause: var(--pick); }
+.c-incident { --cause: var(--violet); }
+.c-lights { --cause: var(--mute); }
+.day-analysis h3 small { font-weight: 400; font-size: 11px; color: var(--mute); margin-left: 8px; }
+.bottlenecks { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.bottleneck { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-left: 3px solid var(--cause); border-radius: 6px; }
+.b-head { display: flex; align-items: baseline; gap: 8px; font-size: 13px; }
+.b-icon { color: var(--cause); width: 1.2em; text-align: center; }
+.b-cost { margin-left: auto; font-size: 11px; color: var(--mute); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.b-bar { height: 4px; border-radius: 2px; background: var(--track); overflow: hidden; }
+.b-bar span { display: block; height: 100%; background: var(--cause); }
+.bottleneck p { color: var(--mute); line-height: 1.45; }
+.bottleneck .b-fix { color: var(--text); }
+.bottleneck .watch { justify-self: start; height: 28px; padding: 0 10px; border: 1px solid var(--cause); border-radius: 4px; background: transparent; color: var(--text); font: 600 11px var(--mono); cursor: pointer; }
+.bottleneck .watch:hover, .bottleneck .watch:focus-visible { background: var(--hover); }
+.day-timeline { display: grid; gap: 4px; margin-top: 12px; }
+.day-timeline .slices { display: flex; align-items: flex-end; gap: 1px; height: 64px; padding-bottom: 1px; border-bottom: 1px solid var(--line); }
+.day-timeline .slice { flex: 1; height: 100%; display: flex; flex-direction: column-reverse; padding: 0; border: 0; background: transparent; cursor: pointer; min-width: 0; }
+.day-timeline .slice.hour-start { box-shadow: -1px 0 0 var(--track); }
+.day-timeline .slice:hover, .day-timeline .slice:focus-visible { background: var(--hover); outline: none; }
+.day-timeline .slice span { display: block; width: 100%; background: var(--cause); flex: none; }
+.timeline-hours { position: relative; height: 14px; font-size: 10px; color: var(--mute); }
+.timeline-hours span { position: absolute; transform: translateX(-50%); }
+.day-timeline .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; color: var(--mute); }
+.day-timeline .legend i { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 2px; background: var(--cause); }
+
+/* Live Day: what is waiting now, Highlights and replays (over the map) */
+.insight { position: absolute; left: 12px; top: 48px; z-index: 1; display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--glass); font: 12px var(--mono); pointer-events: none; }
+.insight[hidden] { display: none; }
+.holding-stack b { font-size: 18px; }
+.holding-stack.warn b, .holding-stack.warn .dots { color: var(--amber); }
+.holding-stack.bad b, .holding-stack.bad .dots { color: var(--red); }
+.holding-stack .dots { letter-spacing: -1px; color: var(--mute); }
+.insight .waiting { display: flex; flex-wrap: wrap; gap: 8px; color: var(--mute); }
+.insight .waiting span { color: var(--text); }
+.insight .waiting i { font-style: normal; color: var(--cause); }
+.insight .ok { color: var(--green); }
+.highlight-toast { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 2; max-width: min(560px, 90%); padding: 8px 14px; border: 1px solid var(--amber); border-radius: 6px; background: var(--glass); font: 600 13px var(--mono); pointer-events: none; }
+.highlight-toast[hidden] { display: none; }
+.highlight-toast.danger { border-color: var(--red); }
+.highlight-toast.info { border-color: var(--teal); }
+.highlight-toast .t { color: var(--mute); font-weight: 400; margin-right: 6px; }
+.replay-bar { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 3; width: min(760px, calc(100% - 24px)); display: grid; grid-template-columns: auto auto 1fr; gap: 6px 12px; align-items: center; padding: 10px 14px; border: 1px solid var(--teal); border-radius: 8px; background: var(--glass); font: 12px var(--mono); }
+.replay-bar[hidden] { display: none; }
+.replay-bar .tag { color: var(--teal); }
+.replay-bar .clock { font-variant-numeric: tabular-nums; }
+.replay-bar .label { color: var(--mute); }
+.replay-bar .track { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--track); overflow: hidden; }
+.replay-bar .fill { display: block; height: 100%; background: var(--teal); }
+.replay-bar .buttons { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+.replay-bar button { height: 28px; padding: 0 10px; border: 1px solid var(--line); border-radius: 4px; background: transparent; color: var(--text); font: 600 11px var(--mono); cursor: pointer; }
+.replay-bar button[aria-pressed='true'] { border-color: var(--teal); color: var(--teal); }
+.replay-bar button.primary { margin-left: auto; border-color: var(--teal); }
+body.replaying #alert-banner, body.replaying .highlight-toast, body.replaying .speed { visibility: hidden; }
+.top-bar .day-status.replay { color: var(--teal); font-weight: 700; }
+@media (min-width: 901px) {
+  .map .insight { top: 100px; left: 50%; transform: translateX(-50%); grid-auto-flow: column; align-items: center; gap: 14px; }
+  .map .alert-banner { top: 150px; }
+  .map .highlight-toast { bottom: 96px; }
+  .map .replay-bar { bottom: 96px; }
+}

@@ -13,6 +13,7 @@ import { TILE_SIZE, type AirportLayout, type TileRect } from '../sim/layout';
 import { AircraftLayer } from './aircraftLayer';
 import { buildAirfield, type Airfield } from './airfield';
 import { buildLightPools, type LightPools } from './lightPools';
+import { CongestionLayer } from './congestion';
 import { PerfOverlay } from './perfOverlay';
 
 const GROUND_NIGHT = new Color3(0.02, 0.025, 0.03);
@@ -40,12 +41,25 @@ const moves = (n: Node): boolean => n.name.startsWith('jet-bridge') || !!(n.meta
 
 export type ViewMode = 'live' | 'build';
 
+/** Where the free camera looks from: its target on the ground (world x, z), distance and angles. */
+export interface CameraState {
+  readonly x: number;
+  readonly z: number;
+  readonly radius: number;
+  readonly alpha: number;
+  readonly beta: number;
+}
+
 export class AirportView {
   readonly canvas: HTMLCanvasElement;
   readonly engine: Engine;
   readonly scene: Scene;
   readonly aircraft: AircraftLayer;
+  /** Live Day: where aircraft stand waiting (null in Build Mode). */
+  readonly congestion: CongestionLayer | null;
   private readonly camera: ArcRotateCamera;
+  /** A camera move in progress (Highlights, replays); a drag or wheel by the Player cancels it. */
+  private tween: { from: CameraState; to: CameraState; t: number; ms: number } | null = null;
   private readonly sun: DirectionalLight;
   private readonly hemi: HemisphericLight;
   private readonly shadows: ShadowGenerator;
@@ -113,7 +127,13 @@ export class AirportView {
       cam.panningSensibility = 40;
       cam.attachControl(this.canvas, true);
       // once the Player moves the camera, resizing the window no longer re-frames it
-      for (const ev of ['pointerdown', 'wheel'] as const) this.canvas.addEventListener(ev, () => (this.moved = true), { passive: true });
+      for (const ev of ['pointerdown', 'wheel'] as const) {
+        this.canvas.addEventListener(ev, () => {
+          this.moved = true;
+          this.tween = null;
+          this.touched = performance.now();
+        }, { passive: true });
+      }
       cam.onViewMatrixChangedObservable.add(() => this.clampTarget());
       scene.fogMode = Scene.FOGMODE_EXP2;
       scene.fogDensity = 0.00035;
@@ -167,6 +187,7 @@ export class AirportView {
     this.pipeline.bloomKernel = 48;
     this.pipeline.bloomScale = 0.5;
     this.aircraft = new AircraftLayer(scene, (m) => this.glow.addIncludedOnlyMesh(m), (m) => this.shadows.addShadowCaster(m, false));
+    this.congestion = mode === 'live' ? new CongestionLayer(scene) : null;
     const asked = TIERS.findIndex((t) => t.name === new URLSearchParams(location.search).get('quality'));
     if (asked >= 0) this.lockedTier = asked;
     this.setTier(asked >= 0 ? asked : 0);
@@ -178,6 +199,7 @@ export class AirportView {
       const ms = now - last;
       last = now;
       for (const h of this.frameHandlers) h(ms);
+      this.stepTween(ms);
       this.perf?.setShown(!this.paused);
       if (this.paused) return;
       this.watchSpeed(ms);
@@ -575,6 +597,42 @@ export class AirportView {
     c.alpha = alpha;
     c.beta = clamp(beta, c.lowerBetaLimit ?? 0, c.upperBetaLimit ?? Math.PI / 2);
     c.radius = Math.max(radius, c.lowerRadiusLimit ?? 0);
+  }
+
+  /** When the Player last dragged or zoomed the camera (performance.now(); 0: never). */
+  touched = 0;
+
+  /** Live Day: where the camera is, to come back to after a Highlight or a replay. */
+  cameraState(): CameraState {
+    const c = this.camera;
+    return { x: c.target.x, z: c.target.z, radius: c.radius, alpha: c.alpha, beta: c.beta };
+  }
+
+  /**
+   * Live Day: glides the camera over `ms` to look at a point of the map (sim world units, as lookAt), or back to a
+   * state from cameraState(). Doesn't count as the Player moving it.
+   */
+  flyTo(to: CameraState | { x: number; y: number; radius: number }, ms = 700): void {
+    const c = this.camera;
+    const target: CameraState = 'z' in to ? to : {
+      x: to.x, z: -to.y, radius: Math.max(to.radius, c.lowerRadiusLimit ?? 0),
+      alpha: c.alpha, beta: clamp(0.9, c.lowerBetaLimit ?? 0, c.upperBetaLimit ?? Math.PI / 2),
+    };
+    this.tween = { from: this.cameraState(), to: target, t: 0, ms: Math.max(1, ms) };
+  }
+
+  private stepTween(ms: number): void {
+    const tw = this.tween;
+    if (!tw) return;
+    tw.t = Math.min(1, tw.t + ms / tw.ms);
+    const k = tw.t < 0.5 ? 2 * tw.t * tw.t : 1 - (-2 * tw.t + 2) ** 2 / 2; // ease in and out
+    const lerp = (a: number, b: number) => a + (b - a) * k;
+    const c = this.camera;
+    c.setTarget(new Vector3(lerp(tw.from.x, tw.to.x), 0, lerp(tw.from.z, tw.to.z)), false, false, true);
+    c.alpha = lerp(tw.from.alpha, tw.to.alpha);
+    c.beta = lerp(tw.from.beta, tw.to.beta);
+    c.radius = lerp(tw.from.radius, tw.to.radius);
+    if (tw.t >= 1) this.tween = null;
   }
 
   /** The quality level in use (for bug reports). */
