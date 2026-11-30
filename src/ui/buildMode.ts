@@ -2,7 +2,7 @@ import { worldBounds } from '../render/bounds';
 import { AirportView } from '../render/view';
 import {
   applyChange, BUILD_COSTS, MAIN_BUILDING, checkChange, confirmBuild, lengthened, newBuilding, newHoldingBay, newRunway, newStand, nextPlotPrice, openBuild, placeSpot,
-  priceOf, ROLE_NAME, pendingTotal, structureAt, taxiwayFromDrag, undoPending, type BuildSession, type Change, type PlacementCheck,
+  priceOf, ROLE_NAME, pendingTotal, snappedTaxiway, structureAt, undoPending, type BuildSession, type Change, type PlacementCheck,
 } from '../sim/build';
 import { runwayEndZones, spotEntry, standGap, WORLD, type RunwayLength, type SizeClass, type Stand, type Structure, type SupportRole, type TileRect } from '../sim/layout';
 import type { RunState } from '../sim/run';
@@ -318,7 +318,8 @@ export async function mountBuildMode(root: HTMLElement, run: RunState, handlers:
     switch (tool) {
       case null: return null;
       case 'taxiway': {
-        const s = taxiwayFromDrag(dragFrom ?? t, t);
+        // fitted to the Taxiways already there; before the drag starts, a one-tile preview under the cursor
+        const s = snappedTaxiway(session.layout, dragFrom ?? t, t);
         return { change: { kind: 'add', structure: s }, rects: [s] };
       }
       case 'stand': {
@@ -447,7 +448,7 @@ export async function mountBuildMode(root: HTMLElement, run: RunState, handlers:
       drawGhost();
       return;
     }
-    if (tool && (tool !== 'taxiway' || dragFrom)) update(toTile(e));
+    if (tool) update(toTile(e));
   });
   const finish = (e: PointerEvent) => {
     pointers.delete(e.pointerId);
