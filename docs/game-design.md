@@ -70,7 +70,7 @@ Score into Air Miles for the meta-progression.
   (`build.ts → FOOTPRINT`). Each opens on one side, its **facing**, onto the Taxiway tile right in front of the middle
   of that side. On placement the facing is chosen automatically: the side with a Taxiway in front, preferring the side
   away from its building. The footprint turns with the facing.
-- **One kind of Stand**, buildable anywhere with Taxiway access, at one price per size. A Stand is **attached** when
+- **One kind of Stand**, buildable anywhere, at one price per size. A Stand is **attached** when
   it shares at least one full tile of edge with its Terminal or Cargo Hub (wings count), on any side: full-speed
   Turnaround, and it moves with the building. Away from it, Turnarounds take 15% longer per tile of gap to the nearest
   building of its kind (`layout.ts → standGap`: the larger of the gaps across and along, at least 1 when it doesn't
@@ -88,8 +88,8 @@ Score into Air Miles for the meta-progression.
   After something is placed the cursor is free (nothing follows it) until the next tool or tile is picked; Demolish
   stays on so several things can be cleared in a row.
 - **Main buildings:** a whole Terminal (10 × 4 tiles) or Cargo Hub (7 × 4) can always be built, anywhere and as
-  many as wanted, standing alone and with no Unlockable (`build.ts → MAIN_BUILDING`). A wing (3 × 4, smaller) must
-  touch a building of its kind; it needs no Unlockable (the Terminal wing and Cargo Hub wing Unlockables were retired
+  many as wanted, standing alone and with no Unlockable (`build.ts → MAIN_BUILDING`). A wing (3 × 4, smaller) joins a
+  building of its kind it touches, or stands alone as a small building of its own (flagged in amber); it needs no Unlockable (the Terminal wing and Cargo Hub wing Unlockables were retired
   and their 400 Air Miles each refunded). Price 1,500 per tile. (The Second Terminal Unlockable was
   retired; owners get its 1,500 Air Miles back.)
 - **Runway end zones:** nothing (Taxiways included) may be built in the 4 tiles past each end of a Runway, across
@@ -98,7 +98,16 @@ Score into Air Miles for the meta-progression.
 - **Zoom and pan in Build Mode:** the wheel or a pinch zooms toward the cursor (from the whole map down to about 12
   tiles across); the right or middle mouse button, Shift-drag or two fingers move the map; the left button (or one
   finger) builds.
-- Build Mode: placements are checked (owned land, no overlap, Taxiway access, attachment, Runway end zones) and priced before they are
+- **Build freely, in any order:** nothing has to be connected first. A Taxiway may stand alone, joined to nothing; a
+  Stand or Holding Bay may go where no Taxiway runs past it yet; a wing may stand away from its building. Such
+  placements are allowed and only flagged in amber in the checks and the ghost ("Not joined to a Taxiway or Runway
+  yet", "No Taxiway in front yet: unused until one runs past it", "Stands alone"). Until it is connected a piece does
+  nothing: aircraft only use Stands and Holding Bays they can reach from a Runway and leave by, and the Schedule only
+  counts reachable Stands (`taxi.ts → reachableSpotsOf`), so a Stand planned ahead brings no flights yet. When a build
+  is confirmed, every Stand or Holding Bay with no Taxiway at its open side turns to open onto one if a Taxiway now
+  runs past another side with the same footprint (a square Medium spot any way; Small and Large ones the opposite
+  way) (`build.ts → faceSpots`).
+- Build Mode: placements are checked (owned land, no overlap, crossing no Runway, Runway end zones) and priced before they are
   confirmed; Demolish refunds what building the same thing again would cost (so removing and rebuilding is free); Move keeps a structure and re-checks it at the new place.
   Changes are pending until confirmed. Leaving Build Mode (switching to Overview or pressing Start Day) with pending
   changes asks: build them (if they can't be built, the reason shows and the Player stays), discard them, or keep

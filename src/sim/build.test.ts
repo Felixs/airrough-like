@@ -41,7 +41,9 @@ describe('Drawing a Taxiway', () => {
   it('explains why a placement is invalid', () => {
     const session = openBuild(run());
     const reasons = (s: ReturnType<typeof taxiwayFromDrag>) => placementChecks(session, s).items.filter((c: { ok: boolean }) => !c.ok).map((c: { label: string }) => c.label);
-    expect(reasons(taxiwayFromDrag({ x: 21, y: 15 }, { x: 21, y: 16 }))).toContain('Connects to a Taxiway or Runway');
+    // standing alone is allowed (planned ahead), only flagged
+    expect(reasons(taxiwayFromDrag({ x: 21, y: 15 }, { x: 21, y: 16 }))).toEqual([]);
+    expect(placementChecks(session, taxiwayFromDrag({ x: 21, y: 15 }, { x: 21, y: 16 })).items.find((c) => c.warn)?.label).toMatch(/^Not joined to a Taxiway/);
     expect(reasons(taxiwayFromDrag({ x: 21, y: 21 }, { x: 21, y: 29 }))).toContain('Crosses no Runway');
     expect(reasons(taxiwayFromDrag({ x: 44, y: 17 }, { x: 60, y: 17 }))).toContain('Inside owned land');
     expect(reasons(taxiwayFromDrag({ x: -10, y: 17 }, { x: 4, y: 17 }))).toContain('Inside owned land');
@@ -66,7 +68,7 @@ describe('Pending changes', () => {
   });
 
   it('refuses invalid placements and Confirm while in Debt or short of Money', () => {
-    expect(() => addPending(openBuild(run()), taxiwayFromDrag({ x: 21, y: 15 }, { x: 21, y: 16 }))).toThrow();
+    expect(() => addPending(openBuild(run()), taxiwayFromDrag({ x: 21, y: 21 }, { x: 21, y: 29 }))).toThrow(); // across the Runway
     const link = taxiwayFromDrag({ x: 21, y: 14 }, { x: 21, y: 17 });
     expect(() => confirmBuild(addPending(openBuild({ ...run(), money: 1_000 }), link))).toThrow();
     expect(() => addPending(openBuild({ ...run(), money: -5, inDebt: true }), link)).toThrow();

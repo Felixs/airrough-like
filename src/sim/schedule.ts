@@ -9,6 +9,7 @@ import type { ScheduledFlight } from './simulation';
 import { trafficEffects, type TrafficEffects, type TwistRef } from './twists';
 import { makeCallsign } from './airlines';
 import { NO_CONTRACT_EFFECTS, type ContractEffects } from './contracts';
+import { reachableSpotsOf } from './taxi';
 
 /** Mon..Sun; Saturday is the Rush Day, Sunday the Boss Day. */
 export const DAY_FACTORS = [1, 1.05, 1.1, 1.15, 1.2, 2.0, 1.6] as const;
@@ -157,8 +158,10 @@ export function planDay(setup: DayPlanSetup): DayPlan {
   const contractRng = createRandom(mixSeed(setup.seed, week, weekday, 0xc047));
 
   const longestRunway = Math.max(0, ...layout.runways.map((r) => RUNWAY_FITS[r.length]));
+  // only Stands aircraft can reach count: one planned ahead of its Taxiway brings no flights yet
+  const reachable = reachableSpotsOf(layout);
   const fittingStands = (size: SizeClass, purpose: Purpose) =>
-    layout.stands.filter((s) => s.serves === (purpose === 'passenger' ? 'terminal' : 'cargoHub') && sizeRank(s.size) >= sizeRank(size));
+    layout.stands.filter((s) => s.serves === (purpose === 'passenger' ? 'terminal' : 'cargoHub') && sizeRank(s.size) >= sizeRank(size) && reachable.has(s.id));
   /** Arrivals a Day can take per Size Class and Purpose: so many per fitting Stand. */
   const capacity = (size: SizeClass, purpose: Purpose) => fittingStands(size, purpose).length * SCHEDULE_RULES.arrivalsPerStand[size];
   const reasonAgainst = (size: SizeClass, purpose: Purpose): TurnAwayReason | null =>
