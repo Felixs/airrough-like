@@ -193,16 +193,24 @@ function structureUpkeep(s: Structure): number {
       return UPKEEP.holdingBay[s.size];
     case 'supportBuilding':
       return UPKEEP.supportBuilding;
-    case 'taxiway':
-      return UPKEEP.taxiwayPerTile * s.w * s.h;
     default:
-      return 0;
+      return 0; // Taxiways: by tile, below
   }
+}
+
+/** Tiles of Taxiway on the layout, each counted once where Taxiways overlap. */
+function taxiwayTiles(run: RunState): number {
+  const tiles = new Set<number>();
+  for (const s of run.layout.structures) {
+    if (s.kind !== 'taxiway') continue;
+    for (let y = s.y; y < s.y + s.h; y++) for (let x = s.x; x < s.x + s.w; x++) tiles.add(y * 4096 + x);
+  }
+  return tiles.size;
 }
 
 export function upkeep(run: RunState): number {
   const modules = Object.values(run.towerModules).reduce((n, level) => n + Math.max(0, level - 1), 0);
-  const total = run.layout.structures.reduce((n, s) => n + structureUpkeep(s), 0) +
+  const total = run.layout.structures.reduce((n, s) => n + structureUpkeep(s), 0) + taxiwayTiles(run) * UPKEEP.taxiwayPerTile +
     modules * UPKEEP.towerModuleLevel +
     run.fireRescueLevel * UPKEEP.fireRescueLevel;
   return Math.round(total * (run.modifiers?.upkeepFactor ?? 1));

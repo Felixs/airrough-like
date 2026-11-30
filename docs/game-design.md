@@ -57,7 +57,15 @@ Score into Air Miles for the meta-progression.
 - Structures are axis-aligned tile rectangles: Runway, Taxiway, Terminal, Cargo Hub, Stand, Holding Bay, ATC Tower,
   Support Buildings (Ramp Agent Station, Admin Office, Airline Office, Fire & Rescue Station, Fuel Farm, De-icing Pad).
 - **Taxiways** are 3 tiles wide. Touching collinear Taxiway pieces merge into one; so do Terminal or Cargo Hub wings of
-  the same height.
+  the same height. A Taxiway costs 600 and 2 Upkeep a Day per tile (`build.ts → BUILD_COSTS`, `run.ts → UPKEEP`), and
+  only for tiles that are not Taxiway yet: drawing over a Taxiway is free, Upkeep counts each tile once where Taxiways
+  overlap, and Demolish refunds the tiles no other Taxiway covers.
+- **Drawing a Taxiway** (`build.ts → snappedTaxiway`): the tool shows the 3-wide strip under the cursor before the
+  drag. A drag makes a straight strip along its longer axis, centred on the row (or column) where it started, then
+  fitted to what is there: if a parallel Taxiway (longer than it is wide) lies within 2 tiles of that centre line and
+  the strip touches or overlaps it along its length, the strip moves onto that Taxiway's centre line (so it extends
+  or doubles it instead of standing one tile off); and an end that stops inside, or one tile short of, a Taxiway
+  crossing its way is stretched across that Taxiway's full width (a clean junction).
 - **Stands** are 3 tiles deep and 2 / 3 / 4 wide (Small / Medium / Large); Holding Bays use the same footprints
   (`build.ts → FOOTPRINT`). Each opens on one side, its **facing**, onto the Taxiway tile right in front of the middle
   of that side. On placement the facing is chosen automatically: the side with a Taxiway in front, preferring the side
@@ -84,9 +92,12 @@ Score into Air Miles for the meta-progression.
   touch a building of its kind; it needs no Unlockable (the Terminal wing and Cargo Hub wing Unlockables were retired
   and their 400 Air Miles each refunded). Price 1,500 per tile. (The Second Terminal Unlockable was
   retired; owners get its 1,500 Air Miles back.)
-- **Runway end zones:** nothing (Taxiways included) may be built in the 4 tiles past each end of a Runway, across
-  its full width (`layout.ts → RUNWAY_END_CLEAR_TILES`); a new or lengthened Runway also needs its own end zones
-  clear. The zones may reach into land not bought yet. Build Mode shows them as red hatching.
+- **Runway end zones:** nothing (Taxiways included) may be built past each end of a Runway, across its full width,
+  as deep as the Runway is long: 4 tiles for a Grass strip (or any Short Runway), 8 for a Medium and 12 for a Long
+  Runway (`layout.ts → RUNWAY_END_CLEAR_TILES`); a new or lengthened Runway also needs its own end zones clear (a
+  Medium Runway lengthened to Long needs 12). The zones may reach into land not bought yet, or off the map. Build Mode
+  shows them as red hatching. Anything already standing in a zone when it grew (a save from before the zones were
+  deepened) stays and keeps working.
 - **Zoom and pan in Build Mode:** the wheel or a pinch zooms toward the cursor (from the whole map down to about 12
   tiles across); the right or middle mouse button, Shift-drag or two fingers move the map; the left button (or one
   finger) builds.

@@ -2,7 +2,7 @@
  * Build Mode: a session of pending placements on top of the Run's layout, validated with a checks list,
  * paid for and applied on Confirm. The simulation routes on the new layout from the next Day.
  */
-import { airportSurface, createLayout, runwayEndZones, sharesEdge, standGap, spotEntry, WORLD, type Facing, type AirportLayout, type HoldingBay, type Runway, type RunwayLength, type SizeClass, type Stand, type Structure, type SupportBuilding, type SupportRole, type TileRect } from './layout';
+import { airportSurface, createLayout, RUNWAY_END_CLEAR_TILES, runwayEndZones, sharesEdge, standGap, spotEntry, WORLD, type Facing, type AirportLayout, type HoldingBay, type Runway, type RunwayLength, type SizeClass, type Stand, type Structure, type SupportBuilding, type SupportRole, type TileRect } from './layout';
 import { UPKEEP, type LandPlot, type RunState } from './run';
 import { AIRCRAFT_TYPES, sizeRank } from './aircraft';
 import { unlockableName, type UnlockableId } from './meta';
@@ -98,6 +98,59 @@ export function taxiwayFromDrag(from: Tile, to: Tile): Structure {
   return vertical
     ? { kind: 'taxiway', x: from.x - half, y: Math.min(from.y, to.y), w: BUILD_COSTS.taxiwayWidth, h: Math.abs(to.y - from.y) + 1 }
     : { kind: 'taxiway', x: Math.min(from.x, to.x), y: from.y - half, w: Math.abs(to.x - from.x) + 1, h: BUILD_COSTS.taxiwayWidth };
+}
+
+/**
+ * The Taxiway Build Mode draws for a drag: as taxiwayFromDrag, then fitted to the Taxiways already there, so strips
+ * join cleanly without the Player having to hit the exact middle row. Its centre line moves onto a parallel Taxiway
+ * whose centre line is up to TAXIWAY_SNAP_TILES away and that it touches or overlaps along its length; an end that
+ * stops inside, or one tile short of, a Taxiway crossing its way is stretched across that Taxiway's full width.
+ */
+export function snappedTaxiway(layout: AirportLayout, from: Tile, to: Tile): Structure {
+  const W = BUILD_COSTS.taxiwayWidth;
+  const half = Math.floor(W / 2);
+  const vertical = Math.abs(to.y - from.y) >= Math.abs(to.x - from.x);
+  // along: the drag's axis; across: the other one
+  const along = (t: Tile) => (vertical ? t.y : t.x);
+  let centre = vertical ? from.x : from.y;
+  let lo = Math.min(along(from), along(to));
+  let hi = Math.max(along(from), along(to));
+  const strips = layout.structures.filter((o): o is Extract<Structure, { kind: 'taxiway' }> => o.kind === 'taxiway');
+  // a square piece (a short connector) runs neither way, so it is left alone
+  const runsAlong = (o: TileRect) => (vertical ? o.w === W && o.h > W : o.h === W && o.w > W);
+  const runsAcross = (o: TileRect) => (vertical ? o.h === W && o.w > W : o.w === W && o.h > W);
+  const span = (o: TileRect) => (vertical ? [o.y, o.y + o.h - 1] : [o.x, o.x + o.w - 1]) as [number, number];
+  const acrossSpan = (o: TileRect) => (vertical ? [o.x, o.x + o.w - 1] : [o.y, o.y + o.h - 1]) as [number, number];
+  // 1. onto a parallel Taxiway's centre line
+  let best: number | null = null;
+  for (const o of strips.filter(runsAlong)) {
+    const c = acrossSpan(o)[0] + half;
+    const [a, b] = span(o);
+    if (Math.abs(c - centre) > TAXIWAY_SNAP_TILES || a > hi + 1 || b < lo - 1) continue;
+    if (best === null || Math.abs(c - centre) < Math.abs(best - centre)) best = c;
+  }
+  if (best !== null) centre = best;
+  // 2. ends across a crossing Taxiway's full width
+  for (const o of strips.filter(runsAcross)) {
+    // it must run across our centre line, and its rows (or columns) are what our end stretches across
+    if (centre < (vertical ? o.x : o.y) || centre > (vertical ? o.x + o.w - 1 : o.y + o.h - 1)) continue;
+    const [a, b] = span(o);
+    if (lo >= a && lo <= b + 1) lo = Math.min(lo, a);
+    if (hi >= a - 1 && hi <= b) hi = Math.max(hi, b);
+  }
+  return vertical
+    ? { kind: 'taxiway', x: centre - half, y: lo, w: W, h: hi - lo + 1 }
+    : { kind: 'taxiway', x: lo, y: centre - half, w: hi - lo + 1, h: W };
+}
+
+/** How far (in tiles) a dragged Taxiway's centre line moves to line up with a parallel one. */
+export const TAXIWAY_SNAP_TILES = 2;
+
+/** Tiles of a Taxiway not already Taxiway on the layout: what building it costs (painting over Taxiway is free). */
+export function newTaxiwayTiles(layout: AirportLayout, t: TileRect): number {
+  let n = 0;
+  for (let y = t.y; y < t.y + t.h; y++) for (let x = t.x; x < t.x + t.w; x++) if (!isTaxiwayAt(layout, { x, y })) n++;
+  return n;
 }
 
 const overlaps = (a: TileRect, b: TileRect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -265,8 +318,12 @@ function describe(s: Structure): string {
   }
 }
 
-/** Price of a new structure: fixed, however many of the same are already built (the layout is kept for callers). */
-export function priceOf(_layout: AirportLayout, s: Structure): number {
+/**
+ * Price of a new structure on `layout`: fixed, however many of the same are already built; a Taxiway pays only for
+ * its tiles that are not Taxiway yet.
+ */
+export function priceOf(layout: AirportLayout, s: Structure): number {
+  if (s.kind === 'taxiway') return newTaxiwayTiles(layout, s) * BUILD_COSTS.taxiwayPerTile;
   return Math.round(basePrice(s));
 }
 
@@ -338,9 +395,9 @@ function siteChecks(session: BuildSession, layout: AirportLayout, s: Structure, 
     default:
       items.push({ label: 'Clear of other structures', ok: clearOfAll });
   }
-  // nothing in the 4 tiles past a Runway's ends, and a new Runway needs its own ends clear
-  items.push({ label: 'Clear of the Runway ends (4 tiles)', ok: !layout.runways.some((r) => r !== s && runwayEndZones(r).some((z) => overlaps(z, s))) });
-  if (s.kind === 'runway') items.push({ label: 'Nothing built past its ends (4 tiles)', ok: !layout.structures.some((o) => o !== s && runwayEndZones(s).some((z) => overlaps(z, o))) });
+  // nothing past a Runway's ends (4 / 8 / 12 tiles by its length), and a new Runway needs its own ends clear
+  items.push({ label: 'Clear of the Runway ends', ok: !layout.runways.some((r) => r !== s && runwayEndZones(r).some((z) => overlaps(z, s))) });
+  if (s.kind === 'runway') items.push({ label: `Nothing built past its ends (${RUNWAY_END_CLEAR_TILES[s.length]} tiles)`, ok: !layout.structures.some((o) => o !== s && runwayEndZones(s).some((z) => overlaps(z, o))) });
   items.push({ label: 'Inside owned land', ok: tilesOf(s).every((t) => ownsTile(session, t)) });
   return items;
 }
@@ -379,7 +436,7 @@ export function checkChange(session: BuildSession, change: Change): PlacementChe
       const needs = unlockNeeded(s);
       if (needs && !run.modifiers.unlocks.includes(needs)) items.unshift({ label: `🔒 Needs Unlockable: ${unlockableName(needs)}`, ok: false });
       cost = Math.round(priceOf(layout, s) * (s.kind === 'taxiway' ? run.modifiers.taxiwayCostFactor : 1));
-      upkeepCost = structureUpkeep(s);
+      upkeepCost = s.kind === 'taxiway' ? newTaxiwayTiles(layout, s) * UPKEEP.taxiwayPerTile : structureUpkeep(s);
       label = isMainBuilding(s)
         ? `${s.kind === 'terminal' ? 'Terminal' : 'Cargo Hub'}, ${s.w * s.h} tiles` : describe(s);
       break;
@@ -415,7 +472,7 @@ export function checkChange(session: BuildSession, change: Change): PlacementChe
       label = `Demolish ${describe(s)}`;
       // 100% back: what building it again costs
       cost = -Math.round(priceOf(after, s) * BUILD_COSTS.refundShare);
-      upkeepCost = -structureUpkeep(s);
+      upkeepCost = s.kind === 'taxiway' ? -newTaxiwayTiles(after, s) * UPKEEP.taxiwayPerTile : -structureUpkeep(s);
       if (s.kind === 'runway') items.push({ label: 'Not the last Runway', ok: after.runways.length > 0 });
       if (s.kind === 'atcTower') items.push({ label: 'Not the ATC Tower', ok: false });
       if (s.kind === 'terminal' || s.kind === 'cargoHub') {
