@@ -3,7 +3,7 @@ import { advance } from './clock';
 import { ANALYSIS, analyseDay, createTally, groupName, tallyStep } from './analysis';
 import { createRecording, recordInput, recordStep, replayAt } from './replay';
 import { playDay, startLiveDay, startRun, type RunState } from './run';
-import { acknowledgeAlert, daySettled, finishDay, resolveFuel, runTo, type Simulation } from './simulation';
+import { acknowledgeAlert, daySettled, finishDay, resolveFuel, runTo, stepSimulation, type Simulation } from './simulation';
 
 /** An unbuilt airport some Days into its Run: busy enough to have Bottlenecks. */
 function busyRun(days: number): RunState {
@@ -103,5 +103,24 @@ describe('Replays', () => {
   it('keep a keyframe every 15 minutes, not every step', () => {
     expect(day.rec.keyframes.length).toBeLessThanOrEqual(80);
     expect(day.rec.keyframes.length).toBeGreaterThan(40);
+  });
+});
+
+describe('A Mayday with nowhere to park', () => {
+  it('waits by its exit without gridlocking the aircraft behind it (seed 7, Day 6: every low-fuel aircraft declares one)', () => {
+    let sim = startLiveDay(busyRun(5));
+    const tally = createTally(sim);
+    while (sim.clock.minute < 24 * 60) {
+      if (sim.pendingAlert) {
+        sim = acknowledgeAlert(sim);
+        continue;
+      }
+      if (daySettled(sim)) break;
+      const next = stepSimulation(sim);
+      tallyStep(tally, sim, next);
+      sim = next;
+    }
+    const longest = Math.max(...[...tally.flights.values()].map((w) => w.taxiway + w.incident));
+    expect(longest).toBeLessThan(120);
   });
 });

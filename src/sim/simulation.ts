@@ -950,6 +950,9 @@ function taxiwayClosures(sim: Simulation, flights: readonly Flight[], now: numbe
       continue;
     }
     if (f.phase !== 'taxiIn' && f.phase !== 'taxiOut') continue;
+    // a Mayday that landed with nowhere to park waits by its exit standing aside: others pass it (it would otherwise
+    // block the aircraft holding the very Stand it waits for, and nothing would move again that Day)
+    if (f.phase === 'taxiIn' && !f.standId && !f.bayId) continue;
     const i = Math.min(Math.floor(f.routeProgress), f.route.length - 1);
     const at = f.route[i]!;
     if (f.stoppedUntil > now) {
@@ -1441,6 +1444,10 @@ export function waitsOf(prev: Simulation, next: Simulation): WaitSample[] {
       }
       case 'taxiIn':
       case 'taxiOut': {
+        if (f.phase === 'taxiIn' && !f.standId && !f.bayId && f.routeProgress >= f.route.length - 1) {
+          out.push({ flightId: f.id, cause: 'stands', group: groupOf(f) }); // a Mayday by its exit, nowhere to park
+          break;
+        }
         if (was.phase !== f.phase || was.route !== f.route) break;
         const tile = tileOf(f);
         const still = f.stoppedUntil > now || f.waitingSince !== undefined || (f.routeProgress === was.routeProgress && f.routeProgress < f.route.length - 1);

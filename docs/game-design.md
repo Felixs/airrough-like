@@ -210,7 +210,8 @@ of the Day can be watched again. Tuning: `analysis.ts → ANALYSIS`.
 - **Waiting** (`simulation.ts → waitsOf`): every step, from 06:00, each aircraft that is not getting on with its Day is
   counted under one cause (15 in-game seconds each):
   - **Stands full**: in Holding with a usable Runway but no fitting Stand or Holding Bay free, or in a Holding Bay
-    waiting for a Stand; counted per kind of Stand it needs (Purpose × its Size Class, e.g. "Medium Terminal Stands").
+    waiting for a Stand (or a Mayday waiting by its exit with nowhere to park); counted per kind of Stand it needs
+    (Purpose × its Size Class, e.g. "Medium Terminal Stands").
   - **Runway queue**: in Holding with somewhere to park, or holding short, while a fitting Runway is open (waiting for
     Runway Separation, other traffic, a clear exit).
   - **Runway closed**: in Holding or holding short while no fitting Runway can be used (Crash or Incident blockage,
@@ -260,8 +261,9 @@ of the Day can be watched again. Tuning: `analysis.ts → ANALYSIS`.
   - **Divert:** it leaves at once. No fees, no Movement, no fine.
   - **Mayday landing:** it lands next. Every Runway stops for it: no other landing or takeoff starts anywhere until it
     is down. Its landing rolls the usual error chances, but a Go-Around becomes a Crash (no fuel to try again). It
-    lands even with no Stand or Holding Bay free and then waits by its exit until one frees up. Several Maydays land in
-    the order they were declared.
+    lands even with no Stand or Holding Bay free and then waits by its exit until one frees up, standing aside: other
+    aircraft taxi past it as if it weren't there (otherwise it could block the aircraft holding the very Stand it waits
+    for, and nothing would move again that Day). Several Maydays land in the order they were declared.
 - An aircraft that reaches 5 minutes of fuel while no fitting Runway is usable is still diverted automatically.
 
 ## Economy, Quota and Twists

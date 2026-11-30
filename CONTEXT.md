@@ -143,7 +143,7 @@ The pause when a Holding aircraft's Fuel Reserve runs low (always, whatever the 
 _Avoid_: Fuel warning, low-fuel pause
 
 **Mayday**:
-A declared fuel emergency: the aircraft lands next, every Runway stops for it until it is down, and if its landing goes wrong it Crashes, having no fuel to go around. It may land with no Stand free and then waits by its exit.
+A declared fuel emergency: the aircraft lands next, every Runway stops for it until it is down, and if its landing goes wrong it Crashes, having no fuel to go around. It may land with no Stand free and then waits by its exit, standing aside so other aircraft pass it.
 _Avoid_: Emergency landing, priority
 
 **ATC Tower**:
