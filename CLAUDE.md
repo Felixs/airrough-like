@@ -4,12 +4,13 @@
 - `docs/game-design.md` is the spec of the game as built.
 - Game logic lives in `src/sim/` (pure TypeScript, unit-tested); `src/render/` and `src/ui/` only draw it.
 
-## README screenshots
+## Screenshots
 
 The [Screenshots workflow](.github/workflows/screenshots.yml) is manual (Actions → Screenshots → Run workflow on a
 branch); it regenerates `docs/screenshots/*.png` and commits them to that branch. Nothing waits on it. Keep it working:
-if a screen is added, renamed or its flow changes, update `scripts/screenshots.mjs` and the table in `README.md` in
-the same change.
+if a screen is added, renamed or its flow changes, update `scripts/screenshots.mjs` and the gallery in
+`docs/screenshots.md` in the same change. The README shows only the four main views (Live Day, Plan Mode, Build Mode,
+Day report) under a prominent Play link; keep it that short.
 
 ## Balance
 
