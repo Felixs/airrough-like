@@ -3,7 +3,7 @@ import {
   addPending, applyChange, checkChange, confirmBuild, lengthened, newBuilding, newRunway, newStand, openBuild, pendingTotal,
   taxiwayFromDrag, type BuildSession,
 } from './build';
-import type { Structure } from './layout';
+import { RUNWAY_END_CLEAR_TILES, runwayEndZones, type Structure } from './layout';
 import { UNLOCKABLES } from './meta';
 import { startRun, upkeep, type RunState } from './run';
 
@@ -183,15 +183,22 @@ describe('Grass strips', () => {
 });
 
 describe('Runway end zones', () => {
-  it('nothing may be built in the 4 tiles past a Runway end; a new Runway needs its own ends clear', () => {
+  it('nothing may be built past a Runway end (8 tiles for a Medium Runway); a new Runway needs its own ends clear', () => {
     const s = openBuild(rich());
-    // the starting Runway runs x 6–41 on rows 24–27: x 42–45 there is its east end zone
-    const inZone = taxiwayFromDrag({ x: 43, y: 24 }, { x: 43, y: 27 });
-    expect(failing(checkChange(s, { kind: 'add', structure: inZone }))).toContain('Clear of the Runway ends (4 tiles)');
-    const pastZone = newBuilding(s, { x: 46, y: 24 }, 'rampAgentStation');
-    expect(failing(checkChange(s, { kind: 'add', structure: pastZone }))).not.toContain('Clear of the Runway ends (4 tiles)');
-    // a vertical Runway whose south end zone would cover the parallel Taxiway
+    // the starting Medium Runway runs x 6–41 on rows 24–27: x 42–49 there is its east end zone
+    const inZone = taxiwayFromDrag({ x: 47, y: 24 }, { x: 47, y: 27 });
+    expect(failing(checkChange(s, { kind: 'add', structure: inZone }))).toContain('Clear of the Runway ends');
+    const pastZone = newBuilding(s, { x: 50, y: 24 }, 'rampAgentStation');
+    expect(failing(checkChange(s, { kind: 'add', structure: pastZone }))).not.toContain('Clear of the Runway ends');
+    // a vertical Grass strip whose 4-tile south end zone would cover the parallel Taxiway
     const blocked = newRunway(s, { x: 30, y: -10 }, 'short', true, true); // its south end zone covers the link at x 33–35
     expect(failing(checkChange(s, { kind: 'add', structure: blocked }))).toContain('Nothing built past its ends (4 tiles)');
+  });
+
+  it('grows with the Runway: 4 tiles for a Grass strip, 8 for Medium, 12 for Long', () => {
+    expect(RUNWAY_END_CLEAR_TILES).toEqual({ short: 4, medium: 8, long: 12 });
+    const r = { x: 0, y: 0, w: 48, h: 4 };
+    expect(runwayEndZones({ ...r, length: 'long' })).toEqual([{ x: -12, y: 0, w: 12, h: 4 }, { x: 48, y: 0, w: 12, h: 4 }]);
+    expect(runwayEndZones({ x: 0, y: 0, w: 4, h: 24, length: 'short' })).toEqual([{ x: 0, y: -4, w: 4, h: 4 }, { x: 0, y: 24, w: 4, h: 4 }]);
   });
 });

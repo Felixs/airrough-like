@@ -78,9 +78,12 @@ Score into Air Miles for the meta-progression.
   touch a building of its kind; it needs no Unlockable (the Terminal wing and Cargo Hub wing Unlockables were retired
   and their 400 Air Miles each refunded). Price 1,500 per tile. (The Second Terminal Unlockable was
   retired; owners get its 1,500 Air Miles back.)
-- **Runway end zones:** nothing (Taxiways included) may be built in the 4 tiles past each end of a Runway, across
-  its full width (`layout.ts → RUNWAY_END_CLEAR_TILES`); a new or lengthened Runway also needs its own end zones
-  clear. The zones may reach into land not bought yet. Build Mode shows them as red hatching.
+- **Runway end zones:** nothing (Taxiways included) may be built past each end of a Runway, across its full width,
+  as deep as the Runway is long: 4 tiles for a Grass strip (or any Short Runway), 8 for a Medium and 12 for a Long
+  Runway (`layout.ts → RUNWAY_END_CLEAR_TILES`); a new or lengthened Runway also needs its own end zones clear (a
+  Medium Runway lengthened to Long needs 12). The zones may reach into land not bought yet, or off the map. Build Mode
+  shows them as red hatching. Anything already standing in a zone when it grew (a save from before the zones were
+  deepened) stays and keeps working.
 - **Zoom and pan in Build Mode:** the wheel or a pinch zooms toward the cursor (from the whole map down to about 12
   tiles across); the right or middle mouse button, Shift-drag or two fingers move the map; the left button (or one
   finger) builds.

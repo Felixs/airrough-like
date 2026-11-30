@@ -95,7 +95,7 @@ A takeoff that lines up at a connector part-way along the Runway instead of at i
 _Avoid_: Short takeoff, mid-runway departure
 
 **Runway End Zone**:
-The strip 4 tiles deep past each end of a Runway, as wide as the Runway, where nothing may be built (the approach and departure path).
+The strip past each end of a Runway, as wide as the Runway, where nothing may be built (the approach and departure path): 4 tiles deep for a Grass strip, 8 for a Medium Runway, 12 for a Long one.
 _Avoid_: Clearway, safety area, RESA
 
 **Endless Mode**:
