@@ -551,10 +551,11 @@ A reward for winning a Week that also steers the rest of the Run (`contracts.ts 
   Bottleneck". The Details tab lists every Bottleneck in full (with a bar against the worst one and what happened),
   then money, traffic, safety and the Run Seed. **The Day's chart** has one column per 15 minutes from 05:00 on a
   shared time axis (hours under it): Movements as teal bars above, aircraft-minutes waited below, stacked by cause in
-  its colour (Stands amber, Runway teal, closed red, Taxiway yellow, Incident violet), Crashes ✖, Runway and Taxiway
+  its colour (Stands amber, Runway blue, closed red, Taxiway yellow, Incident violet), Crashes ✖, Runway and Taxiway
   Incidents ⚠, Maydays M and Diversions ↗ (not those the Player chose) marked at their minute in a band between
-  them, and red shading ("Runway blocked") over the times a Crash or Incident closed a Runway; the scale of each half is written at its
-  edge and a legend sits under it. Pointing at a column shows its numbers (Movements, waiting by cause, most aircraft
+  them, and red shading ("Runway blocked") over the times a Crash or Incident closed a Runway; the scale of each half is written
+  outside the plot (above it for Movements, under the hours for waiting) so no bar covers it, and a legend sits under
+  it naming every colour and mark. Pointing at a column shows its numbers (Movements, waiting by cause, most aircraft
   in Holding, what happened in it); clicking it replays that slice (from 2 minutes before, for 19 minutes, over the
   whole airport). Plan Mode's **Last Day** tab shows the very same report. The analysis behind it is saved with the
   Run for the last Day only; replays need the Day's recording, which lives as long as the page (after a reload the

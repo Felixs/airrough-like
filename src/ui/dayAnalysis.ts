@@ -30,11 +30,11 @@ function card(b: Bottleneck, index: number, worst: number, compact: boolean, can
 }
 
 const MARK: Record<TimelineMarker['kind'], { icon: string; cls: string }> = {
-  crash: { icon: '✖', cls: 'bad' },
-  incident: { icon: '⚠', cls: 'bad' },
-  taxiIncident: { icon: '⚠', cls: 'warn' },
-  mayday: { icon: 'M', cls: 'bad' },
-  diversion: { icon: '↗', cls: 'warn' },
+  crash: { icon: '✖', cls: 'mk-bad' },
+  incident: { icon: '⚠', cls: 'mk-bad' },
+  taxiIncident: { icon: '⚠', cls: 'mk-warn' },
+  mayday: { icon: 'M', cls: 'mk-bad' },
+  diversion: { icon: '↗', cls: 'mk-warn' },
 };
 
 /**
@@ -69,16 +69,18 @@ export function dayChart(a: DayAnalysis, canWatch: boolean): string {
   const legend = [`<span class="moves-key"><i aria-hidden="true"></i>Movements</span>`,
     ...WAIT_CAUSES.map((c) => `<span class="c-${c}"><i aria-hidden="true"></i>${CAUSE[c].icon} ${CAUSE[c].name}</span>`),
     `<span class="closure-key"><i aria-hidden="true"></i>Runway blocked (Crash or Incident)</span>`,
-    `<span class="bad">✖ Crash · ⚠ Incident · M Mayday</span><span class="warn">↗ Diverted</span>`].join('');
+    `<span><b class="mk-bad">✖</b> Crash</span>`, `<span><b class="mk-bad">⚠</b> Runway Incident</span>`, `<span><b class="mk-warn">⚠</b> Taxiway Incident</span>`,
+    `<span><b class="mk-bad">M</b> Mayday</span>`, `<span><b class="mk-warn">↗</b> Diverted</span>`].join('');
   return `<figure class="day-chart${canWatch ? ' can-watch' : ''}">
       <figcaption><b>The Day, every 15 minutes</b><small>${canWatch ? 'Point at a column for its numbers; click it to watch it again.' : 'Point at a column for its numbers. (Replays last until the page is reloaded.)'}</small></figcaption>
+      <span class="axis">▲ Movements (top of the chart: ${maxMoves})</span>
       <div class="chart">
-        <span class="axis top">${maxMoves} Movements</span><span class="axis bottom">${Math.round(maxWait)} aircraft-min waited</span>
         <div class="closures" aria-hidden="true">${closures}</div>
         <div class="cols">${cols}</div>
         <div class="marks">${marks}</div>
       </div>
       <div class="timeline-hours" aria-hidden="true">${hours}</div>
+      <span class="axis">▼ Aircraft-minutes waited (bottom of the chart: ${Math.round(maxWait)})</span>
       <div class="legend">${legend}</div>
     </figure>`;
 }
