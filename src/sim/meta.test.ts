@@ -92,7 +92,8 @@ describe('Boosts', () => {
     expect(boosted.ownedPlots.length).toBe(plain.ownedPlots.length + 1);
     expect(boosted.towerModules.radar).toBe(3);
     expect(boosted.layout.holdingBays).toHaveLength(3);
-    expect(upkeep(boosted)).toBe(Math.round((upkeep(plain) + 60 + 9 * 2 + 2 * 150) * 0.9)); // + Holding Bay and its lane + Radar 3
+    // + Holding Bay and Radar 3; its lane lies on Taxiway already there, and Upkeep counts each Taxiway tile once
+    expect(upkeep(boosted)).toBe(Math.round((upkeep(plain) + 60 + 2 * 150) * 0.9));
     const sim = startLiveDay(boosted);
     expect(sim.feeFactor).toBeCloseTo(1.1);
     expect(sim.cooldownFactor).toBeCloseTo(0.9);
