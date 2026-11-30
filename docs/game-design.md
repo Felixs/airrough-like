@@ -12,7 +12,9 @@ tables as they are. Numbers quoted here are the current values.
 
 A **Run** is up to 4 Weeks of 7 Days (`run.ts → WEEKS_TO_WIN`). Each Day is **Plan Mode** (buy and build, read the
 Forecast and Run Calendar) followed by a **Live Day** the Player watches but does not steer, except with Emergency
-Actions. Missing one Daily Quota loses the Run ([ADR 0002](adr/0002-daily-quota-loss-condition.md)); surviving Week 4
+Actions. At speed the Day is meant to be read, not followed plane by plane: Highlights slow it down for what matters,
+and the Day report says where the Day went (its Bottlenecks) and can replay any stretch of it. Missing one Daily Quota
+loses the Run ([ADR 0002](adr/0002-daily-quota-loss-condition.md)); surviving Week 4
 wins it, and the Run may continue in Endless mode. Every Day ends with a Day report; a won Week (Weeks 1–3, and every
 Endless Week) is followed by the pick of an Airline Contract; a finished Run ends on the Score Screen, which turns
 Score into Air Miles for the meta-progression.
@@ -24,6 +26,8 @@ Score into Air Miles for the meta-progression.
   1×, 2×, 4×, 8×. The last of 1×–8× played at is remembered for the next Day. Aircraft are drawn gliding between
   steps, so they move smoothly even at Live speed.
 - Auto-slow (option): while any aircraft is landing or taking off, the game runs at 1×.
+- Highlights (option, on by default): at 2× and faster a Highlight slows the Day to 1 game minute per real second for
+  2.6 real seconds (see Bottlenecks, Highlights and Replays).
 - Operating hours (`simulation.ts → HOURS`): no Movements before 06:00; from 20:00 (dusk) only Lit or ILS Runways
   work; no new arrivals after 22:00; anything still airborne at 24:00 is Diverted (Curfew).
 - **Night departures:** after dusk a departure only leaves its Stand for a fitting Lit or ILS Runway. One already
@@ -190,12 +194,64 @@ Score into Air Miles for the meta-progression.
   Runway or Taxiway is closed. (Tried against flat 20 / 60 min and a harsher table on 20 unbuilt Runs: the table by
   size played the same as flat times; the harsher one lost a Run on Day 1.)
 - From Radar 3/4 the game pauses before an imminent Crash and a second roll can save the aircraft. The game can also
-  pause on Incidents, Crashes and Diversions (option).
+  pause on Incidents, Crashes and Diversions (option, off by default: Highlights show them without stopping the Day).
 
 ## Emergency Actions
 
 Rush Turnaround (Ramp Agent Station), Manual Divert (Admin Office), Priority Landing (Airline Office), each with a
 cooldown (`simulation.ts → ACTIONS`).
+
+## Bottlenecks, Highlights and Replays
+
+The Live Day at 8× lasts about 20 real seconds, too fast to follow single aircraft. Instead the game records where and
+why aircraft lost time, shows it on the map while the Day runs, and explains it in the Day report, where any stretch
+of the Day can be watched again. Tuning: `analysis.ts → ANALYSIS`.
+
+- **Waiting** (`simulation.ts → waitsOf`): every step, from 06:00, each aircraft that is not getting on with its Day is
+  counted under one cause (15 in-game seconds each):
+  - **Stands full**: in Holding with a usable Runway but no fitting Stand or Holding Bay free, or in a Holding Bay
+    waiting for a Stand; counted per kind of Stand it needs (Purpose × its Size Class, e.g. "Medium Terminal Stands").
+  - **Runway queue**: in Holding with somewhere to park, or holding short, while a fitting Runway is open (waiting for
+    Runway Separation, other traffic, a clear exit).
+  - **Runway closed**: in Holding or holding short while no fitting Runway can be used (Crash or Incident blockage,
+    Twist window, wind changeover, dark without lights).
+  - **Taxiway Incident**: taxiing but stopped by a Taxiway Incident, or waiting in line while one is in force.
+  - **Taxiway jam**: taxiing but standing still otherwise (in-trail spacing, giving way head-on).
+- **Bottlenecks** (`analyseDay`): one per kind of Stand waited for, one for the Runways (named after the one waited for
+  most, with the share of the Day it was busy with a Movement or its Runway Separation), one each for Runway closed,
+  Taxiway jams and Taxiway Incidents, and "No Lit Runway after dusk" when evening arrivals diverted at 20:00. Each has
+  the aircraft-minutes waited and the **Movements lost**: 2 for every aircraft that diverted, given to the cause it
+  waited longest for (an aircraft that diverted at dusk without waiting goes to "No Lit Runway"; diversions the Player
+  chose count too). A Bottleneck is listed when aircraft waited 15 minutes or more for it, or it lost Movements; they
+  are ranked by minutes waited + 30 × Movements lost. Each has a line on what happened, a fix (more Stands of that
+  kind, a Holding Bay if there is none; Radar, Controller Training or a second Runway; Fire & Rescue, ILS or a second
+  Runway; a way round where aircraft jam; Ground Radar and Fire & Rescue; buy Lit) and its **worst stretch**: the
+  15-minute slice of the Day where it was worst, replayed from 5 minutes before it for 20 minutes (never before
+  06:00), with the camera on the kind of Stand (the middle of those Stands), the Runway, or the tile where most
+  aircraft stood still in that slice.
+- **Highlights**: found as the Day plays (`analysis.ts → findMoments`): every Crash, Runway or Taxiway Incident,
+  Mayday and Go-Around (with where it happened), Diversions not chosen by the Player, the Holding stack reaching 4, 8,
+  12, 16 or 24 aircraft (again only after it dropped below 4), 3 or more aircraft waiting for the same kind of Stand,
+  and a jam: 3 or more aircraft standing still within 6 tiles of each other ("Departure queue" when all of them hold
+  short). The same kind of build-up in the same place is called out again only after 45 game minutes. Each new one
+  shows its caption over the map for 1.8 s. With Highlights on and the speed at 2× or more, a Crash, Incident, Mayday,
+  jam, Stands or Holding Highlight also slows the Day down (above) and the camera glides (0.6 s) to look at it from
+  150 world units, then back to where it was; not more often than every 6 real seconds, and the camera is left alone
+  for 4 seconds after the Player drags or zooms it.
+- **Waiting now** (Live Day, over the map): the number of aircraft in Holding with a ◎ for each (amber from 4, red from
+  8), and how many aircraft are waiting right now for each cause, with its icon (▣ Stands, ═ Runway, ⛔ closed, ⋯
+  Taxiway, ⚠ Incident).
+- **Congestion overlay** (option, on by default): every tile where an aircraft stands waiting on the ground gathers
+  heat (1 per aircraft per step) that halves every 4 game minutes; tiles with at least 3 heat get a soft square 3 × 3
+  tiles round them, from amber to red as the heat reaches 30. Stands of a kind that aircraft are waiting for are tinted
+  red, stronger with more aircraft waiting (0.25 + 0.15 per aircraft). Hidden between Days.
+- **Replays** (`replay.ts`): the Day keeps a copy of its state every 15 game minutes and every input of the Player
+  (Emergency Actions, low-fuel choices, Alerts answered, the pop-up option changed), each with its minute. A replay
+  starts from the copy before the wanted minute and plays on, applying the inputs at the minutes they were made, so
+  it shows exactly what happened. It plays at Normal (1.5 game minutes per real second), Slow (0.5) or Fast (4), with
+  the flight strips, Tower panel, Waiting now and the overlay as they were (Alerts not shown, Emergency Actions do
+  nothing), and stops at its end. Its bar shows the time, a progress line, what to watch for, and Pause/Play, the
+  speeds, Again and Back to report (Esc). Replays exist only for the Day just played, until its report is closed.
 
 ## Low fuel and Mayday
 
@@ -439,7 +495,13 @@ A reward for winning a Week that also steers the rest of the Run (`contracts.ts 
   appearance in a Day doesn't stutter.
 - **Day report and Score Screen** open on a **Summary** tab and keep the full numbers on a **Details** tab. The Day
   report's Summary shows the Quota result with Movements against the Quota as a bar, then three tiles (Net today with
-  the money now; Landed with how many diverted; Safety: Crashes and Incidents, or ✓), and under both tabs the next Day
+  the money now; Landed with how many diverted; Safety: Crashes and Incidents, or ✓), then **Where the Day went**: the
+  three worst Bottlenecks as cards (icon and title, minutes waited and Movements lost, a bar against the worst one, what
+  happened, the fix, and "▶ Watch hh:mm–hh:mm", which hides the report and plays the Replay) or "No Bottleneck", and
+  the Day's timeline: one column per 15 minutes from 05:00, stacked by cause in its colour (Stands amber, Runway teal,
+  closed red, Taxiway yellow, Incident violet; a legend with icons under it), each column replaying its slice (from 2
+  minutes before, for 19 minutes, over the whole airport) when clicked. The Details tab lists every Bottleneck first.
+  Under both tabs the next Day
   with its Twists and the button to plan it. Details lists money (fees, the part Airline Contracts added, Upkeep, net), traffic (landed by Purpose,
   diversions by reason, parked overnight, busiest hour), every Crash and Incident with its time, and the Run Seed. The
   Score Screen's Summary shows Score, Air Miles earned and Days survived (and, after a loss, how many Movements the last
@@ -448,7 +510,8 @@ A reward for winning a Week that also steers the rest of the Run (`contracts.ts 
 ## Controls and accessibility
 
 - **Keys in a Live Day:** Space pauses / resumes (to the speed before), 1–5 pick Live / 1× / 2× / 4× / 8×, and D / M
-  answer the low-fuel decision (Divert / Mayday), V resets the camera. Build Mode: T S B R U L M D pick tools, 1–9 pick a variant tile, Enter
+  answer the low-fuel decision (Divert / Mayday), V resets the camera. In a Replay: Space pauses / plays, Esc goes back
+  to the Day report, V resets the camera. Build Mode: T S B R U L M D pick tools, 1–9 pick a variant tile, Enter
   confirms, Ctrl Z undoes, Esc frees the cursor; the arrow keys move the map, + and − zoom, F shows the whole map. Buttons name their keys; the Main Menu lists them.
 - **Options everywhere:** the Main Menu has an Options tab; everywhere else a ⚙ Options button (key O) opens the
   same Options as a dialog: in the Plan Mode header (Overview, Build and Last Day tabs), the Live Day top bar, and the
