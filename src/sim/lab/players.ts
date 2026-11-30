@@ -82,16 +82,17 @@ function needsLongerRunway(run: RunState, days: readonly number[]): boolean {
 function addStand(run: RunState, budget: number, size: SizeClass, purpose: Purpose, log: Purchase[]): RunState | null {
   const serves = purpose === 'passenger' ? 'terminal' : 'cargoHub';
   const s = budgetSession(run, budget);
-  const contact = placeStand(s, size, serves, false);
+  const contact = placeStand(s, size, serves);
   if (contact) return confirmWithin(run, contact, log, `${size} ${purpose} Stand`);
   // grow the building with a wing (when unlocked) and put the Stand under it, before Remote Stands or a pier
   const wing = placeWing(s, serves);
-  const onWing = wing && placeStand(wing, size, serves, false);
+  const onWing = wing && placeStand(wing, size, serves);
   if (onWing) return confirmWithin(run, onWing, log, `${serves === 'terminal' ? 'Terminal' : 'Cargo'} wing + ${size} Stand`);
-  const remote = run.modifiers.unlocks.includes('remoteStands') ? placeStand(s, size, serves, true) : null;
-  if (remote) return confirmWithin(run, remote, log, `${size} ${purpose} Remote Stand`);
+  // a Stand close by (up to 2 tiles of gap: Turnaround +30% at most) before a whole new pier
+  const near = placeStand(s, size, serves, 2);
+  if (near) return confirmWithin(run, near, log, `${size} ${purpose} Stand near the building`);
   const pier = buildPier(s, serves);
-  const onPier = pier && placeStand(pier, size, serves, false);
+  const onPier = pier && placeStand(pier, size, serves);
   if (onPier) return confirmWithin(run, onPier, log, `${serves === 'terminal' ? 'Terminal' : 'Cargo'} pier + ${size} Stand`);
   return null;
 }

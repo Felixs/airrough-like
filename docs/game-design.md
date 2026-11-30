@@ -32,7 +32,7 @@ Score into Air Miles for the meta-progression.
   work; no new arrivals after 22:00; anything still airborne at 24:00 is Diverted (Curfew).
 - **Night departures:** after dusk a departure only leaves its Stand for a fitting Lit or ILS Runway. One already
   taxiing to, or holding short of, a Runway that can't be used at night goes to a reachable fitting Lit/ILS Runway
-  instead; if there is none it turns round to a free fitting Stand (Contact or Remote; else a Holding Bay), stays
+  instead; if there is none it turns round to a free fitting Stand (else a Holding Bay), stays
   overnight and leaves the next morning.
 - When the game's tab is hidden the browser stops drawing, so the Day pauses; the Options switch "Keep the Day running
   while the game's tab is hidden" runs it on in the background instead.
@@ -48,11 +48,11 @@ Score into Air Miles for the meta-progression.
 - **Starting Airport** (`layout.ts → startingAirport`), laid out to grow: a Medium Asphalt Runway (x 6–41, rows
   24–27) with a connector at each end, a parallel Taxiway (rows 18–20, x 6–41), and an apron lane (rows 11–13,
   x 7–43) joined to it by two links (x 15–17 and x 33–35). Along the apron, west to east: the ATC Tower (x 2–4), the
-  Terminal (x 8–17) with 2 Small + 1 Medium Contact Stands and room under it for one more, then 12 tiles of **room to
+  Terminal (x 8–17) with 2 Small + 1 Medium Stands attached and room under it for one more, then 12 tiles of **room to
   grow between the two buildings**: two Terminal wings eastward (x 18–23) and two Cargo Hub wings westward
   (x 24–29); then the Cargo Hub (x 30–36) with 1 Medium + 1 Small, and a Small and a Medium Holding Bay (x 39–43). The apron lane already runs the whole frontage, so
-  growing the buildings needs only wings (3 × 4, free to build, no Unlockable) and the Contact Stands under them: the
-  first place to expand, before Remote Stands or a new pier. (The buildings sit near the middle so taxi routes to the
+  growing the buildings needs only wings (3 × 4, free to build, no Unlockable) and the Stands under them: the
+  first place to expand, before Stands away from the buildings or a new pier. (The buildings sit near the middle so taxi routes to the
   Runway stay short; a first version with them at the west end cost the balance lab's players several Days.)
 - Structures are axis-aligned tile rectangles: Runway, Taxiway, Terminal, Cargo Hub, Stand, Holding Bay, ATC Tower,
   Support Buildings (Ramp Agent Station, Admin Office, Airline Office, Fire & Rescue Station, Fuel Farm, De-icing Pad).
@@ -70,12 +70,18 @@ Score into Air Miles for the meta-progression.
   (`build.ts → FOOTPRINT`). Each opens on one side, its **facing**, onto the Taxiway tile right in front of the middle
   of that side. On placement the facing is chosen automatically: the side with a Taxiway in front, preferring the side
   away from its building. The footprint turns with the facing.
-- A **Contact Stand** is attached when it shares at least one full tile of edge with its Terminal or Cargo Hub, on any
-  side. Remote Stands stand free (an Unlockable), cost 75% of a Contact Stand and turn aircraft round 2× slower: a
-  stopgap, worse than a Contact Stand (lowered from 50% and 1.5× after the balance lab found them the one item that
-  won Runs on its own).
+- **One kind of Stand**, buildable anywhere with Taxiway access, at one price per size. A Stand is **attached** when
+  it shares at least one full tile of edge with its Terminal or Cargo Hub (wings count), on any side: full-speed
+  Turnaround, and it moves with the building. Away from it, Turnarounds take 15% longer per tile of gap to the nearest
+  building of its kind (`layout.ts → standGap`: the larger of the gaps across and along, at least 1 when it doesn't
+  share an edge), at most twice as long (`simulation.ts → TIMINGS.standDistancePerTile`, `standDistanceMax`; ×2 with
+  no such building at all). Build Mode shows a Stand being placed away from its building in amber, with "6 tiles from
+  the Terminal: Turnaround +90%" on its label and in its checks, and outlines every built Stand away from its building
+  in amber with its "+90%". A Terminal or Cargo Hub can't be demolished while Stands are attached to it. (This
+  replaced Contact and Remote Stands: Remote Stands were an Unlockable at 75% of the price and 2× Turnaround; owners
+  got its 300 Air Miles back.)
 - Build Mode tools: Taxiway, Stands, Holding Bay, Runways, Buildings, Land, Move, Demolish. Tools with variants show
-  them as small tiles under the tools, grouped (Stands: Terminal / Cargo × Contact / Remote, each Small / Medium /
+  them as small tiles under the tools, grouped (Stands: Terminal / Cargo, each Small / Medium /
   Large; Holding Bays by size; Runways: new 09-27 or 18-36, Medium or Long, Grass strips, Lengthen; Buildings: main
   Terminal / Cargo Hub, wings and Support Buildings). Each tile has a top-down picture, its name and its price;
   tiles that are locked or cost more than the money left after pending changes are greyed out and can't be picked.
@@ -407,7 +413,7 @@ A reward for winning a Week that also steers the rest of the Run (`contracts.ts 
   yellow lines across the drawn paving, with a red sign such as "09-27" beside them).
 - **Stands and Holding Bays** are concrete pads with a curved yellow lead-in from the lane in front, a stop bar and
   their number (or B1, B2…) at the open side left of the lead-in line; Stands have a red dashed outline, Holding Bays a
-  yellow one. Contact Stands at a Terminal get a jet bridge (light grey): a round rotunda on a column by the building,
+  yellow one. Stands attached to a Terminal get a jet bridge (light grey): a round rotunda on a column by the building,
   on the left of a parked aircraft, with a steel roof cap, a window band and a steel service stair down to the apron along
   the building; from it two telescoping tunnel sections, each with a window strip (the outer one, towards the
   aircraft, a little larger and sliding over the inner one, so the step between them shows), a drive bogie (two legs

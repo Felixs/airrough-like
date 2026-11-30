@@ -43,7 +43,6 @@ export interface Stand extends TileRect {
   readonly id: string;
   readonly size: SizeClass;
   readonly serves: 'terminal' | 'cargoHub';
-  readonly placement: 'contact' | 'remote';
   readonly facing?: Facing;
 }
 export interface HoldingBay extends TileRect {
@@ -105,7 +104,7 @@ export function findOverlaps(layout: AirportLayout): Array<[Structure, Structure
 }
 
 const stand = (id: string, x: number, size: 'small' | 'medium', serves: Stand['serves']): Stand => ({
-  kind: 'stand', id, x, y: 8, w: size === 'small' ? 2 : 3, h: 3, size, serves, placement: 'contact',
+  kind: 'stand', id, x, y: 8, w: size === 'small' ? 2 : 3, h: 3, size, serves,
 });
 
 /**
@@ -163,6 +162,23 @@ export function sharesEdge(a: TileRect, b: TileRect): boolean {
   const xOverlap = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
   const yOverlap = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
   return ((a.x + a.w === b.x || b.x + b.w === a.x) && yOverlap >= 1) || ((a.y + a.h === b.y || b.y + b.h === a.y) && xOverlap >= 1);
+}
+
+/**
+ * How far a Stand is from its building (a Terminal, or a Cargo Hub, wings included), in tiles of gap to the nearest
+ * one: 0 when it shares an edge with one (attached), else at least 1. Turnarounds on a Stand further away take longer
+ * (simulation.ts → standDistanceFactor). Infinity when there is no such building.
+ */
+export function standGap(layout: AirportLayout, stand: TileRect & { readonly serves: 'terminal' | 'cargoHub' }): number {
+  let best = Infinity;
+  for (const b of layout.structures) {
+    if (b.kind !== stand.serves) continue;
+    if (sharesEdge(b, stand)) return 0;
+    const dx = Math.max(0, b.x - (stand.x + stand.w), stand.x - (b.x + b.w));
+    const dy = Math.max(0, b.y - (stand.y + stand.h), stand.y - (b.y + b.h));
+    best = Math.min(best, Math.max(1, dx, dy));
+  }
+  return best;
 }
 
 const SURFACE_RANK: Record<RunwaySurface, number> = { grass: 0, asphalt: 1, lit: 2, ils: 3 };

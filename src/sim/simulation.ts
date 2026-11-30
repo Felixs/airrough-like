@@ -4,7 +4,7 @@
  */
 import { AIRCRAFT_TYPES, sizeRank, type AircraftTypeId } from './aircraft';
 import { DAY_END_MINUTE, STEP_MINUTES, createDay, isDayOver, type Day } from './clock';
-import { TILE_SIZE, parkedHeading, runwayNames, spotEntry, type AirportLayout, type HoldingBay, type RunwayLength, type SizeClass, type Stand, type SupportRole } from './layout';
+import { TILE_SIZE, parkedHeading, runwayNames, spotEntry, standGap, type AirportLayout, type HoldingBay, type RunwayLength, type SizeClass, type Stand, type SupportRole } from './layout';
 import { createRandom, mixSeed, type Random } from './random';
 import { storyFor, type StoryKind } from './stories';
 import { buildTaxiNetwork, departureHolds, detour, exitFor, exitsFor, holdPointFor, rejectExit, routeBetween, TAKEOFF_TILES, routeFromStand, routeToStand, taxiRoute, type RunwayAccess, type Spot, type TaxiNetwork, type Tile } from './taxi';
@@ -22,7 +22,9 @@ export const TIMINGS = {
    */
   turnTileCost: { small: 1.3, medium: 1.6, large: 2 },
   turnaroundMinutes: { small: 25, medium: 40, large: 60 },
-  remoteStandFactor: 2,
+  /** A Stand not attached to its building turns aircraft round this much slower per tile of gap, up to the most. */
+  standDistancePerTile: 0.15,
+  standDistanceMax: 1,
   /** Arrival Fee is paid when unloading finishes, this far into the Turnaround. */
   unloadShare: 0.4,
 } as const;
@@ -451,11 +453,19 @@ function alongRoute(route: readonly Tile[], progress: number, fallbackHeading: n
 
 const accessOf = (sim: Simulation, f: Flight): RunwayAccess | undefined => sim.network.runways.find((a) => a.index === f.runway);
 
+/**
+ * How much longer Turnarounds take on a Stand for its distance from its building: ×1 attached, then +15% per tile of
+ * gap (TIMINGS.standDistancePerTile) up to ×2 (standDistanceMax); ×2 with no such building at all.
+ */
+export function standDistanceFactor(layout: AirportLayout, stand: Stand): number {
+  return 1 + Math.min(TIMINGS.standDistanceMax, standGap(layout, stand) * TIMINGS.standDistancePerTile);
+}
+
 function turnaroundMinutes(flight: Flight, stand: Stand, sim?: Simulation): number {
   const base = TIMINGS.turnaroundMinutes[AIRCRAFT_TYPES[flight.type].size] * (sim?.turnaroundFactor ?? 1) * (flight.turnaroundBonus ?? 1);
   // Cargo apron lighting: cargo Turnarounds that start after dusk are quicker
   const night = sim && AIRCRAFT_TYPES[flight.type].purpose === 'cargo' && isDark(flight.phaseStart) ? sim.cargoNightTurnaroundFactor : 1;
-  const placed = (stand.placement === 'remote' ? base * TIMINGS.remoteStandFactor : base) * night;
+  const placed = base * (sim ? standDistanceFactor(sim.layout, stand) : 1) * night;
   return flight.rushed ? placed * ACTION_EFFECTS.rushTurnaroundFactor : placed;
 }
 
@@ -664,7 +674,7 @@ function departureRunway(sim: Simulation, flights: readonly Flight[], f: Flight,
 
 /**
  * At dusk a departure taxiing to, or holding short of, a Runway that can't be used at night goes to a fitting Lit or
- * ILS Runway it can reach; if there is none it turns round to a free Stand (Contact or Remote; else a Holding Bay) and
+ * ILS Runway it can reach; if there is none it turns round to a free Stand (else a Holding Bay) and
  * stays there for the night. With nowhere free it stays where it is.
  */
 function nightTurnBack(sim: MutableSim, f: Mutable<Flight>, now: number): void {

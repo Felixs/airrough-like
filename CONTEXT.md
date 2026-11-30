@@ -189,7 +189,7 @@ The meta-currency awarded at the end of a Run. Spent in the Main Menu on Unlocka
 _Avoid_: Meta-currency, points, gems
 
 **Unlockable**:
-A building or feature bought once with Air Miles that is available in every later Run (e.g. Remote Stands, Support Buildings, Fire & Rescue Station, Tower Modules level 4–5). What the airport needs to run and grow (Runways, Taxiways, Contact Stands, Holding Bays, Terminals, Cargo Hubs and their wings, every Runway Surface) is never locked. Boosts for a locked building stay locked until it is unlocked.
+A building or feature bought once with Air Miles that is available in every later Run (e.g. Support Buildings, Fire & Rescue Station, Tower Modules level 4–5). What the airport needs to run and grow (Runways, Taxiways, Contact Stands, Holding Bays, Terminals, Cargo Hubs and their wings, every Runway Surface) is never locked. Boosts for a locked building stay locked until it is unlocked.
 _Avoid_: Milestone, unlock, achievement
 
 **Boost**:
@@ -249,15 +249,15 @@ Relocating an existing building in Plan Mode's Build view; free of charge in v1.
 _Avoid_: Relocate, drag
 
 **Terminal**:
-The building serving Passenger flights; Contact Stands attach to it.
+The building serving Passenger flights; its Stands work fastest attached to it.
 _Avoid_: Gate building, concourse
 
 **Cargo Hub**:
-The building serving Cargo flights; Contact Stands attach to it.
+The building serving Cargo flights; its Stands work fastest attached to it.
 _Avoid_: Cargo ramp, cargo terminal, warehouse
 
 **Building Size**:
-Small, Medium or Large tier of a Terminal or Cargo Hub; larger means more and bigger Contact Stands and faster Turnaround.
+Small, Medium or Large tier of a Terminal or Cargo Hub; larger means more and bigger attached Stands and faster Turnaround.
 _Avoid_: Building level, tier
 
 **Stand**:
@@ -268,13 +268,9 @@ _Avoid_: Gate, parking spot, slot
 A buildable waiting spot (Small, Medium or Large) next to a Taxiway, where a landed aircraft waits until a fitting Stand frees up. If no Holding Bay is free either, the aircraft stays in Holding. Holding Bays are numbered B1, B2, B3…
 _Avoid_: Penalty box, waiting apron, parking
 
-**Contact Stand**:
-A Stand directly attached to a Terminal or Cargo Hub (touching it along at least one full tile, on any side); fastest Turnaround. It opens onto the Taxiway in front of it.
-_Avoid_: Gate, jet bridge
-
-**Remote Stand**:
-A Stand placed away from the building, served by bus or vehicle; a stopgap: cheaper than building out, but twice the Turnaround of a Contact Stand. An Unlockable.
-_Avoid_: Apron spot, overflow parking
+**Attached Stand**:
+A Stand touching its Terminal or Cargo Hub along at least one full tile, on any side: full-speed Turnaround, and it moves with the building. A Stand anywhere else works too, but turns aircraft round 15% slower per tile of gap to the nearest building of its kind, at most twice as slow; Build Mode marks such Stands in amber with how much slower they are.
+_Avoid_: Contact Stand, Remote Stand (one kind of Stand now), gate, jet bridge
 
 **Turnaround**:
 The time an aircraft spends on a Stand unloading and loading before it can leave.

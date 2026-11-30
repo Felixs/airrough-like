@@ -55,7 +55,7 @@ describe('Saving meta-progression', () => {
     const { saveMeta, loadMeta } = await import('./save');
     const store = memoryStore();
     expect(loadMeta(store)).toEqual(emptyMeta());
-    const meta = { ...emptyMeta(), airMiles: 1234, unlocks: ['remoteStands' as const] };
+    const meta = { ...emptyMeta(), airMiles: 1234, unlocks: ['adminOffice' as const] };
     saveMeta(store, meta);
     expect(loadMeta(store)).toEqual(meta);
   });
@@ -101,9 +101,9 @@ describe('Retired Unlockables', () => {
     const { emptyMeta } = await import('./meta');
     const { saveMeta, loadMeta } = await import('./save');
     const store = memoryStore();
-    saveMeta(store, { ...emptyMeta(), airMiles: 10, unlocks: ['secondTerminal', 'terminalWing', 'remoteStands'] as never });
+    saveMeta(store, { ...emptyMeta(), airMiles: 10, unlocks: ['secondTerminal', 'terminalWing', 'remoteStands', 'adminOffice'] as never });
     const meta = loadMeta(store);
-    expect(meta.airMiles).toBe(10 + 1_500 + 400);
-    expect(meta.unlocks).toEqual(['remoteStands']);
+    expect(meta.airMiles).toBe(10 + 1_500 + 400 + 300); // Remote Stands too: every Stand may stand away now
+    expect(meta.unlocks).toEqual(['adminOffice']);
   });
 });
