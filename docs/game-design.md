@@ -542,7 +542,11 @@ A reward for winning a Week that also steers the rest of the Run (`contracts.ts 
   To keep frames even, the light, sky and reflections change once per game minute (the sky's reflections only once its
   colours have moved noticeably, at most about three times a second), and the aircraft models of every type and
   livery, with one spare aircraft of each, are built while the menus or Plan Mode are open, so an aircraft's first
-  appearance in a Day doesn't stutter.
+  appearance in a Day doesn't stutter. The airfield is prepared there too: whenever it is built or changed, every
+  material is readied for drawing (with shadows, glow and instancing) and the scene is drawn once at night and once by
+  day behind the cover, so the first seconds of the first Day don't freeze. If Start Day is pressed before that is
+  done (just after loading the page), a "Preparing the airfield…" card shows until it is (at most 8 seconds). The
+  first 1.5 seconds after the cover lifts don't count towards stepping the quality down.
 - **Day report and Score Screen** open on a **Summary** tab and keep the full numbers on a **Details** tab. The Day
   report's Summary shows the Quota result with Movements against the Quota as a bar, then **the Day's chart**, then
   three tiles (Net today with the money now; Landed with how many diverted; Safety: Crashes and Incidents, or ✓), then

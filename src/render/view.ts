@@ -8,7 +8,7 @@ import {
   ImageProcessingConfiguration, Matrix, Mesh, MeshBuilder, PointLight, ReflectionProbe, RenderTargetTexture, Scene, ShadowGenerator,
   SSAO2RenderingPipeline, StandardMaterial, TransformNode, Vector3, VertexBuffer, type LinesMesh, type Node,
 } from '@babylonjs/core';
-import { daylight, NIGHT_DARKNESS } from '../sim/clock';
+import { DAY_START_MINUTE, daylight, NIGHT_DARKNESS } from '../sim/clock';
 import { TILE_SIZE, type AirportLayout, type TileRect } from '../sim/layout';
 import { AircraftLayer } from './aircraftLayer';
 import { buildAirfield, type Airfield } from './airfield';
@@ -32,6 +32,10 @@ const TIERS = [
 /** The sky's reflections are drawn again once a sky colour has moved this much (0…1 per channel), at most every 300 ms. */
 const PROBE_CHANGE = 0.03;
 const PROBE_GAP_MS = 300;
+/** After the cover lifts, slow frames don't count against the quality level for this long. */
+const CALM_AFTER_COVER_MS = 1500;
+/** A Day starts at the latest this long after Start Day, prepared or not. */
+const WARM_TIMEOUT_MS = 8000;
 
 /**
  * Airfield parts that move after they are built: everything else gets a fixed position (its world matrix is frozen, so
@@ -205,8 +209,15 @@ export class AirportView {
       for (const h of this.frameHandlers) h(ms);
       this.stepTween(ms);
       this.perf?.setShown(!this.paused);
-      if (this.paused) return;
-      this.watchSpeed(ms);
+      if (this.paused) {
+        this.warmUp();
+        this.wasPaused = true;
+        return;
+      }
+      // the first frames after the cover lifts may still be slow (a last shader, a resize): not a reason to step down
+      if (this.wasPaused) this.calmUntil = now + CALM_AFTER_COVER_MS;
+      this.wasPaused = false;
+      if (now >= this.calmUntil) this.watchSpeed(ms);
       this.refreshProbe(now);
       scene.render();
       this.perf?.frame(ms, TIERS[this.tier]!.name);
@@ -218,6 +229,68 @@ export class AirportView {
   /** While true the view keeps its last picture and draws nothing (e.g. while Plan Mode covers it). */
   paused = false;
 
+  private wasPaused = false;
+  private calmUntil = 0;
+  /** The airfield whose shaders are compiled and drawn once ('warm'), being prepared, or not yet. */
+  private warmth: { layout: AirportLayout | null; state: 'cold' | 'warming' | 'warm' } = { layout: null, state: 'cold' };
+  private warmWaiters: Array<() => void> = [];
+
+  /** True once the current airfield has been prepared (its shaders compiled, drawn once behind the cover). */
+  get warm(): boolean {
+    return this.warmth.state === 'warm' && this.warmth.layout === this.layout;
+  }
+
+  /** Resolves once the current airfield is prepared (at most WARM_TIMEOUT_MS: a slow machine still gets its Day). */
+  whenWarm(): Promise<void> {
+    if (this.warm) return Promise.resolve();
+    return new Promise((resolve) => {
+      const done = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      const timer = setTimeout(() => {
+        this.warmWaiters = this.warmWaiters.filter((w) => w !== done);
+        resolve();
+      }, WARM_TIMEOUT_MS);
+      this.warmWaiters.push(done);
+    });
+  }
+
+  /**
+   * While the view is covered (menus, Plan Mode): prepares the airfield for the Day so its first frames don't stall.
+   * Compiling every material's shaders (with shadows, glow and instancing) and drawing the shadow map, reflections
+   * and post-processing for the first time take a second or more; done here, the Player doesn't see it. Draws once at
+   * night (the Day starts at 05:00: lit windows, light pools) and once by day, then goes back to the covered picture.
+   */
+  private warmUp(): void {
+    if (this.mode !== 'live' || !this.layout || this.warmth.state === 'warming' || this.warm) return;
+    const layout = this.layout;
+    this.warmth = { layout, state: 'warming' };
+    const finish = () => {
+      if (this.layout !== layout) {
+        this.warmth = { layout: null, state: 'cold' }; // the airfield changed meanwhile: start again
+        return;
+      }
+      try {
+        const minute = this.lastMinute;
+        for (const at of [DAY_START_MINUTE, 13 * 60]) {
+          this.setTime(at);
+          this.probeAt = -Infinity;
+          this.refreshProbe(performance.now());
+          this.scene.render();
+        }
+        this.setTime(minute);
+      } catch {
+        // a frame that can't be drawn now will be drawn when the Day starts
+      }
+      this.warmth = { layout, state: 'warm' };
+      const waiters = this.warmWaiters;
+      this.warmWaiters = [];
+      for (const w of waiters) w();
+    };
+    this.scene.whenReadyAsync(true).then(finish, finish);
+  }
+
   /** Runs `handler` once per frame, before drawing, with the real milliseconds since the last frame. */
   onFrame(handler: (ms: number) => void): void {
     this.frameHandlers.push(handler);
@@ -227,6 +300,7 @@ export class AirportView {
   setLayout(layout: AirportLayout): void {
     if (layout === this.layout) return;
     this.layout = layout;
+    if (this.warmth.state !== 'warming') this.warmth = { layout: null, state: 'cold' };
     for (const item of this.airfieldItems) item.dispose();
     const s = this.scene;
     const before = new Set<object>([...s.meshes, ...s.materials, ...s.textures, ...s.transformNodes]);

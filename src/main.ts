@@ -113,7 +113,20 @@ async function start(): Promise<void> {
     },
   });
 
+  // The first Day after loading the page waits until the airfield is prepared (shaders compiled behind the menus and
+  // Plan Mode); usually it already is, otherwise a short card says so instead of a frozen first second.
   const beginDay = () => {
+    if (view.warm) return startDay();
+    const card = document.createElement('div');
+    card.className = 'overlay loading';
+    card.innerHTML = '<div class="card" role="status"><h2>Preparing the airfield…</h2><p class="lead">Getting every building and aircraft ready to draw.</p></div>';
+    appEl.append(card);
+    void view.whenWarm().then(() => {
+      card.remove();
+      startDay();
+    });
+  };
+  const startDay = () => {
     sim = { ...startLiveDay(run), pauseOnEvents: options.eventPopups };
     tally = createTally(sim);
     replayable = false;
