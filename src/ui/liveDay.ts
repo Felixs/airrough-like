@@ -2,6 +2,7 @@ import { hhmm } from '../sim/clock';
 import { ROLE_NAME } from '../sim/build';
 import { alerts, callsignOf, describeEvent, flightStrips, movementsPerHour, quotaProgress, runwayStatuses, standsStatus } from '../sim/liveView';
 import { esc } from '../sim/text';
+import { patchHtml } from './dom';
 import {
   ACTION_IDS, actionAvailability, mostUrgentHolding, secondRollChance, type ActionId, type Simulation,
 } from '../sim/simulation';
@@ -137,7 +138,7 @@ export function mountLiveDay(root: HTMLElement, handlers: LiveDayHandlers): Live
       const fill = (group: string, items: string[], count: number) => {
         const section = $(`.strips[data-group="${group}"]`);
         section.querySelector('.count')!.textContent = String(count);
-        section.querySelector('ol')!.innerHTML = items.join('');
+        patchHtml(section.querySelector('ol')!, items.join(''));
       };
       const inbound = strips.inbound.slice(0, 8);
       const picked = strips.inbound.find((f) => f.id === highlight);
@@ -152,32 +153,32 @@ export function mountLiveDay(root: HTMLElement, handlers: LiveDayHandlers): Live
       // Emergency Actions
       const availability = actionAvailability(sim);
       const target = selected ?? mostUrgentHolding(sim)?.id;
-      $('#actions').innerHTML = ACTION_IDS.map((id) => {
+      patchHtml($('#actions'), ACTION_IDS.map((id) => {
         const a = availability[id];
         const [name, what] = ACTION_LABEL[id];
         const state = a.missing ? `Needs ${BUILDING[a.missing]}` : a.cooldownLeft > 0 ? `Ready in ${Math.ceil(a.cooldownLeft)} min` : 'Ready';
         const aim = (id === 'manualDivert' || id === 'priorityLanding') && target ? ` → ${callsignOf(sim, target)}` : '';
         return `<button type="button" class="action${a.ready ? ' ready' : ''}" data-action="${id}" ${a.ready ? '' : 'disabled'} title="${esc(what)}">
           <b>${name}${esc(aim)}</b><span>${state}</span></button>`;
-      }).join('');
+      }).join(''));
 
       // Alerts (only when something new happened)
       if (sim.events.length !== lastEvents || highlight !== lastHighlight) {
         lastEvents = sim.events.length;
         lastHighlight = highlight;
-        $('#alerts').innerHTML = alerts(sim).slice(0, 12).map((a) => a.flightId
+        patchHtml($('#alerts'), alerts(sim).slice(0, 12).map((a) => a.flightId
           ? `<li class="alert ${a.severity} pickable${lit(a.flightId)}" ${pickable(a.flightId)} role="button" title="Show this aircraft"><span class="t">${hhmm(a.minute)}</span> ${esc(a.text)}</li>`
-          : `<li class="alert ${a.severity}"><span class="t">${hhmm(a.minute)}</span> ${esc(a.text)}</li>`).join('') || '<li class="empty">All quiet</li>';
+          : `<li class="alert ${a.severity}"><span class="t">${hhmm(a.minute)}</span> ${esc(a.text)}</li>`).join('') || '<li class="empty">All quiet</li>');
       }
 
       // Stands
-      $('#stands').innerHTML = standsStatus(sim).map((s) => {
+      patchHtml($('#stands'), standsStatus(sim).map((s) => {
         const what = s.kind === 'holdingBay' ? `Holding Bay ${s.id}` : `Stand ${s.id} (${s.serves === 'terminal' ? 'Terminal' : 'Cargo Hub'})`;
         const tip = `${what} · ${s.size} · ${s.state}${s.aircraft ? ` · ${s.flightId} ${s.aircraft}` : ''}`;
         // state in words and a symbol, not only in colour
         const status = s.state === 'free' ? '○ free' : `${s.state === 'busy' ? '●' : '◐'} ${s.flightId ? callsignOf(sim, s.flightId) : ''}`;
         return `<span class="spot ${s.state}${s.kind === 'holdingBay' ? ' bay' : ''}" title="${esc(tip)}"><b>${esc(s.id)}</b><small>${SIZE[s.size]}</small><span class="who">${esc(status)}</span></span>`;
-      }).join('');
+      }).join(''));
 
       // Runway and wind chips
       const statuses = runwayStatuses(sim);
@@ -188,19 +189,19 @@ export function mountLiveDay(root: HTMLElement, handlers: LiveDayHandlers): Live
         : r.state === 'unconnected' ? 'Needs Taxiway connectors at both ends'
         : r.state === 'ilsOnly' ? 'Bad weather: only ILS Runways can take landings'
         : r.state === 'changeover' ? 'The wind changed: the Runway is being turned round (a few minutes)' : 'Landing and taking off into the wind';
-      $('#runway-chip').outerHTML = `<span id="runway-chip" class="chip-group">${statuses.map((r) =>
-        `<span class="chip ${r.state}" title="${esc(tip(r))}">RWY ${esc(r.name)} ${label(r)}</span>`).join('')}</span>`;
+      patchHtml($('#runway-chip'), statuses.map((r) =>
+        `<span class="chip ${r.state}" title="${esc(tip(r))}">RWY ${esc(r.name)} ${label(r)}</span>`).join(''));
       $('#wind-chip').textContent = `Wind ${String(rw.wind.direction).padStart(3, '0')}° ${rw.wind.knots} kt`;
 
       // Movements per hour
       const hours = movementsPerHour(sim, sim.flights);
       const max = Math.max(4, ...hours.map((h) => Math.max(h.done, h.forecast)));
       const currentHour = Math.floor(now / 60);
-      $('#hours').innerHTML = hours.map((h) =>
+      patchHtml($('#hours'), hours.map((h) =>
         `<div class="hour${h.hour === currentHour ? ' now' : ''}" title="${String(h.hour).padStart(2, '0')}:00 · ${h.done} done / ${h.forecast} expected">
           <div class="bar forecast" style="height:${(h.forecast / max) * 100}%"></div>
           <div class="bar done" style="height:${(h.done / max) * 100}%"></div>
-          <span>${String(h.hour).padStart(2, '0')}</span></div>`).join('');
+          <span>${String(h.hour).padStart(2, '0')}</span></div>`).join(''));
     },
   };
 
