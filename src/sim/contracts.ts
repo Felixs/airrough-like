@@ -267,9 +267,3 @@ export function offerContracts(ctx: OfferContext): ContractRef[] {
   }
   return out;
 }
-
-/** One line for a Contract: what it gives, and its catch. */
-export function contractSummary(ref: ContractRef): string {
-  const def = contractDef(ref.id);
-  return def.catch ? `${def.describe(ref.tier)}. Catch: ${def.catch}` : def.describe(ref.tier);
-}

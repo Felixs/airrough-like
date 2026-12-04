@@ -7,9 +7,9 @@ import { Color3, Mesh, MeshBuilder, PBRMaterial, TransformNode, Vector3, type Sc
 import type { AircraftTypeId } from '../sim/aircraft';
 import { loft, nacelle, orient, rod, surface, type Station } from './geometry';
 import { canvasTexture } from './textures';
+import { clamp } from './units';
 
 const D2R = Math.PI / 180;
-const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const smooth = (a: number, b: number, x: number) => {
   const t = clamp((x - a) / (b - a), 0, 1);

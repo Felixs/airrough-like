@@ -1,12 +1,11 @@
-import { formatClock } from '../sim/clock';
+import { hhmm } from '../sim/clock';
 import { ROLE_NAME } from '../sim/build';
 import { alerts, callsignOf, describeEvent, flightStrips, movementsPerHour, quotaProgress, runwayStatuses, standsStatus } from '../sim/liveView';
+import { esc } from '../sim/text';
 import {
   ACTION_IDS, actionAvailability, mostUrgentHolding, secondRollChance, type ActionId, type Simulation,
 } from '../sim/simulation';
 
-const hhmm = (minute: number) => formatClock({ minute, pendingRealMs: 0 });
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const SIZE = { small: 'S', medium: 'M', large: 'L' } as const;
 const PHASE: Record<string, string> = {
   landing: 'Landing', taxiIn: 'Taxi in', inBay: 'Holding Bay', onStand: 'On Stand', taxiOut: 'Taxi out', holdShort: 'Hold short', takeoff: 'Takeoff',

@@ -2,7 +2,7 @@
  * Where airfield markings go, in tile coordinates: hold-short lines and signs where Taxiways meet a Runway,
  * and blue Taxiway edge lights (none across junction mouths). Pure, so the renderer only draws them.
  */
-import { runwayNames, type AirportLayout, type Runway, type TileRect } from './layout';
+import { runwayNames, tilesOf, type AirportLayout, type Runway } from './layout';
 
 export interface HoldShortLine {
   /** Tile row (north/south) or column (west/east) of the hold line, and its extent. */
@@ -38,12 +38,6 @@ export interface EdgeLight {
   readonly y: number;
 }
 
-const tilesOf = (r: TileRect) => {
-  const out: Array<[number, number]> = [];
-  for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) out.push([x, y]);
-  return out;
-};
-
 /**
  * How far in from open ground a Taxiway's paving is drawn, in tiles: a 3-tile Taxiway looks 2 tiles wide (half a
  * Runway) where nothing joins it. Only the look: aircraft and building still use the full 3 tiles.
@@ -56,7 +50,7 @@ export function taxiwayEdgeLights(layout: AirportLayout): EdgeLight[] {
   const taxi = new Set<string>();
   for (const s of layout.structures) {
     if (s.kind === 'taxiway' || s.kind === 'runway' || s.kind === 'stand' || s.kind === 'holdingBay') {
-      for (const [x, y] of tilesOf(s)) {
+      for (const { x, y } of tilesOf(s)) {
         paved.add(`${x},${y}`);
         if (s.kind === 'taxiway') taxi.add(`${x},${y}`);
       }

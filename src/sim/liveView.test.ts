@@ -1,14 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { startingAirport } from './layout';
 import { alerts, flightStrips, movementsPerHour, quotaProgress, runwayStatus, standsStatus } from './liveView';
-import { createSimulation, stepSimulation, type ScheduledFlight, type Simulation } from './simulation';
+import { createSimulation, type ScheduledFlight } from './simulation';
+import { runUntil } from './testHelpers';
 
 const layout = startingAirport();
-const runUntil = (sim: Simulation, minute: number) => {
-  let s = sim;
-  while (s.clock.minute < minute) s = stepSimulation(s);
-  return s;
-};
 const sim = (schedule: ScheduledFlight[], extra: object = {}) => createSimulation({ layout, schedule, seed: 1, ...extra });
 
 describe('Flight strips', () => {

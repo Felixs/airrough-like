@@ -8,9 +8,8 @@ import { dayName } from './dayEnd';
 import { seedButton, wireSeedButtons } from './seed';
 import { contractCard } from './contracts';
 import { logo } from './logo';
+import { esc, money } from '../sim/text';
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-const money = (n: number) => `${n < 0 ? '−' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
 const ICON: Record<Twist['family'], string> = { weather: '☁', infrastructure: '⚠', surge: '▲' };
 const WARN_ICON: Record<MoneyWarning['kind'], string> = { quota: '⛔', stands: '🅿', runway: '🛬', dark: '🌙' };
 const UPGRADE_GROUPS: ReadonlyArray<{ title: string; ids: readonly UpgradeId[] }> = [

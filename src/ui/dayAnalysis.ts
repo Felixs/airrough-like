@@ -1,9 +1,7 @@
 import { ANALYSIS, WAIT_CAUSES, bucketStart, formatMinutes, type Bottleneck, type BottleneckKind, type DayAnalysis, type ReplayWindow, type TimelineMarker } from '../sim/analysis';
-import { DAY_START_MINUTE, formatClock } from '../sim/clock';
+import { DAY_START_MINUTE, hhmm } from '../sim/clock';
 import { HOURS } from '../sim/simulation';
-
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-const hhmm = (minute: number) => formatClock({ minute, pendingRealMs: 0 });
+import { esc } from '../sim/text';
 
 /** Icon and short name of each kind of Bottleneck (never colour alone). */
 export const CAUSE: Record<BottleneckKind, { icon: string; name: string }> = {

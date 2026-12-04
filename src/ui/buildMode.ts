@@ -4,14 +4,12 @@ import {
   applyChange, BUILD_COSTS, MAIN_BUILDING, checkChange, confirmBuild, lengthened, newBuilding, newHoldingBay, newRunway, newStand, nextPlotPrice, openBuild, placeSpot,
   priceOf, ROLE_NAME, pendingTotal, snappedTaxiway, structureAt, undoPending, type BuildSession, type Change, type PlacementCheck,
 } from '../sim/build';
-import { runwayEndZones, spotEntry, standGap, WORLD, type RunwayLength, type SizeClass, type Stand, type Structure, type SupportRole, type TileRect } from '../sim/layout';
+import { LENGTH_NAME, runwayEndZones, SIZE_NAME, spotEntry, standGap, WORLD, type RunwayLength, type SizeClass, type Stand, type Structure, type SupportRole, type TileRect } from '../sim/layout';
 import type { RunState } from '../sim/run';
 import type { UnlockableId } from '../sim/meta';
 import { standDistanceFactor } from '../sim/simulation';
 import type { Tile } from '../sim/taxi';
-
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-const money = (n: number) => `${n < 0 ? '−' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
+import { esc, money } from '../sim/text';
 
 type Tool = 'taxiway' | 'stand' | 'holdingBay' | 'runway' | 'building' | 'land' | 'move' | 'demolish';
 const TOOLS: ReadonlyArray<readonly [Tool, string, string]> = [
@@ -31,8 +29,6 @@ const HINT: Record<Tool, string> = {
 
 type Building = SupportRole | 'terminal' | 'cargoHub' | 'terminalWing' | 'cargoWing';
 const TERMINAL_WING = { w: 3, h: 4 } as const;
-const SIZE_NAME: Record<SizeClass, string> = { small: 'Small', medium: 'Medium', large: 'Large' };
-const LENGTH_NAME: Record<RunwayLength, string> = { short: 'Short', medium: 'Medium', long: 'Long' };
 const SUPPORT_ROLES = ['rampAgentStation', 'adminOffice', 'airlineOffice', 'fireRescueStation', 'fuelFarm', 'deIcingPad'] as const;
 
 /** The options a tool places with; each variant tile sets some of them. */

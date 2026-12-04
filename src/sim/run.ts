@@ -2,13 +2,13 @@
  * The Run loop: Days chain into Weeks, Upkeep is paid at 24:00, the Daily Quota is checked
  * (one miss loses the Run, ADR 0002) and the Score is kept. RunState is a plain, serializable object.
  */
-import { createLayout, startingAirport, type AirportLayout, type Structure, type SupportRole } from './layout';
+import { createLayout, startingAirport, type AirportLayout, type SizeClass, type Structure, type SupportRole } from './layout';
 import { mixSeed } from './random';
 import { WEEKDAY_NAMES, planDay, type DayPlan } from './schedule';
 import { FAMILIES, describeTwist, simulationEffects, twistsFor, type Twist } from './twists';
 import { createRandom } from './random';
 import { emptyMeta, modifiersFrom, type MetaState, type RunModifiers } from './meta';
-import { AIRCRAFT_TYPES } from './aircraft';
+import { AIRCRAFT_TYPES, runwayServes } from './aircraft';
 import { CONTRACT_RULES, contractDef, contractEffects, feeBonus, offerContracts, rerollPrice, turnaroundBonus, type ContractRef } from './contracts';
 import { HOURS, TIMINGS, acknowledgeAlert, type DiversionReason, carryOver, createSimulation, daySettled, finishDay, stepSimulation, type ScheduledFlight, type Simulation } from './simulation';
 import type { DayAnalysis } from './analysis';
@@ -188,7 +188,8 @@ function baseRun(seed: number): RunState {
   };
 }
 
-function structureUpkeep(s: Structure): number {
+/** Upkeep per Day of one structure. Taxiways are charged per tile instead, each tile once where they overlap. */
+export function structureUpkeep(s: Structure): number {
   switch (s.kind) {
     case 'runway':
       return UPKEEP.runway[s.length] + UPKEEP.surface[s.surface];
@@ -199,7 +200,7 @@ function structureUpkeep(s: Structure): number {
     case 'supportBuilding':
       return UPKEEP.supportBuilding;
     default:
-      return 0; // Taxiways: by tile, below
+      return 0; // Taxiways: by tile (taxiwayTiles)
   }
 }
 
@@ -243,11 +244,6 @@ export function setBonusTwist(run: RunState, on: boolean): RunState {
 /** Whether a Support Building of this kind is placed. */
 export const hasBuilding = (run: RunState, role: SupportRole) => run.layout.structures.some((s) => s.kind === 'supportBuilding' && s.role === role);
 
-/** The current Day's first Twist, if any. */
-export function dayTwist(run: RunState): Twist | null {
-  return dayTwists(run)[0] ?? null;
-}
-
 export function dayPlan(run: RunState): DayPlan {
   return planDay({
     layout: run.layout, week: run.week, weekday: run.weekday, seed: run.seed, includeOvernight: run.dayIndex === 0, twist: dayTwists(run),
@@ -290,10 +286,8 @@ export function estimateDay(run: RunState): DayEstimate {
   const plan = dayPlan(run);
   const flights = withContractBonuses(run, [...run.overnight, ...plan.schedule]);
   const effects = simulationEffects(dayTwists(run), mixSeed(run.seed, run.dayIndex), run.towerModules.weatherStation, hasBuilding(run, 'deIcingPad'));
-  const fits = { short: 1, medium: 2, long: 3 } as const;
-  const size = { small: 1, medium: 2, large: 3 } as const;
-  const nightRunway = (s: keyof typeof size) => !effects.noLights &&
-    run.layout.runways.some((r) => (r.surface === 'lit' || r.surface === 'ils') && fits[r.length] >= size[s]);
+  const nightRunway = (s: SizeClass) => !effects.noLights &&
+    run.layout.runways.some((r) => (r.surface === 'lit' || r.surface === 'ils') && runwayServes(r, s));
   const fee = (f: ScheduledFlight) => Math.round(AIRCRAFT_TYPES[f.type].fee * run.modifiers.feeFactor * (f.feeBonus ?? 1));
   let arrivalFees = 0;
   let departureFees = 0;

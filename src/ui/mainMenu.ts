@@ -4,9 +4,7 @@ import { parseSeed, type RunState } from '../sim/run';
 import type { Options } from '../sim/save';
 import { dayName } from './dayEnd';
 import { logo } from './logo';
-
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-const money = (n: number) => `${n < 0 ? '−' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
+import { esc, money } from '../sim/text';
 
 type Tab = 'play' | 'shop' | 'options' | 'about';
 

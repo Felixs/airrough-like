@@ -1,7 +1,7 @@
 import { CONTRACT_RULES, contractDef, type ContractRef } from '../sim/contracts';
 import { contractRerollPrice, type RunState } from '../sim/run';
+import { esc } from '../sim/text';
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const KIND_LABEL = { standard: '', tradeOff: 'Trade-off', growth: 'Growth' } as const;
 
 /** One Contract as a card (the offer) or a compact row (Plan Mode). */

@@ -2,9 +2,9 @@
  * The Live Day simulation: flights moving through the airport in fixed steps.
  * Pure TypeScript, no rendering or DOM (ADR 0001). Each step returns a new Simulation.
  */
-import { AIRCRAFT_TYPES, sizeRank, type AircraftTypeId } from './aircraft';
+import { AIRCRAFT_TYPES, runwayServes, sizeRank, type AircraftTypeId } from './aircraft';
 import { DAY_END_MINUTE, STEP_MINUTES, createDay, isDayOver, type Day } from './clock';
-import { TILE_SIZE, parkedHeading, runwayNames, spotEntry, standGap, type AirportLayout, type HoldingBay, type RunwayLength, type SizeClass, type Stand, type SupportRole } from './layout';
+import { TILE_SIZE, parkedHeading, runwayNames, spotEntry, standGap, type AirportLayout, type HoldingBay, type SizeClass, type Stand, type SupportRole } from './layout';
 import { createRandom, mixSeed, type Random } from './random';
 import { storyFor, type StoryKind } from './stories';
 import { buildTaxiNetwork, departureHolds, detour, exitFor, exitsFor, holdPointFor, rejectExit, routeBetween, TAKEOFF_TILES, routeFromStand, routeToStand, taxiRoute, type RunwayAccess, type Spot, type TaxiNetwork, type Tile } from './taxi';
@@ -116,8 +116,6 @@ export interface PendingAlert {
 
 /** Events that pause the Day with an info pop-up when pauseOnEvents is on. */
 export const PAUSING_EVENTS: ReadonlySet<SimEvent['kind']> = new Set(['incident', 'taxiIncident', 'crash', 'diversion']);
-
-const RUNWAY_FITS: Record<RunwayLength, number> = { short: 1, medium: 2, long: 3 };
 
 export type LandingOutcome = 'goAround' | 'incident' | 'crash';
 export type TakeoffOutcome = 'rejectedTakeoff' | 'incident' | 'crash';
@@ -568,7 +566,6 @@ export const isDark = (now: number) => now >= HOURS.dusk;
 const lit = (sim: Simulation, a: RunwayAccess) => !sim.noLights && (a.runway.surface === 'lit' || a.runway.surface === 'ils');
 const hasIls = (sim: Simulation, a: RunwayAccess) => !sim.noLights && a.runway.surface === 'ils';
 /** Whether any usable Runway can operate at night. */
-export const nightCapable = (sim: Simulation) => sim.network.runways.some((a) => lit(sim, a));
 const inWindow = (sim: Simulation, a: RunwayAccess, now: number, kind: RunwayWindow['kind']) =>
   sim.windows.some((w) => w.kind === kind && (w.runway === undefined || w.runway === a.index) && now >= w.from && now < w.to);
 /** Whether a Runway can take a Movement right now (open, operating hours, light). */
@@ -578,10 +575,7 @@ const usable = (sim: Simulation, a: RunwayAccess, now: number) =>
 const landingUsable = (sim: Simulation, a: RunwayAccess, now: number) =>
   usable(sim, a, now) && (!inWindow(sim, a, now, 'ilsOnly') || hasIls(sim, a));
 /** Whether a Runway is long enough and of a surface that takes this aircraft (Grass: Small only). */
-const fits = (a: RunwayAccess, f: Flight) => {
-  const size = sizeRank(AIRCRAFT_TYPES[f.type].size);
-  return RUNWAY_FITS[a.runway.length] >= size && (a.runway.surface !== 'grass' || size === 1);
-};
+const fits = (a: RunwayAccess, f: Flight) => runwayServes(a.runway, AIRCRAFT_TYPES[f.type].size);
 const fittingRunways = (sim: Simulation, f: Flight) => sim.network.runways.filter((a) => fits(a, f));
 /** Some Runway that fits the aircraft is usable now. */
 const runwayUsableFor = (sim: Simulation, f: Flight, now: number) => fittingRunways(sim, f).some((a) => landingUsable(sim, a, now));

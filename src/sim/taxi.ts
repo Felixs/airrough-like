@@ -2,7 +2,7 @@
  * Taxi network: a graph of Taxiway tiles (4-neighbour) built from the layout.
  * Routes are lists of tiles; aircraft move along tile centres.
  */
-import { spotEntry, type AirportLayout, type Facing, type Runway, type TileRect } from './layout';
+import { spotEntry, tilesOf, type AirportLayout, type Facing, type Runway, type TileRect } from './layout';
 
 /** A Stand or Holding Bay: a spot an aircraft taxis into from the Taxiway below it. */
 export type Spot = TileRect & { readonly id: string; readonly facing?: Facing };
@@ -160,12 +160,6 @@ export interface TaxiNetwork {
 }
 
 const key = (t: Tile) => `${t.x},${t.y}`;
-
-function tilesOf(r: TileRect): Tile[] {
-  const out: Tile[] = [];
-  for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) out.push({ x, y });
-  return out;
-}
 
 const centreTile = (r: TileRect): Tile => ({ x: r.x + Math.floor(r.w / 2), y: r.y + Math.floor(r.h / 2) });
 

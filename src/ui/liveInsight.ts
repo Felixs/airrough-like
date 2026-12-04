@@ -1,10 +1,8 @@
 import type { DayTally, Moment, ReplayWindow } from '../sim/analysis';
-import { formatClock } from '../sim/clock';
+import { hhmm } from '../sim/clock';
 import type { WaitCause } from '../sim/simulation';
 import { CAUSE } from './dayAnalysis';
-
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-const hhmm = (minute: number) => formatClock({ minute, pendingRealMs: 0 });
+import { esc } from '../sim/text';
 
 /** Replay speeds: game minutes per real second (1× of the Day is 7.5). */
 export const REPLAY_SPEEDS = [{ label: 'Slow', perSecond: 0.5 }, { label: 'Normal', perSecond: 1.5 }, { label: 'Fast', perSecond: 4 }] as const;

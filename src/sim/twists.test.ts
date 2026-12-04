@@ -1,14 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { createLayout, startingAirport, type RunwaySurface, type Structure } from './layout';
 import { planDay } from './schedule';
-import { createSimulation, stepSimulation, type ScheduledFlight, type Simulation, type SimulationSetup } from './simulation';
+import { createSimulation, type ScheduledFlight, type Simulation, type SimulationSetup } from './simulation';
 import { BOSS_TWISTS, simulationEffects, trafficEffects, twistFor } from './twists';
+import { runUntil } from './testHelpers';
 
-const runUntil = (sim: Simulation, minute: number) => {
-  let s = sim;
-  while (s.clock.minute < minute) s = stepSimulation(s);
-  return s;
-};
 const withSurface = (surface: RunwaySurface) => {
   const base = startingAirport();
   return createLayout(base.width, base.height, base.structures.map((s): Structure => (s.kind === 'runway' ? { ...s, surface } : s)));

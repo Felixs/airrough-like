@@ -16,11 +16,11 @@ import { buildLightPools, type LightPools } from './lightPools';
 import { CongestionLayer } from './congestion';
 import { RadarLayer } from './radar';
 import { PerfOverlay } from './perfOverlay';
+import { clamp } from './units';
 
 const GROUND_NIGHT = new Color3(0.02, 0.025, 0.03);
 const GROUND_DAY = new Color3(0.42, 0.46, 0.4);
 const T = TILE_SIZE;
-const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 /** Quality levels, best first; the view steps down when it can't keep up. */
 const TIERS = [

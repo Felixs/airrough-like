@@ -5,9 +5,8 @@
  */
 import { Color3, Color4, Matrix, MeshBuilder, StandardMaterial, Vector3, type LinesMesh, type Mesh, type Scene } from '@babylonjs/core';
 import type { Flight } from '../sim/simulation';
+import { CLIMB } from './units';
 
-/** How far up an altitude of 1 is drawn (as the aircraft layer). */
-const CLIMB = 45;
 /** Trail: game minutes it reaches back, and points kept (one a game minute). */
 const TRAIL_MINUTES = 14;
 const TRAIL_POINTS = 15;
