@@ -30,7 +30,7 @@ export class PerfOverlay {
     this.el.setAttribute('aria-hidden', 'true');
     Object.assign(this.el.style, {
       position: 'fixed', left: '8px', bottom: '8px', zIndex: '1000', margin: '0', padding: '6px 8px', pointerEvents: 'none',
-      font: '11px/1.35 "JetBrains Mono", monospace', color: '#e6efeb', background: 'rgba(11,18,16,0.78)', borderRadius: '4px', whiteSpace: 'pre',
+      font: '11px/1.35 var(--mono)', color: 'var(--text)', background: 'var(--chip-bg)', borderRadius: '4px', whiteSpace: 'pre',
     });
     this.el.textContent = 'measuring…';
     (host.ownerDocument ?? document).body.appendChild(this.el);
