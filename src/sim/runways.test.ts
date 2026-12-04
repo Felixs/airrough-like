@@ -1,14 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { createLayout, startingAirport, type Structure } from './layout';
-import { createSimulation, stepSimulation, type ScheduledFlight, type Simulation } from './simulation';
+import { createSimulation, stepSimulation, type ScheduledFlight } from './simulation';
 import { buildTaxiNetwork } from './taxi';
+import { runUntil } from './testHelpers';
 
 const base = startingAirport();
-const runUntil = (sim: Simulation, minute: number) => {
-  let s = sim;
-  while (s.clock.minute < minute) s = stepSimulation(s);
-  return s;
-};
 
 /** A second, parallel Runway south of the first, reached round its east end. */
 const twoRunways = createLayout(base.width, base.height, [

@@ -1,14 +1,12 @@
 import { dayTwists, type RunState } from '../sim/run';
-import { formatClock } from '../sim/clock';
+import { hhmm } from '../sim/clock';
 import { dayName } from './dayEnd';
 import { seedButton, wireSeedButtons } from './seed';
 import type { ReplayWindow } from '../sim/analysis';
 import { bottleneckList, dayChart, wireAnalysis } from './dayAnalysis';
+import { esc, money } from '../sim/text';
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-const money = (n: number) => `${n < 0 ? '−' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
 const signed = (n: number) => `${n >= 0 ? '+' : '−'}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
-const hhmm = (minute: number) => formatClock({ minute, pendingRealMs: 0 });
 const KIND = { crash: 'Crash', incident: 'Runway Incident', taxiIncident: 'Taxiway Incident' } as const;
 const REASON = {
   dark: 'at dusk: no Lit Runway',

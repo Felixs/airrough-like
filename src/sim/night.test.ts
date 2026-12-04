@@ -1,15 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { createLayout, startingAirport, type RunwaySurface, type Structure } from './layout';
 import { carryOver, createSimulation, stepSimulation, type ScheduledFlight, type Simulation } from './simulation';
+import { runUntil } from './testHelpers';
 
 const withRunway = (surface: RunwaySurface, length: 'short' | 'medium' | 'long' = 'medium') => {
   const base = startingAirport();
   return createLayout(base.width, base.height, base.structures.map((s): Structure => (s.kind === 'runway' ? { ...s, surface, length } : s)));
-};
-const runUntil = (sim: Simulation, minute: number) => {
-  let s = sim;
-  while (s.clock.minute < minute) s = stepSimulation(s);
-  return s;
 };
 const flight = (s: Simulation, id: string) => s.flights.find((f) => f.id === id)!;
 const run = (surface: RunwaySurface, schedule: ScheduledFlight[], until = 24 * 60) =>

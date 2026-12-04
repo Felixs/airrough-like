@@ -3,7 +3,7 @@ import type { AircraftTypeId } from '../sim/aircraft';
 import type { Flight } from '../sim/simulation';
 import { aircraftMaterials, buildMaster, CARGO_LIVERY, frontDoor, MODELS, type AircraftMaterials, type Master } from './aircraftModels';
 import type { JetBridge } from './airfield';
-import { METRE } from './units';
+import { CLIMB, METRE } from './units';
 import { vehicleMasters, type VehicleKind } from './vehicles';
 
 /**
@@ -17,9 +17,6 @@ export function drawScale(type: AircraftTypeId): number {
   const give = m.size === 'large' ? 1.2 : 1;
   return Math.min(1, (3 * 16 * 0.95 * give) / m.L, (width * give) / m.span);
 }
-
-/** Highest point of a landing or takeoff on the map, in world units (altitude 1). */
-const CLIMB = 45;
 
 /** Where an aircraft is at a step: sim world units, heading in degrees, and whether it is parked (Stand or Bay). */
 interface Pose { x: number; y: number; heading: number; parked: boolean }

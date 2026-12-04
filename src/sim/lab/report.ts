@@ -4,6 +4,7 @@
  */
 import type { Experiment } from './experiments';
 import type { LossCause, RunResult } from './play';
+import { esc } from '../text';
 
 export interface Row {
   readonly player: string;
@@ -75,7 +76,6 @@ export function summarize(results: readonly RunResult[]): Row[] {
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const k = (x: number) => `${Math.round(x / 1000).toLocaleString('en-US')}k`;
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const dayName = (d: number) => `W${Math.floor(d / 7) + 1} ${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][d % 7]}`;
 
 export function markdown(exp: Experiment, rows: readonly Row[], seeds: number): string {

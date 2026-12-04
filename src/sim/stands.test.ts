@@ -1,16 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { createLayout, startingAirport } from './layout';
 import { createSimulation, runwaySeparation, stepSimulation, type FlightPhase, type ScheduledFlight, type Simulation } from './simulation';
+import { runUntil } from './testHelpers';
 
 const base = startingAirport();
 /** Starting Airport with a second Medium Holding Bay. */
 /** The starting airport with only its Medium Terminal Stand (3), and its Small and Medium Holding Bays. */
 const oneStand = createLayout(base.width, base.height, base.structures.filter((s) => !(s.kind === 'stand' && (s.id === '1' || s.id === '2'))));
-const runUntil = (sim: Simulation, minute: number) => {
-  let s = sim;
-  while (s.clock.minute < minute) s = stepSimulation(s);
-  return s;
-};
 const flight = (s: Simulation, id: string) => s.flights.find((f) => f.id === id)!;
 /** Every (minute, phase) a flight goes through. */
 const history = (start: Simulation, id: string) => {

@@ -2,8 +2,8 @@
  * Demand, Traffic Mix, Schedule and Daily Quota for one Day, plus the Forecast summary.
  * Numbers are first guesses from the Run loop prototype (docs/prototypes/run-loop.md).
  */
-import { AIRCRAFT_TYPES, sizeRank, type AircraftTypeId, type Purpose } from './aircraft';
-import type { AirportLayout, RunwayLength, SizeClass } from './layout';
+import { AIRCRAFT_TYPES, RUNWAY_FITS, sizeRank, type AircraftTypeId, type Purpose } from './aircraft';
+import { SIZE_CLASSES, type AirportLayout, type SizeClass } from './layout';
 import { createRandom, mixSeed, type Random } from './random';
 import type { ScheduledFlight } from './simulation';
 import { trafficEffects, type TrafficEffects, type TwistRef } from './twists';
@@ -36,9 +36,6 @@ export const SCHEDULE_RULES = {
   firstArrivalMinute: 6 * 60,
   lastArrivalMinute: 22 * 60,
 } as const;
-
-const SIZES: readonly SizeClass[] = ['small', 'medium', 'large'];
-const RUNWAY_FITS: Record<RunwayLength, number> = { short: 1, medium: 2, long: 3 };
 
 /** Share of Small / Medium / Large in the Traffic Mix. */
 export function trafficMix(week: number, weekday: number): Record<SizeClass, number> {
@@ -110,7 +107,7 @@ const TYPES_BY = (size: SizeClass, purpose: Purpose) =>
 
 function pickSize(rng: Random, mix: Record<SizeClass, number>): SizeClass {
   let r = rng.next();
-  for (const s of SIZES) {
+  for (const s of SIZE_CLASSES) {
     r -= mix[s];
     if (r < 0) return s;
   }

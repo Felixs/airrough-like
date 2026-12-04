@@ -22,6 +22,18 @@ export type SizeClass = 'small' | 'medium' | 'large';
 export type RunwayLength = 'short' | 'medium' | 'long';
 export type RunwaySurface = 'grass' | 'asphalt' | 'lit' | 'ils';
 
+/** Every Size Class, smallest first. */
+export const SIZE_CLASSES: readonly SizeClass[] = ['small', 'medium', 'large'];
+export const SIZE_NAME: Record<SizeClass, string> = { small: 'Small', medium: 'Medium', large: 'Large' };
+export const LENGTH_NAME: Record<RunwayLength, string> = { short: 'Short', medium: 'Medium', long: 'Long' };
+
+/** Every tile a rectangle covers, row by row. */
+export function tilesOf(r: TileRect): Array<{ x: number; y: number }> {
+  const out: Array<{ x: number; y: number }> = [];
+  for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) out.push({ x, y });
+  return out;
+}
+
 export interface Runway extends TileRect {
   readonly kind: 'runway';
   readonly length: RunwayLength;

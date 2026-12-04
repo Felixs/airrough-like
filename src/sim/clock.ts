@@ -34,9 +34,14 @@ export function createDay(): Day {
   return { minute: DAY_START_MINUTE, pendingRealMs: 0 };
 }
 
-export function formatClock(day: Day): string {
-  const m = Math.floor(day.minute);
+/** A minute of the Day as "HH:MM". */
+export function hhmm(minute: number): string {
+  const m = Math.floor(minute);
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+}
+
+export function formatClock(day: Day): string {
+  return hhmm(day.minute);
 }
 
 export function isDayOver(day: Day): boolean {

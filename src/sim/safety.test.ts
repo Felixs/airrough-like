@@ -1,16 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { startingAirport } from './layout';
+import { runUntil } from './testHelpers';
 import {
   blockageMinutes, createSimulation, landingOutcome, riskMeter, stepSimulation, takeoffOutcome, taxiIncidentChance,
   type ScheduledFlight, type SimEvent, type Simulation, type SimulationSetup,
 } from './simulation';
 
 const layout = startingAirport();
-const runUntil = (sim: Simulation, minute: number) => {
-  let s = sim;
-  while (s.clock.minute < minute) s = stepSimulation(s);
-  return s;
-};
 const flight = (s: Simulation, id: string) => s.flights.find((f) => f.id === id)!;
 const sim = (schedule: ScheduledFlight[], extra: Partial<SimulationSetup> = {}) => createSimulation({ layout, schedule, seed: 1, ...extra });
 /** First seed in 1..max whose run until `minute` logs an event of `kind`. */

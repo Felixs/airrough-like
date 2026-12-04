@@ -1,4 +1,4 @@
-import type { SizeClass } from './layout';
+import type { RunwayLength, RunwaySurface, SizeClass } from './layout';
 
 export type Purpose = 'passenger' | 'cargo';
 
@@ -28,3 +28,9 @@ export type AircraftTypeId = keyof typeof AIRCRAFT_TYPES;
 
 const SIZE_ORDER: Record<SizeClass, number> = { small: 1, medium: 2, large: 3 };
 export const sizeRank = (s: SizeClass) => SIZE_ORDER[s];
+
+/** The largest Size Class (as a `sizeRank`) each Runway Length serves. */
+export const RUNWAY_FITS: Record<RunwayLength, number> = { short: 1, medium: 2, long: 3 };
+/** A Runway serves its matching Size Class and every smaller one; a Grass strip only Small aircraft. */
+export const runwayServes = (r: { readonly length: RunwayLength; readonly surface: RunwaySurface }, size: SizeClass) =>
+  RUNWAY_FITS[r.length] >= sizeRank(size) && (r.surface !== 'grass' || size === 'small');

@@ -2,8 +2,8 @@
  * Build Mode: a session of pending placements on top of the Run's layout, validated with a checks list,
  * paid for and applied on Confirm. The simulation routes on the new layout from the next Day.
  */
-import { airportSurface, createLayout, RUNWAY_END_CLEAR_TILES, runwayEndZones, sharesEdge, standGap, spotEntry, WORLD, type Facing, type AirportLayout, type HoldingBay, type Runway, type RunwayLength, type SizeClass, type Stand, type Structure, type SupportBuilding, type SupportRole, type TileRect } from './layout';
-import { UPKEEP, type LandPlot, type RunState } from './run';
+import { airportSurface, createLayout, LENGTH_NAME, RUNWAY_END_CLEAR_TILES, runwayEndZones, sharesEdge, SIZE_NAME, spotEntry, standGap, tilesOf, WORLD, type Facing, type AirportLayout, type HoldingBay, type Runway, type RunwayLength, type SizeClass, type Stand, type Structure, type SupportBuilding, type SupportRole, type TileRect } from './layout';
+import { structureUpkeep, UPKEEP, type LandPlot, type RunState } from './run';
 import { AIRCRAFT_TYPES, sizeRank } from './aircraft';
 import { unlockableName, type UnlockableId } from './meta';
 import { standDistanceFactor } from './simulation';
@@ -154,11 +154,6 @@ export function newTaxiwayTiles(layout: AirportLayout, t: TileRect): number {
 }
 
 const overlaps = (a: TileRect, b: TileRect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-const tilesOf = (r: TileRect): Tile[] => {
-  const out: Tile[] = [];
-  for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) out.push({ x, y });
-  return out;
-};
 
 export function ownsTile(owner: { readonly ownedPlots: readonly LandPlot[] }, t: Tile): boolean {
   if (t.x < WORLD.x0 || t.y < WORLD.y0 || t.x >= WORLD.x0 + WORLD.width || t.y >= WORLD.y0 + WORLD.height) return false;
@@ -263,10 +258,6 @@ export function newHoldingBay(session: BuildSession, at: Tile, size: SizeClass):
   return { kind: 'holdingBay', id: nextId(session.layout, 'B', false), ...placeSpot(session.layout, at, size), size };
 }
 
-const SIZE_NAME: Record<SizeClass, string> = { small: 'Small', medium: 'Medium', large: 'Large' };
-
-
-
 /**
  * A new Runway: a Grass strip is always Short (Small aircraft only); a paved one is Medium or Long (asking for Short
  * gives Medium) and gets the airport's Runway Surface (Lit and ILS carry over).
@@ -301,7 +292,6 @@ export const ROLE_NAME: Record<SupportRole, string> = {
   rampAgentStation: 'Ramp Agent Station', adminOffice: 'Admin Office', airlineOffice: 'Airline Office',
   fireRescueStation: 'Fire & Rescue Station', fuelFarm: 'Fuel farm', deIcingPad: 'De-icing pad',
 };
-const LENGTH_NAME: Record<RunwayLength, string> = { short: 'Short', medium: 'Medium', long: 'Long' };
 
 /** The price of building it. */
 function basePrice(s: Structure): number {
@@ -313,17 +303,6 @@ function basePrice(s: Structure): number {
     case 'supportBuilding': return BUILD_COSTS.supportBuilding[s.role];
     case 'terminal':
     case 'cargoHub': return s.w * s.h * BUILD_COSTS.wingPerTile;
-    default: return 0;
-  }
-}
-
-function structureUpkeep(s: Structure): number {
-  switch (s.kind) {
-    case 'taxiway': return s.w * s.h * UPKEEP.taxiwayPerTile;
-    case 'stand': return UPKEEP.stand[s.size];
-    case 'holdingBay': return UPKEEP.holdingBay[s.size];
-    case 'runway': return UPKEEP.runway[s.length] + UPKEEP.surface[s.surface];
-    case 'supportBuilding': return UPKEEP.supportBuilding;
     default: return 0;
   }
 }

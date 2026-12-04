@@ -4,8 +4,8 @@
  * went". Pure TypeScript: the DOM and the 3D view only draw it.
  */
 import { AIRCRAFT_TYPES } from './aircraft';
-import { DAY_START_MINUTE, STEP_MINUTES } from './clock';
-import { TILE_SIZE, runwayNames, type SizeClass } from './layout';
+import { DAY_START_MINUTE, hhmm, STEP_MINUTES } from './clock';
+import { runwayNames, SIZE_CLASSES, SIZE_NAME, TILE_SIZE, type SizeClass } from './layout';
 import { HOURS, runwayBusy, waitsOf, type Flight, type SimEvent, type Simulation, type WaitCause, type WaitSample } from './simulation';
 import type { Tile } from './taxi';
 
@@ -206,9 +206,6 @@ function findMoments(t: DayTally, prev: Simulation, next: Simulation, samples: r
 
 // ---------------------------------------------------------------- the Day report
 
-const SIZE_NAME: Record<SizeClass, string> = { small: 'Small', medium: 'Medium', large: 'Large' };
-const SIZES: readonly SizeClass[] = ['small', 'medium', 'large'];
-
 /** "terminal:medium" → "Medium Terminal Stands". */
 export function groupName(group: string): string {
   const [serves, size] = group.split(':') as ['terminal' | 'cargoHub', SizeClass];
@@ -217,7 +214,7 @@ export function groupName(group: string): string {
 
 function standsCentre(sim: Simulation, group: string): { x: number; y: number } | null {
   const [serves, size] = group.split(':') as ['terminal' | 'cargoHub', SizeClass];
-  const fitting = sim.layout.stands.filter((s) => s.serves === serves && SIZES.indexOf(s.size) >= SIZES.indexOf(size));
+  const fitting = sim.layout.stands.filter((s) => s.serves === serves && SIZE_CLASSES.indexOf(s.size) >= SIZE_CLASSES.indexOf(size));
   const exact = fitting.filter((s) => s.size === size);
   const list = exact.length ? exact : fitting;
   if (!list.length) return null;
@@ -294,7 +291,6 @@ export const formatMinutes = (m: number) => {
   const whole = Math.round(m);
   return whole >= 60 ? `${Math.floor(whole / 60)} h ${String(whole % 60).padStart(2, '0')} min` : `${whole} min`;
 };
-const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(Math.floor(m % 60)).padStart(2, '0')}`;
 
 /** The hottest tile of a cause in a slice. */
 function hotTile(t: DayTally, bucket: number, cause: 'taxiway' | 'incident'): { x: number; y: number } | null {

@@ -1,12 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createLayout, startingAirport, type Structure } from './layout';
 import { createSimulation, radarLoad, stepSimulation, type ScheduledFlight, type Simulation } from './simulation';
+import { runUntil } from './testHelpers';
 
-const runUntil = (sim: Simulation, minute: number) => {
-  let s = sim;
-  while (s.clock.minute < minute) s = stepSimulation(s);
-  return s;
-};
 const sim = (schedule: ScheduledFlight[], radarLevel?: number) => createSimulation({ layout: startingAirport(), schedule, seed: 1, ...(radarLevel ? { radarLevel } : {}) });
 const flight = (s: Simulation, id: string) => s.flights.find((f) => f.id === id)!;
 /** Minute the flight entered `phase`, stepping until it does. */

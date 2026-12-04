@@ -1,13 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { startingAirport } from './layout';
 import { planDay } from './schedule';
-import { createSimulation, stepSimulation, type Simulation } from './simulation';
-
-const runUntil = (sim: Simulation, minute: number) => {
-  let s = sim;
-  while (s.clock.minute < minute) s = stepSimulation(s);
-  return s;
-};
+import { createSimulation, stepSimulation } from './simulation';
+import { runUntil } from './testHelpers';
 
 describe('Overnight aircraft', () => {
   it('start the Day parked on a Stand and depart without an Arrival Fee', () => {

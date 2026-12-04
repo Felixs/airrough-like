@@ -1,4 +1,3 @@
-import { Vector3 } from '@babylonjs/core';
 import { TILE_SIZE } from '../sim/layout';
 
 /**
@@ -7,4 +6,7 @@ import { TILE_SIZE } from '../sim/layout';
  */
 export const METRE = TILE_SIZE / 16;
 
-export const mapPoint = (x: number, y: number, height = 0): Vector3 => new Vector3(x, height, -y);
+/** Highest point of a landing or takeoff on the map, in world units (the simulation's altitude 1). */
+export const CLIMB = 45;
+
+export const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));

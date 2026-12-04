@@ -3,8 +3,7 @@ import { airMiles, runScore } from '../sim/run';
 import { WEEKDAY_NAMES } from '../sim/schedule';
 import { daySections, kpi, reportTabs, wireReportTabs } from './dayReport';
 import { seedButton, wireSeedButtons } from './seed';
-
-const money = (n: number) => `${n < 0 ? '−' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
+import { money } from '../sim/text';
 
 export function dayName(week: number, weekday: number): string {
   return `Week ${week} · ${WEEKDAY_NAMES[weekday] ?? ''}`;

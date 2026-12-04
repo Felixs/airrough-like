@@ -3,5 +3,4 @@ dist
 .git
 .github
 docs
-prototypes
 coverage
