@@ -28,7 +28,7 @@ Score into Air Miles for the meta-progression.
 - Auto-slow (option): while any aircraft is landing or taking off, the game runs at 1×.
 - Highlights (option, on by default): at 2× and faster a Highlight slows the Day to 1 game minute per real second for
   2.6 real seconds (see Bottlenecks, Highlights and Replays).
-- Operating hours (`simulation.ts → HOURS`): no Movements before 06:00; from 20:00 (dusk) only Lit or ILS Runways
+- Operating hours (`simTuning.ts → HOURS`): no Movements before 06:00; from 20:00 (dusk) only Lit or ILS Runways
   work; no new arrivals after 22:00; anything still airborne at 24:00 is Diverted (Curfew).
 - **Night departures:** after dusk a departure only leaves its Stand for a fitting Lit or ILS Runway. One already
   taxiing to, or holding short of, a Runway that can't be used at night goes to a reachable fitting Lit/ILS Runway
@@ -74,7 +74,7 @@ Score into Air Miles for the meta-progression.
   it shares at least one full tile of edge with its Terminal or Cargo Hub (wings count), on any side: full-speed
   Turnaround, and it moves with the building. Away from it, Turnarounds take 15% longer per tile of gap to the nearest
   building of its kind (`layout.ts → standGap`: the larger of the gaps across and along, at least 1 when it doesn't
-  share an edge), at most twice as long (`simulation.ts → TIMINGS.standDistancePerTile`, `standDistanceMax`; ×2 with
+  share an edge), at most twice as long (`simTuning.ts → TIMINGS.standDistancePerTile`, `standDistanceMax`; ×2 with
   no such building at all). Build Mode shows a Stand being placed away from its building in amber, with "6 tiles from
   the Terminal: Turnaround +90%" on its label and in its checks, and outlines every built Stand away from its building
   in amber with its "+90%". A Terminal or Cargo Hub can't be demolished while Stands are attached to it. (This
@@ -202,7 +202,7 @@ Score into Air Miles for the meta-progression.
 
 - Each landing and takeoff rolls ATC Error (1.25%, −15% per Controller Training level, +40% per aircraft over Radar
   capacity) and Pilot Error (0.75%, by surface). An error becomes Go-Around 80% / Incident 19% / Crash 1% on landing,
-  Rejected Takeoff 85% / Incident 14% / Crash 1% on takeoff (`simulation.ts → SAFETY`).
+  Rejected Takeoff 85% / Incident 14% / Crash 1% on takeoff (`simTuning.ts → SAFETY`).
 - **Rejected Takeoff** (also the takeoff Incident): the aircraft accelerates, aborts and brakes to a stop within its
   roll distance from where it lined up (`ROLL_TILES` 12 / 30 / 44: a Small aircraft stops early, a Large one uses
   nearly all of a Long Runway), leaves at the next connector past that point (or the last one) and taxis back to the
@@ -213,7 +213,7 @@ Score into Air Miles for the meta-progression.
   Taxiways (a broken-down tug, a fuel truck in the way, debris). The line is picked from the event itself (seed,
   flight, time), never from the Day's random rolls, so it changes no outcome and a replayed seed tells the same story.
 - **Blockages are the only penalty:** Incidents and Crashes cost no money. They block their Runway (or, for a Taxiway
-  Incident, the Taxiway round the stopped aircraft) for a time set by the aircraft's Size Class (`simulation.ts →
+  Incident, the Taxiway round the stopped aircraft) for a time set by the aircraft's Size Class (`simTuning.ts →
   SAFETY.blockMinutes`, Small / Medium / Large): Taxiway Incident 10 / 15 / 20 min, Runway Incident 15 / 20 / 30,
   Crash 45 / 60 / 90; each one varies ±30%, picked from the event itself (seed, flight, time) so it draws nothing
   from the Day's random rolls. Fire & Rescue levels cut blockages to as little as 20%. The alert says until when the
@@ -225,7 +225,7 @@ Score into Air Miles for the meta-progression.
 ## Emergency Actions
 
 Rush Turnaround (Ramp Agent Station), Manual Divert (Admin Office), Priority Landing (Airline Office), each with a
-cooldown (`simulation.ts → ACTIONS`).
+cooldown (`simTuning.ts → ACTIONS`).
 
 ## Bottlenecks, Highlights and Replays
 
@@ -233,7 +233,7 @@ The Live Day at 8× lasts about 20 real seconds, too fast to follow single aircr
 why aircraft lost time, shows it on the map while the Day runs, and explains it in the Day report, where any stretch
 of the Day can be watched again. Tuning: `analysis.ts → ANALYSIS`.
 
-- **Waiting** (`simulation.ts → waitsOf`): every step, from 06:00, each aircraft that is not getting on with its Day is
+- **Waiting** (`waits.ts → waitsOf`): every step, from 06:00, each aircraft that is not getting on with its Day is
   counted under one cause (15 in-game seconds each):
   - **Stands full**: in Holding with a usable Runway but no fitting Stand or Holding Bay free, or in a Holding Bay
     waiting for a Stand (or a Mayday waiting by its exit with nowhere to park); counted per kind of Stand it needs
