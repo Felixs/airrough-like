@@ -164,6 +164,9 @@ h3 { margin: 0 0 8px; font: 600 11px var(--mono); letter-spacing: 0.08em; text-t
 .hour.now span { color: var(--teal); font-weight: 700; }
 
 .day-name { font-size: 12px; color: var(--mute); text-transform: uppercase; letter-spacing: 0.08em; }
+.airport-name { font-size: 13px; font-weight: 600; color: var(--text); max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.airport-name:empty { display: none; }
+.top-bar .airport-name { flex-shrink: 0; max-width: 18ch; }
 
 .overlay {
   position: fixed; inset: 0; display: grid; place-items: center; background: var(--scrim); z-index: 10;
@@ -441,6 +444,7 @@ button.danger { height: 36px; padding: 0 14px; border-radius: 4px; border: 1px s
 .score .banner { margin: -4px 0 8px; font-size: 22px; font-weight: 700; color: var(--red); display: grid; gap: 4px; }
 .score.won .banner { color: var(--green); }
 .score .banner small { font-size: 12px; font-weight: 400; color: var(--mute); }
+.score .banner .airport-name { max-width: none; font-size: 14px; }
 .report .day-title { font-size: 15px; color: var(--text); text-transform: none; letter-spacing: 0; }
 .report .totals { grid-template-columns: 1fr auto; }
 @media (max-width: 720px) { .shop-cols { grid-template-columns: 1fr; } }
@@ -458,6 +462,10 @@ button.danger { height: 36px; padding: 0 14px; border-radius: 4px; border: 1px s
 .seed-input { display: grid; gap: 4px; font-size: 12px; color: var(--mute); }
 .seed-input small { font-size: 11px; }
 .seed-input input { height: 34px; padding: 0 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--text); font: 13px var(--mono); }
+.name-input { display: grid; gap: 4px; font-size: 12px; color: var(--mute); }
+.name-input small { font-size: 11px; }
+.name-input .name-row { display: flex; gap: 6px; }
+.name-input input { flex: 1; min-width: 0; height: 34px; padding: 0 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--text); font-family: inherit; font-size: 14px; font-weight: 600; }
 .notice { white-space: normal; word-break: break-word; }
 
 /* Tower panel collapse, camera reset */

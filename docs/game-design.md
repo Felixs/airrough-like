@@ -606,6 +606,13 @@ A reward for winning a Week that also steers the rest of the Run (`contracts.ts 
   bars and the last one), swung eighths, a low-pass filter and a faint vinyl crackle. The Player picks a song (it
   loops), Random (a different random song after each one ends; the default) or Off, and a volume (default 40%). Music
   starts with the first click or key press, and pauses while the tab is hidden unless the Day keeps running there.
+- **Airport Name:** above New Run, a field holds a made-up name for the new airport, such as "Port Ashford Regional"
+  (`airportNames.ts`): a place built from a start and an end ("Ash" + "ford", never doubling a letter where they
+  meet), in a quarter of cases with a word in front (Port, Lake, Fort, …), then Airport, International, Regional or
+  Airfield. The Player keeps it, rolls another (↻ Roll) or types their own (at most 32 characters; spaces are tidied,
+  and an empty field keeps the suggestion). Enter in the field starts the Run. The name stays with the Run (and its
+  save) and is shown in the Plan Mode header, the Live Day top bar and on the Score Screen. It changes no rules and is
+  not drawn from the Run Seed, so typing a seed replays the same Run under any name.
 - **Unlockables & Boosts:** items that need more Air Miles are dimmed with their price in red; one line above the lists
   says how many Air Miles the Player has. The Main Menu's Play tab also shows the career (Runs played, Air Miles,
   Unlockables and Boost levels owned, the cheapest next item) and the controls.

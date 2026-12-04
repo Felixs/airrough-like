@@ -10,6 +10,10 @@ A browser roguelite where the Player designs and grows an airport through repeat
 One full attempt, from a fresh Starting Airport until a Daily Quota is missed (or the Player stops after winning four Weeks), followed by the Score Screen and a fresh start.
 _Avoid_: Game, campaign, round
 
+**Airport Name**:
+The name the Player gives the airport when a Run starts; a random one is suggested and can be kept, rolled again or typed over. Shown in Plan Mode, the Live Day and on the Score Screen; flavour only.
+_Avoid_: Run name, title
+
 **Day**:
 One cycle within a Run from 05:00 to 24:00, with traffic ramping up through the day and dying down toward the Curfew.
 _Avoid_: Run, shift, level

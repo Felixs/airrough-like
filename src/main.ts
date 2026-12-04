@@ -17,6 +17,8 @@ import {
   startRun,
   type RunState,
 } from './sim/run';
+import { randomAirportName } from './sim/airportNames';
+import { createRandom } from './sim/random';
 import { showContractOffer } from './ui/contracts';
 import {
   acknowledgeAlert,
@@ -83,6 +85,8 @@ async function start(): Promise<void> {
   // browsers start audio only after a click or key press
   for (const type of ['pointerdown', 'keydown'] as const) window.addEventListener(type, () => music.unlock());
   document.addEventListener('visibilitychange', () => music.setHidden(document.hidden && !options.runInBackground));
+  // New Run name suggestions; with `?seed=` the same ones every time (screenshots)
+  const nameRandom = createRandom(newSeed());
   let run: RunState = startRun(newSeed(), meta);
   let sim: Simulation = startLiveDay(run);
   let quota = dayPlan(run).quota;
@@ -120,6 +124,7 @@ async function start(): Promise<void> {
   });
   speedReady = true;
   const dayLabel = document.querySelector<HTMLElement>('#day-name')!;
+  const airportLabel = document.querySelector<HTMLElement>('#airport-name')!;
   const autoSlow = document.querySelector<HTMLInputElement>('#auto-slow')!;
   autoSlow.checked = options.autoSlow;
   autoSlow.addEventListener('change', () => {
@@ -168,6 +173,7 @@ async function start(): Promise<void> {
     quota = dayPlan(run).quota;
     ended = false;
     const twists = dayTwists(run);
+    airportLabel.textContent = run.airportName ?? '';
     dayLabel.textContent =
       dayName(run.week, run.weekday) + (run.endless ? ' · Endless' : '') + twists.map((t) => ` · ${t.name}`).join('');
     dayLabel.title = [...twists.map((t) => `${t.name}: ${t.description}`), runInfo(run, BUILD)].join('\n');
@@ -239,7 +245,12 @@ async function start(): Promise<void> {
     if (saved.kind === 'discarded') showNotice(appEl, saved.reason);
     showMainMenu(
       appEl,
-      { meta, saved: saved.kind === 'run' ? saved.run : null, options },
+      {
+        meta,
+        saved: saved.kind === 'run' ? saved.run : null,
+        options,
+        suggestName: () => randomAirportName(nameRandom),
+      },
       {
         onContinue() {
           if (saved.kind !== 'run') return;
@@ -247,9 +258,9 @@ async function start(): Promise<void> {
           if (run.status === 'won') showScore();
           else openPlan();
         },
-        onNewRun(seed) {
+        onNewRun(seed, airportName) {
           clearRun(store);
-          run = startRun(seed ?? newSeed(), meta);
+          run = startRun(seed ?? newSeed(), meta, airportName);
           openPlan();
         },
         onMeta(next) {
