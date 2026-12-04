@@ -8,6 +8,7 @@ import {
   type ShopItem,
   type UnlockableId,
 } from '../sim/meta';
+import { AIRPORT_NAME_MAX, cleanAirportName } from '../sim/airportNames';
 import { parseSeed, type RunState } from '../sim/run';
 import type { Options } from '../sim/save';
 import { dayName } from './dayEnd';
@@ -18,8 +19,8 @@ type Tab = 'play' | 'shop' | 'options' | 'about';
 
 export interface MainMenuHandlers {
   onContinue(): void;
-  /** Starts a Run; with a seed to replay a particular Run. */
-  onNewRun(seed: number | null): void;
+  /** Starts a Run with the Airport Name the Player kept or typed; with a seed to replay a particular Run. */
+  onNewRun(seed: number | null, airportName: string): void;
   onMeta(meta: MetaState): void;
   onOptions(options: Options): void;
   onResetProgress(): void;
@@ -28,13 +29,22 @@ export interface MainMenuHandlers {
 /** The Main Menu: Continue · New Run · Unlockables & Boosts · Options · About. */
 export function showMainMenu(
   root: HTMLElement,
-  state: { meta: MetaState; saved: RunState | null; options: Options },
+  state: {
+    meta: MetaState;
+    saved: RunState | null;
+    options: Options;
+    /** A new random Airport Name to suggest (called once when the menu opens and on every Roll). */
+    suggestName: () => string;
+  },
   handlers: MainMenuHandlers,
 ): void {
   let { meta, options } = state;
   const saved = state.saved;
   let tab: Tab = 'play';
   let confirmReset = false;
+  // the New Run's Airport Name: a random suggestion the Player may keep, roll again or type over
+  let suggested = state.suggestName();
+  let airportName = suggested;
   const el = document.createElement('div');
   el.className = 'menu';
   el.setAttribute('role', 'dialog');
@@ -77,6 +87,8 @@ export function showMainMenu(
       play: () => `
         <div class="play-layout"><div class="play">
           ${saved ? `<button type="button" class="primary big" data-go="continue">Continue<small>${saved.status === 'won' ? 'Won Run' : `Next: ${dayName(saved.week, saved.weekday)}`}${saved.endless ? ' · Endless' : ''} · ${money(saved.money)} · ${saved.stats.daysSurvived} Days survived</small></button>` : ''}
+          <label class="name-input">Airport name <small>(keep it, roll another or type your own)</small>
+            <span class="name-row"><input type="text" id="name-input" value="${esc(airportName)}" maxlength="${AIRPORT_NAME_MAX}" autocomplete="off" spellcheck="false"><button type="button" class="secondary small" data-go="roll-name" title="Another random name">↻ Roll</button></span></label>
           <button type="button" class="${saved ? 'secondary' : 'primary'} big" data-go="new">New Run${saved ? '<small>Replaces the saved Run</small>' : ''}</button>
           <label class="seed-input">Seed <small>(optional: replay a Run or a bug report)</small><input type="text" inputmode="numeric" id="seed-input" placeholder="random" autocomplete="off"></label>
           <p class="lead">Survive four Weeks. Every Day has a Daily Quota of Movements, and missing one ends the Run. Spend Air Miles from finished Runs on Unlockables and Boosts.</p>
@@ -135,7 +147,14 @@ export function showMainMenu(
       const seed = parseSeed(el.querySelector<HTMLInputElement>('#seed-input')?.value);
       el.remove();
       if (go === 'continue') handlers.onContinue();
-      else handlers.onNewRun(seed);
+      else handlers.onNewRun(seed, cleanAirportName(airportName, suggested));
+      return;
+    }
+    if (go === 'roll-name') {
+      suggested = state.suggestName();
+      airportName = suggested;
+      const input = el.querySelector<HTMLInputElement>('#name-input');
+      if (input) input.value = airportName;
       return;
     }
     if (go === 'reset') confirmReset = true;
@@ -149,6 +168,15 @@ export function showMainMenu(
     if (b.dataset.boost) meta = buyBoost(meta, b.dataset.boost as BoostId);
     if (b.dataset.unlock || b.dataset.boost) handlers.onMeta(meta);
     render(b.dataset.unlock ?? b.dataset.boost);
+  });
+  el.addEventListener('input', (e) => {
+    const t = e.target as HTMLElement;
+    if (t.id === 'name-input') airportName = (t as HTMLInputElement).value;
+  });
+  el.addEventListener('keydown', (e) => {
+    // Enter in the name field starts the Run, like the button below it
+    if (e.key === 'Enter' && (e.target as HTMLElement).id === 'name-input')
+      el.querySelector<HTMLButtonElement>('[data-go="new"]')?.click();
   });
   wireOptionFields(
     el,

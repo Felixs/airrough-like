@@ -132,6 +132,7 @@ export function showPlanMode(root: HTMLElement, initial: RunState, handlers: Pla
           <button type="button" role="tab" data-tab="build" aria-selected="${tab === 'build'}">Build</button>
           ${last ? `<button type="button" role="tab" data-tab="lastDay" aria-selected="${tab === 'lastDay'}">Last Day</button>` : ''}
         </div>
+        ${run.airportName ? `<span class="airport-name">${esc(run.airportName)}</span>` : ''}
         <span class="next">${run.endless ? '<b class="endless">Endless</b> · ' : ''}Next: <b>${dayName(run.week, run.weekday)}</b>${plan.weekday === 6 ? ' · Boss Day' : plan.weekday === 5 ? ' · Rush Day' : ''}</span>
         ${seedButton(run)}
         <span class="spacer"></span>

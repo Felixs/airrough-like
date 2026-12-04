@@ -112,6 +112,8 @@ export const WEEKS_TO_WIN = 4;
 
 export interface RunState {
   readonly seed: number;
+  /** The Airport Name the Player gave (or kept from the suggestion) when the Run started; unset in older saves. */
+  readonly airportName?: string;
   /** 0-based count of Days started. */
   readonly dayIndex: number;
   /** 1-based; Week 5+ is Endless. */
@@ -169,7 +171,7 @@ export const STARTING_MONEY = 30_000;
 
 export const SCORE = { perDay: 1_000, perMovement: 50, milesPerScore: 1 / 1_000 } as const;
 
-export function startRun(seed: number, meta: MetaState = emptyMeta()): RunState {
+export function startRun(seed: number, meta: MetaState = emptyMeta(), airportName?: string): RunState {
   const lvl = (id: keyof MetaState['boosts']) => meta.boosts[id] ?? 0;
   const plots: LandPlot[] = [0, 1, 2].flatMap((px) => [0, 1].map((py) => ({ px, py })));
   if (lvl('largerStartingLand')) plots.push({ px: 3, py: 0 });
@@ -183,6 +185,7 @@ export function startRun(seed: number, meta: MetaState = emptyMeta()): RunState 
     : run.layout;
   return {
     ...run,
+    ...(airportName ? { airportName } : {}),
     layout,
     money: run.money + 15_000 * lvl('startingMoney'),
     ownedPlots: plots,

@@ -3,7 +3,7 @@ import { airMiles, runScore } from '../sim/run';
 import { WEEKDAY_NAMES } from '../sim/schedule';
 import { daySections, kpi, reportTabs, wireReportTabs } from './dayReport';
 import { seedButton, wireSeedButtons } from './seed';
-import { money } from '../sim/text';
+import { esc, money } from '../sim/text';
 
 export function dayName(week: number, weekday: number): string {
   return `Week ${week} · ${WEEKDAY_NAMES[weekday] ?? ''}`;
@@ -29,7 +29,7 @@ export function showScoreScreen(root: HTMLElement, run: RunState, handlers: Scor
   el.innerHTML = `
     <div class="card report score ${won ? 'won' : 'lost'}">
       <button type="button" class="options-button corner" data-options aria-keyshortcuts="O" title="Options (O)">⚙ Options</button>
-      <div class="banner">${won ? '🏆 Run won' : '✈ Run over'}<small>${
+      <div class="banner">${won ? '🏆 Run won' : '✈ Run over'}${run.airportName ? `<span class="airport-name">${esc(run.airportName)}</span>` : ''}<small>${
         won
           ? 'You survived all four Weeks. Finish now, or keep going in Endless Mode.'
           : `The Daily Quota was missed${run.endless ? ' in Endless Mode' : ''}.`
