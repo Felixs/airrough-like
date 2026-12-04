@@ -43,7 +43,12 @@ export function taxiwayClosures(sim: Simulation, flights: readonly Flight[], now
     // holding short, or taking off (a Rejected Takeoff comes back to the hold point, so it stays claimed until airborne)
     if (f.phase === 'holdShort' || f.phase === 'takeoff') {
       const access = sim.network.runways.find((a) => a.index === f.runway);
-      occupants.push({ id: f.id, at: access ? holdFor(sim, f, access) : f.route[f.route.length - 1]!, clearance, heading: null });
+      occupants.push({
+        id: f.id,
+        at: access ? holdFor(sim, f, access) : f.route[f.route.length - 1]!,
+        clearance,
+        heading: null,
+      });
       continue;
     }
     if (f.phase !== 'taxiIn' && f.phase !== 'taxiOut') continue;
@@ -53,13 +58,23 @@ export function taxiwayClosures(sim: Simulation, flights: readonly Flight[], now
     const i = Math.min(Math.floor(f.routeProgress), f.route.length - 1);
     const at = f.route[i]!;
     if (f.stoppedUntil > now) {
-      for (let j = Math.max(0, i - 1); j <= Math.min(f.route.length - 1, i + 2); j++) for (const k of around(f.route[j]!)) incident.add(k);
+      for (let j = Math.max(0, i - 1); j <= Math.min(f.route.length - 1, i + 2); j++)
+        for (const k of around(f.route[j]!)) incident.add(k);
       occupants.push({ id: f.id, at, clearance, heading: null });
       continue;
     }
     const next = f.route[Math.min(i + 1, f.route.length - 1)]!;
-    const heading = next.x === at.x && next.y === at.y ? null : [next.x - at.x, next.y - at.y] as const;
-    occupants.push({ id: f.id, at, clearance, heading, waitingSince: f.waitingSince, route: f.route, index: i, path: pathAhead(f.route, i) });
+    const heading = next.x === at.x && next.y === at.y ? null : ([next.x - at.x, next.y - at.y] as const);
+    occupants.push({
+      id: f.id,
+      at,
+      clearance,
+      heading,
+      waitingSince: f.waitingSince,
+      route: f.route,
+      index: i,
+      path: pathAhead(f.route, i),
+    });
   }
   return { incident, occupants };
 }
@@ -179,10 +194,18 @@ export function taxiAhead(sim: MutableSim, f: Mutable<Flight>, now: number, clos
   for (let j = i + 1; j < f.route.length; j++) ahead.add(`${f.route[j]!.x},${f.route[j]!.y}`);
   for (let j = i + 1; j <= Math.min(f.route.length - 1, i + LOOK, stop); j++) {
     const t = f.route[j]!;
-    if (closed.incident.has(`${t.x},${t.y}`)) { stop = Math.min(stop, j - 1); break; }
+    if (closed.incident.has(`${t.x},${t.y}`)) {
+      stop = Math.min(stop, j - 1);
+      break;
+    }
     // an aircraft ahead: one on the route itself, or (standing still) right beside it
-    const o = closed.occupants.find((o) => near(t, o.at, o.clearance) && (o.heading === null || ahead.has(`${o.at.x},${o.at.y}`)) && blocking(o, j));
-    if (o) { stop = Math.min(stop, j - 1); break; }
+    const o = closed.occupants.find(
+      (o) => near(t, o.at, o.clearance) && (o.heading === null || ahead.has(`${o.at.x},${o.at.y}`)) && blocking(o, j),
+    );
+    if (o) {
+      stop = Math.min(stop, j - 1);
+      break;
+    }
   }
   if (wanted > stop) {
     f.waitingSince ??= now;

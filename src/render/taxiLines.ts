@@ -17,7 +17,8 @@ export function centreTiles(layout: AirportLayout): Set<string> {
   for (const h of holdShortLines(layout)) {
     for (let y = h.y; y < h.y + h.h; y++) for (let x = h.x; x < h.x + h.w; x++) out.delete(key(x, y));
   }
-  const arms = (x: number, y: number) => (Object.values(STEP) as Array<[number, number]>).filter(([dx, dy]) => out.has(key(x + dx, y + dy)));
+  const arms = (x: number, y: number) =>
+    (Object.values(STEP) as Array<[number, number]>).filter(([dx, dy]) => out.has(key(x + dx, y + dy)));
   const stubs = [...out].filter((k) => {
     const [x, y] = k.split(',').map(Number) as [number, number];
     const next = arms(x, y);
@@ -55,12 +56,17 @@ export function centreLinePaths(layout: AirportLayout): Polyline[] {
         const curve: Polyline = [];
         for (let i = 0; i <= 8; i++) {
           const t = i / 8;
-          curve.push([(1 - t) ** 2 * a[0] + 2 * t * (1 - t) * c[0] + t * t * b[0], (1 - t) ** 2 * a[1] + 2 * t * (1 - t) * c[1] + t * t * b[1]]);
+          curve.push([
+            (1 - t) ** 2 * a[0] + 2 * t * (1 - t) * c[0] + t * t * b[0],
+            (1 - t) ** 2 * a[1] + 2 * t * (1 - t) * c[1] + t * t * b[1],
+          ]);
         }
         out.push(curve);
         if (arms.length === 2) {
           skip.add(`${x},${y},${v}`).add(`${x},${y},${h}`);
-          skip.add(`${x + STEP[v][0]},${y + STEP[v][1]},${v === 'n' ? 's' : 'n'}`).add(`${x + STEP[h][0]},${y + STEP[h][1]},${h === 'e' ? 'w' : 'e'}`);
+          skip
+            .add(`${x + STEP[v][0]},${y + STEP[v][1]},${v === 'n' ? 's' : 'n'}`)
+            .add(`${x + STEP[h][0]},${y + STEP[h][1]},${h === 'e' ? 'w' : 'e'}`);
         }
       }
     }

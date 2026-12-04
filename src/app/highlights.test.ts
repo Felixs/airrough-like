@@ -14,8 +14,11 @@ function fakeCamera() {
   return { camera, flights };
 }
 
-const moment = (kind: Moment['kind'], severity: Moment['severity'], focus: Moment['focus'] = { x: 10, y: 4 }): Moment =>
-  ({ minute: 600, kind, text: kind, severity, focus });
+const moment = (
+  kind: Moment['kind'],
+  severity: Moment['severity'],
+  focus: Moment['focus'] = { x: 10, y: 4 },
+): Moment => ({ minute: 600, kind, text: kind, severity, focus });
 const fast = { running: true, speed: 4, enabled: true };
 
 describe('Highlights', () => {

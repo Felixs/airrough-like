@@ -77,7 +77,11 @@ export const NIGHT_DARKNESS = 0.6;
 export function daylight(minute: number): { darkness: number; warmth: number } {
   const ramp = (from: number, to: number) => Math.min(1, Math.max(0, (minute - from) / (to - from)));
   const h = (hours: number) => hours * 60;
-  if (minute < h(6.5)) return { darkness: NIGHT_DARKNESS - (NIGHT_DARKNESS - 0.25) * ramp(h(5.5), h(6.5)), warmth: 0.8 * ramp(h(5.5), h(6.5)) };
+  if (minute < h(6.5))
+    return {
+      darkness: NIGHT_DARKNESS - (NIGHT_DARKNESS - 0.25) * ramp(h(5.5), h(6.5)),
+      warmth: 0.8 * ramp(h(5.5), h(6.5)),
+    };
   if (minute < h(7.5)) return { darkness: 0.25 * (1 - ramp(h(6.5), h(7.5))), warmth: 0.8 };
   if (minute < h(18.5)) return { darkness: 0, warmth: 0 };
   if (minute < h(20)) return { darkness: 0.3 * ramp(h(18.5), h(20)), warmth: 0.8 };

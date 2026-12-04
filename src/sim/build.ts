@@ -2,7 +2,30 @@
  * Build Mode: a session of pending placements on top of the Run's layout, validated with a checks list,
  * paid for and applied on Confirm. The simulation routes on the new layout from the next Day.
  */
-import { airportSurface, createLayout, LENGTH_NAME, RUNWAY_END_CLEAR_TILES, runwayEndZones, sharesEdge, SIZE_NAME, spotEntry, standGap, tilesOf, WORLD, type Facing, type AirportLayout, type HoldingBay, type Runway, type RunwayLength, type SizeClass, type Stand, type Structure, type SupportBuilding, type SupportRole, type TileRect } from './layout';
+import {
+  airportSurface,
+  createLayout,
+  LENGTH_NAME,
+  RUNWAY_END_CLEAR_TILES,
+  runwayEndZones,
+  sharesEdge,
+  SIZE_NAME,
+  spotEntry,
+  standGap,
+  tilesOf,
+  WORLD,
+  type Facing,
+  type AirportLayout,
+  type HoldingBay,
+  type Runway,
+  type RunwayLength,
+  type SizeClass,
+  type Stand,
+  type Structure,
+  type SupportBuilding,
+  type SupportRole,
+  type TileRect,
+} from './layout';
 import { structureUpkeep, UPKEEP, type LandPlot, type RunState } from './run';
 import { AIRCRAFT_TYPES, sizeRank } from './aircraft';
 import { unlockableName, type UnlockableId } from './meta';
@@ -20,7 +43,14 @@ export const BUILD_COSTS = {
   runway: { short: 30_000, medium: 80_000, long: 160_000 },
   runwayTiles: { short: 24, medium: 36, long: 48 },
   runwayWidth: 4,
-  supportBuilding: { rampAgentStation: 12_000, adminOffice: 15_000, airlineOffice: 20_000, fireRescueStation: 25_000, fuelFarm: 18_000, deIcingPad: 22_000 },
+  supportBuilding: {
+    rampAgentStation: 12_000,
+    adminOffice: 15_000,
+    airlineOffice: 20_000,
+    fireRescueStation: 25_000,
+    fuelFarm: 18_000,
+    deIcingPad: 22_000,
+  },
   /** A Short Grass Runway (Grass strip Unlockable). */
   grassStrip: 12_000,
   supportBuildingSize: { w: 3, h: 2 },
@@ -76,7 +106,9 @@ export function standDistanceLabel(layout: AirportLayout, s: Stand): string {
   const building = s.serves === 'terminal' ? 'Terminal' : 'Cargo Hub';
   const slower = `Turnaround +${Math.round((standDistanceFactor(layout, s) - 1) * 100)}%`;
   if (gap === 0) return `Attached to the ${building}`;
-  return Number.isFinite(gap) ? `${gap} tile${gap === 1 ? '' : 's'} from the ${building}: ${slower}` : `No ${building}: ${slower}`;
+  return Number.isFinite(gap)
+    ? `${gap} tile${gap === 1 ? '' : 's'} from the ${building}: ${slower}`
+    : `No ${building}: ${slower}`;
 }
 
 export interface PlacementCheck {
@@ -96,8 +128,20 @@ export function taxiwayFromDrag(from: Tile, to: Tile): Structure {
   const half = Math.floor(BUILD_COSTS.taxiwayWidth / 2);
   const vertical = Math.abs(to.y - from.y) >= Math.abs(to.x - from.x);
   return vertical
-    ? { kind: 'taxiway', x: from.x - half, y: Math.min(from.y, to.y), w: BUILD_COSTS.taxiwayWidth, h: Math.abs(to.y - from.y) + 1 }
-    : { kind: 'taxiway', x: Math.min(from.x, to.x), y: from.y - half, w: Math.abs(to.x - from.x) + 1, h: BUILD_COSTS.taxiwayWidth };
+    ? {
+        kind: 'taxiway',
+        x: from.x - half,
+        y: Math.min(from.y, to.y),
+        w: BUILD_COSTS.taxiwayWidth,
+        h: Math.abs(to.y - from.y) + 1,
+      }
+    : {
+        kind: 'taxiway',
+        x: Math.min(from.x, to.x),
+        y: from.y - half,
+        w: Math.abs(to.x - from.x) + 1,
+        h: BUILD_COSTS.taxiwayWidth,
+      };
 }
 
 /**
@@ -163,15 +207,19 @@ export function ownsTile(owner: { readonly ownedPlots: readonly LandPlot[] }, t:
 }
 
 function isTaxiwayAt(layout: AirportLayout, t: Tile): boolean {
-  return layout.structures.some((s) => s.kind === 'taxiway' && t.x >= s.x && t.x < s.x + s.w && t.y >= s.y && t.y < s.y + s.h);
+  return layout.structures.some(
+    (s) => s.kind === 'taxiway' && t.x >= s.x && t.x < s.x + s.w && t.y >= s.y && t.y < s.y + s.h,
+  );
 }
 
 /** At least one end cap of a Taxiway strip touches (or overlaps) a Taxiway, or meets a Runway's side; dead ends are fine. */
 function connectsAtAnEnd(layout: AirportLayout, t: TileRect): boolean {
   const width = BUILD_COSTS.taxiwayWidth;
   // The strip runs along whichever side is not the Taxiway width (both are tried for a square or odd strip).
-  const orientations = t.w === width && t.h !== width ? [true] : t.h === width && t.w !== width ? [false] : [true, false];
-  const runwayAt = (p: Tile) => layout.runways.some((r) => p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h);
+  const orientations =
+    t.w === width && t.h !== width ? [true] : t.h === width && t.w !== width ? [false] : [true, false];
+  const runwayAt = (p: Tile) =>
+    layout.runways.some((r) => p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h);
   return orientations.some((vertical) => {
     const ends: Array<[Tile[], Tile[]]> = vertical
       ? [
@@ -186,8 +234,12 @@ function connectsAtAnEnd(layout: AirportLayout, t: TileRect): boolean {
       ? [tilesOf({ x: t.x - 1, y: t.y, w: 1, h: t.h }), tilesOf({ x: t.x + t.w, y: t.y, w: 1, h: t.h })]
       : [tilesOf({ x: t.x, y: t.y - 1, w: t.w, h: 1 }), tilesOf({ x: t.x, y: t.y + t.h, w: t.w, h: 1 })];
     // an end cap, or a long side, that meets the existing network
-    return ends.some(([outside, inside]) => [...outside, ...inside].some((tile) => isTaxiwayAt(layout, tile)) || outside.every(runwayAt)) ||
-      sides.some((side) => side.some((tile) => isTaxiwayAt(layout, tile)));
+    return (
+      ends.some(
+        ([outside, inside]) =>
+          [...outside, ...inside].some((tile) => isTaxiwayAt(layout, tile)) || outside.every(runwayAt),
+      ) || sides.some((side) => side.some((tile) => isTaxiwayAt(layout, tile)))
+    );
   });
 }
 
@@ -205,8 +257,12 @@ const FACINGS: readonly Facing[] = ['south', 'north', 'east', 'west'];
 /** The same footprint opening another way (same size on the map) onto a Taxiway: for a spot planned before its Taxiway. */
 function otherFacings(layout: AirportLayout, s: TileRect & { readonly facing?: Facing }): Facing[] {
   const across = (f: Facing) => f === 'south' || f === 'north';
-  return FACINGS.filter((f) => f !== (s.facing ?? 'south') &&
-    (s.w === s.h || across(f) === across(s.facing ?? 'south')) && isTaxiwayAt(layout, spotEntry({ ...s, facing: f })));
+  return FACINGS.filter(
+    (f) =>
+      f !== (s.facing ?? 'south') &&
+      (s.w === s.h || across(f) === across(s.facing ?? 'south')) &&
+      isTaxiwayAt(layout, spotEntry({ ...s, facing: f })),
+  );
 }
 
 /**
@@ -229,9 +285,15 @@ export function faceSpots(layout: AirportLayout): AirportLayout {
  * Footprint and facing for a new Stand or Holding Bay with its top-left at `at`: it opens towards whichever side has
  * a Taxiway right in front (preferring the side away from its building), so it can sit on any side of a building.
  */
-export function placeSpot(layout: AirportLayout, at: Tile, size: SizeClass, building?: 'terminal' | 'cargoHub'): TileRect & { facing: Facing } {
+export function placeSpot(
+  layout: AirportLayout,
+  at: Tile,
+  size: SizeClass,
+  building?: 'terminal' | 'cargoHub',
+): TileRect & { facing: Facing } {
   const options = FACINGS.map((facing) => {
-    const dims = facing === 'south' || facing === 'north' ? FOOTPRINT[size] : { w: FOOTPRINT[size].h, h: FOOTPRINT[size].w };
+    const dims =
+      facing === 'south' || facing === 'north' ? FOOTPRINT[size] : { w: FOOTPRINT[size].h, h: FOOTPRINT[size].w };
     return { x: at.x, y: at.y, ...dims, facing };
   });
   const back: Record<Facing, (r: TileRect) => TileRect> = {
@@ -262,12 +324,26 @@ export function newHoldingBay(session: BuildSession, at: Tile, size: SizeClass):
  * A new Runway: a Grass strip is always Short (Small aircraft only); a paved one is Medium or Long (asking for Short
  * gives Medium) and gets the airport's Runway Surface (Lit and ILS carry over).
  */
-export function newRunway(session: BuildSession, at: Tile, length: RunwayLength, vertical: boolean, grass = false): Runway {
+export function newRunway(
+  session: BuildSession,
+  at: Tile,
+  length: RunwayLength,
+  vertical: boolean,
+  grass = false,
+): Runway {
   const size = grass ? 'short' : length === 'short' ? 'medium' : length;
   const long = BUILD_COSTS.runwayTiles[size];
   const wide = BUILD_COSTS.runwayWidth;
   const paved = airportSurface(session.layout);
-  return { kind: 'runway', x: at.x, y: at.y, w: vertical ? wide : long, h: vertical ? long : wide, length: size, surface: grass ? 'grass' : paved === 'grass' ? 'asphalt' : paved };
+  return {
+    kind: 'runway',
+    x: at.x,
+    y: at.y,
+    w: vertical ? wide : long,
+    h: vertical ? long : wide,
+    length: size,
+    surface: grass ? 'grass' : paved === 'grass' ? 'asphalt' : paved,
+  };
 }
 
 /** A whole Terminal or Cargo Hub (the size of the Starting Airport's): buildable anywhere, any time, no Unlockable. */
@@ -289,34 +365,53 @@ export function newBuilding(_session: BuildSession, at: Tile, role: SupportRole)
 }
 
 export const ROLE_NAME: Record<SupportRole, string> = {
-  rampAgentStation: 'Ramp Agent Station', adminOffice: 'Admin Office', airlineOffice: 'Airline Office',
-  fireRescueStation: 'Fire & Rescue Station', fuelFarm: 'Fuel farm', deIcingPad: 'De-icing pad',
+  rampAgentStation: 'Ramp Agent Station',
+  adminOffice: 'Admin Office',
+  airlineOffice: 'Airline Office',
+  fireRescueStation: 'Fire & Rescue Station',
+  fuelFarm: 'Fuel farm',
+  deIcingPad: 'De-icing pad',
 };
 
 /** The price of building it. */
 function basePrice(s: Structure): number {
   switch (s.kind) {
-    case 'taxiway': return s.w * s.h * BUILD_COSTS.taxiwayPerTile;
-    case 'stand': return BUILD_COSTS.stand[s.size];
-    case 'holdingBay': return BUILD_COSTS.holdingBay[s.size];
-    case 'runway': return s.surface === 'grass' ? BUILD_COSTS.grassStrip : BUILD_COSTS.runway[s.length];
-    case 'supportBuilding': return BUILD_COSTS.supportBuilding[s.role];
+    case 'taxiway':
+      return s.w * s.h * BUILD_COSTS.taxiwayPerTile;
+    case 'stand':
+      return BUILD_COSTS.stand[s.size];
+    case 'holdingBay':
+      return BUILD_COSTS.holdingBay[s.size];
+    case 'runway':
+      return s.surface === 'grass' ? BUILD_COSTS.grassStrip : BUILD_COSTS.runway[s.length];
+    case 'supportBuilding':
+      return BUILD_COSTS.supportBuilding[s.role];
     case 'terminal':
-    case 'cargoHub': return s.w * s.h * BUILD_COSTS.wingPerTile;
-    default: return 0;
+    case 'cargoHub':
+      return s.w * s.h * BUILD_COSTS.wingPerTile;
+    default:
+      return 0;
   }
 }
 
 function describe(s: Structure): string {
   switch (s.kind) {
-    case 'taxiway': return `Taxiway, ${s.w * s.h} tiles`;
-    case 'stand': return `${SIZE_NAME[s.size]} Stand ${s.id} (${s.serves === 'terminal' ? 'Terminal' : 'Cargo Hub'})`;
-    case 'holdingBay': return `${SIZE_NAME[s.size]} Holding Bay ${s.id}`;
-    case 'runway': return `${s.surface === 'grass' ? 'Grass strip' : `${LENGTH_NAME[s.length]} Runway`} (${s.w >= s.h ? '09-27' : '18-36'})`;
-    case 'supportBuilding': return ROLE_NAME[s.role];
-    case 'terminal': return `Terminal wing, ${s.w * s.h} tiles`;
-    case 'cargoHub': return `Cargo Hub wing, ${s.w * s.h} tiles`;
-    case 'atcTower': return 'ATC Tower';
+    case 'taxiway':
+      return `Taxiway, ${s.w * s.h} tiles`;
+    case 'stand':
+      return `${SIZE_NAME[s.size]} Stand ${s.id} (${s.serves === 'terminal' ? 'Terminal' : 'Cargo Hub'})`;
+    case 'holdingBay':
+      return `${SIZE_NAME[s.size]} Holding Bay ${s.id}`;
+    case 'runway':
+      return `${s.surface === 'grass' ? 'Grass strip' : `${LENGTH_NAME[s.length]} Runway`} (${s.w >= s.h ? '09-27' : '18-36'})`;
+    case 'supportBuilding':
+      return ROLE_NAME[s.role];
+    case 'terminal':
+      return `Terminal wing, ${s.w * s.h} tiles`;
+    case 'cargoHub':
+      return `Cargo Hub wing, ${s.w * s.h} tiles`;
+    case 'atcTower':
+      return 'ATC Tower';
   }
 }
 
@@ -332,7 +427,11 @@ export function priceOf(layout: AirportLayout, s: Structure): number {
 /** Structures are matched by value, so they survive merges and rebuilt layouts. */
 export const sameStructure = (a: Structure, b: Structure) => JSON.stringify(a) === JSON.stringify(b);
 const without = (layout: AirportLayout, ...gone: Structure[]) =>
-  createLayout(layout.width, layout.height, layout.structures.filter((o) => !gone.some((g) => sameStructure(o, g))));
+  createLayout(
+    layout.width,
+    layout.height,
+    layout.structures.filter((o) => !gone.some((g) => sameStructure(o, g))),
+  );
 
 /** Stands attached to a Terminal or Cargo Hub building (they move with it). */
 export function attachedStands(layout: AirportLayout, b: Structure): Stand[] {
@@ -347,13 +446,22 @@ function mergeInto(structures: Structure[], s: Structure): Structure[] {
   let rest = structures;
   for (;;) {
     const m = merged;
-    const partner = rest.find((o) => o.kind === m.kind && (
-      (o.y === m.y && o.h === m.h && o.x <= m.x + m.w && m.x <= o.x + o.w) ||
-      (m.kind === 'taxiway' && o.x === m.x && o.w === m.w && o.y <= m.y + m.h && m.y <= o.y + o.h)));
+    const partner = rest.find(
+      (o) =>
+        o.kind === m.kind &&
+        ((o.y === m.y && o.h === m.h && o.x <= m.x + m.w && m.x <= o.x + o.w) ||
+          (m.kind === 'taxiway' && o.x === m.x && o.w === m.w && o.y <= m.y + m.h && m.y <= o.y + o.h)),
+    );
     if (!partner) break;
     const x = Math.min(m.x, partner.x);
     const y = Math.min(m.y, partner.y);
-    merged = { ...m, x, y, w: Math.max(m.x + m.w, partner.x + partner.w) - x, h: Math.max(m.y + m.h, partner.y + partner.h) - y } as Structure;
+    merged = {
+      ...m,
+      x,
+      y,
+      w: Math.max(m.x + m.w, partner.x + partner.w) - x,
+      h: Math.max(m.y + m.h, partner.y + partner.h) - y,
+    } as Structure;
     rest = rest.filter((o) => o !== partner);
   }
   return [...rest, merged];
@@ -366,9 +474,17 @@ function siteChecks(session: BuildSession, layout: AirportLayout, s: Structure, 
   switch (s.kind) {
     case 'taxiway':
       // may stand alone: it only carries traffic once it joins the network
-      if (!connectsAtAnEnd(layout, s)) items.push({ label: 'Not joined to a Taxiway or Runway yet: no aircraft can use it until it is', ok: true, warn: true });
+      if (!connectsAtAnEnd(layout, s))
+        items.push({
+          label: 'Not joined to a Taxiway or Runway yet: no aircraft can use it until it is',
+          ok: true,
+          warn: true,
+        });
       items.push({ label: 'Crosses no Runway', ok: !layout.runways.some((r) => overlaps(r, s)) });
-      items.push({ label: 'Clear of buildings and Stands', ok: !layout.structures.some((o) => o.kind !== 'taxiway' && o.kind !== 'runway' && overlaps(o, s)) });
+      items.push({
+        label: 'Clear of buildings and Stands',
+        ok: !layout.structures.some((o) => o.kind !== 'taxiway' && o.kind !== 'runway' && overlaps(o, s)),
+      });
       break;
     case 'stand':
     case 'holdingBay': {
@@ -381,9 +497,11 @@ function siteChecks(session: BuildSession, layout: AirportLayout, s: Structure, 
         // anywhere: away from its building it only turns aircraft round slower
         const gap = standGap(layout, s);
         const building = s.serves === 'terminal' ? 'Terminal' : 'Cargo Hub';
-        items.push(gap === 0
-          ? { label: `Attached to the ${building}: full-speed Turnaround`, ok: true }
-          : { label: standDistanceLabel(layout, s), ok: true, warn: true });
+        items.push(
+          gap === 0
+            ? { label: `Attached to the ${building}: full-speed Turnaround`, ok: true }
+            : { label: standDistanceLabel(layout, s), ok: true, warn: true },
+        );
       }
       break;
     }
@@ -391,19 +509,32 @@ function siteChecks(session: BuildSession, layout: AirportLayout, s: Structure, 
     case 'cargoHub': {
       items.push({ label: 'Clear of other structures', ok: clearOfAll });
       const touches = (b: TileRect) =>
-        (b.x + b.w === s.x || s.x + s.w === b.x) && s.y < b.y + b.h && b.y < s.y + s.h ||
-        (b.y + b.h === s.y || s.y + s.h === b.y) && s.x < b.x + b.w && b.x < s.x + s.w;
+        ((b.x + b.w === s.x || s.x + s.w === b.x) && s.y < b.y + b.h && b.y < s.y + s.h) ||
+        ((b.y + b.h === s.y || s.y + s.h === b.y) && s.x < b.x + b.w && b.x < s.x + s.w);
       // a whole Terminal or Cargo Hub, or a wing, stands where it likes; a wing alone is a small building of its own
-      const freeStanding = isMainBuilding(s) || layout.structures.some((b) => b.kind === s.kind && b !== s && touches(b));
-      if (isNew && !freeStanding) items.push({ label: `Stands alone: a small ${s.kind === 'terminal' ? 'Terminal' : 'Cargo Hub'} of its own`, ok: true, warn: true });
+      const freeStanding =
+        isMainBuilding(s) || layout.structures.some((b) => b.kind === s.kind && b !== s && touches(b));
+      if (isNew && !freeStanding)
+        items.push({
+          label: `Stands alone: a small ${s.kind === 'terminal' ? 'Terminal' : 'Cargo Hub'} of its own`,
+          ok: true,
+          warn: true,
+        });
       break;
     }
     default:
       items.push({ label: 'Clear of other structures', ok: clearOfAll });
   }
   // nothing past a Runway's ends (4 / 8 / 12 tiles by its length), and a new Runway needs its own ends clear
-  items.push({ label: 'Clear of the Runway ends', ok: !layout.runways.some((r) => r !== s && runwayEndZones(r).some((z) => overlaps(z, s))) });
-  if (s.kind === 'runway') items.push({ label: `Nothing built past its ends (${RUNWAY_END_CLEAR_TILES[s.length]} tiles)`, ok: !layout.structures.some((o) => o !== s && runwayEndZones(s).some((z) => overlaps(z, o))) });
+  items.push({
+    label: 'Clear of the Runway ends',
+    ok: !layout.runways.some((r) => r !== s && runwayEndZones(r).some((z) => overlaps(z, s))),
+  });
+  if (s.kind === 'runway')
+    items.push({
+      label: `Nothing built past its ends (${RUNWAY_END_CLEAR_TILES[s.length]} tiles)`,
+      ok: !layout.structures.some((o) => o !== s && runwayEndZones(s).some((z) => overlaps(z, o))),
+    });
   items.push({ label: 'Inside owned land', ok: tilesOf(s).every((t) => ownsTile(session, t)) });
   return items;
 }
@@ -411,7 +542,9 @@ function siteChecks(session: BuildSession, layout: AirportLayout, s: Structure, 
 /** Overnight aircraft still fit on the remaining Stands. */
 function overnightFits(run: RunState, layout: AirportLayout): boolean {
   const free = new Set(layout.stands.map((s) => s.id));
-  const aircraft = [...run.overnight].sort((a, b) => sizeRank(AIRCRAFT_TYPES[b.type].size) - sizeRank(AIRCRAFT_TYPES[a.type].size));
+  const aircraft = [...run.overnight].sort(
+    (a, b) => sizeRank(AIRCRAFT_TYPES[b.type].size) - sizeRank(AIRCRAFT_TYPES[a.type].size),
+  );
   for (const f of aircraft) {
     const t = AIRCRAFT_TYPES[f.type];
     const serves = t.purpose === 'passenger' ? 'terminal' : 'cargoHub';
@@ -440,11 +573,13 @@ export function checkChange(session: BuildSession, change: Change): PlacementChe
       const s = change.structure;
       items = siteChecks(session, layout, s);
       const needs = unlockNeeded(s);
-      if (needs && !run.modifiers.unlocks.includes(needs)) items.unshift({ label: `🔒 Needs Unlockable: ${unlockableName(needs)}`, ok: false });
+      if (needs && !run.modifiers.unlocks.includes(needs))
+        items.unshift({ label: `🔒 Needs Unlockable: ${unlockableName(needs)}`, ok: false });
       cost = Math.round(priceOf(layout, s) * (s.kind === 'taxiway' ? run.modifiers.taxiwayCostFactor : 1));
       upkeepCost = s.kind === 'taxiway' ? newTaxiwayTiles(layout, s) * UPKEEP.taxiwayPerTile : structureUpkeep(s);
       label = isMainBuilding(s)
-        ? `${s.kind === 'terminal' ? 'Terminal' : 'Cargo Hub'}, ${s.w * s.h} tiles` : describe(s);
+        ? `${s.kind === 'terminal' ? 'Terminal' : 'Cargo Hub'}, ${s.w * s.h} tiles`
+        : describe(s);
       break;
     }
     case 'move': {
@@ -457,17 +592,27 @@ export function checkChange(session: BuildSession, change: Change): PlacementChe
       const movedStands = stands.map((st) => ({ ...st, x: st.x + dx, y: st.y + dy }));
       const withBuilding = createLayout(rest.width, rest.height, [...rest.structures, change.to, ...movedStands]);
       if (movedStands.length) {
-        items.push({ label: 'Its Stands stay clear', ok: movedStands.every((st) => !rest.structures.some((o) => overlaps(o, st))) });
-        items.push({ label: 'Its Stands keep Taxiway access', ok: movedStands.every((st) => isTaxiwayAt(withBuilding, spotEntry(st))) });
+        items.push({
+          label: 'Its Stands stay clear',
+          ok: movedStands.every((st) => !rest.structures.some((o) => overlaps(o, st))),
+        });
+        items.push({
+          label: 'Its Stands keep Taxiway access',
+          ok: movedStands.every((st) => isTaxiwayAt(withBuilding, spotEntry(st))),
+        });
       }
       break;
     }
     case 'replace': {
       const { from, to } = change;
-      label = from.kind === 'runway' && to.kind === 'runway' ? `Lengthen Runway to ${LENGTH_NAME[to.length]}` : `Change ${describe(from)}`;
+      label =
+        from.kind === 'runway' && to.kind === 'runway'
+          ? `Lengthen Runway to ${LENGTH_NAME[to.length]}`
+          : `Change ${describe(from)}`;
       items = siteChecks(session, without(layout, from), to);
       // a Grass strip stays Short (Small aircraft only): for more length, build a paved Runway
-      if (from.kind === 'runway' && from.surface === 'grass') items.unshift({ label: 'Grass strips can’t be lengthened: build a paved Runway', ok: false });
+      if (from.kind === 'runway' && from.surface === 'grass')
+        items.unshift({ label: 'Grass strips can’t be lengthened: build a paved Runway', ok: false });
       cost = Math.max(0, basePrice(to) - basePrice(from));
       upkeepCost = structureUpkeep(to) - structureUpkeep(from);
       break;
@@ -492,8 +637,11 @@ export function checkChange(session: BuildSession, change: Change): PlacementChe
       const { plot } = change;
       label = `Land Plot ${plot.px + 1}-${plot.py + 1}`;
       cost = nextPlotPrice(session);
-      const inWorld = plot.px * WORLD.plotW >= WORLD.x0 && plot.py * WORLD.plotH >= WORLD.y0 &&
-        (plot.px + 1) * WORLD.plotW <= WORLD.x0 + WORLD.width && (plot.py + 1) * WORLD.plotH <= WORLD.y0 + WORLD.height;
+      const inWorld =
+        plot.px * WORLD.plotW >= WORLD.x0 &&
+        plot.py * WORLD.plotH >= WORLD.y0 &&
+        (plot.px + 1) * WORLD.plotW <= WORLD.x0 + WORLD.width &&
+        (plot.py + 1) * WORLD.plotH <= WORLD.y0 + WORLD.height;
       items.push({ label: 'Not owned yet', ok: !session.ownedPlots.some((o) => o.px === plot.px && o.py === plot.py) });
       items.push({ label: 'Borders owned land', ok: inWorld && adjacentPlot(session.ownedPlots, plot) });
       break;
@@ -512,8 +660,17 @@ export function placementChecks(session: BuildSession, s: Structure): PlacementC
 /** Adds a valid change to the pending list; throws with the failed checks otherwise. */
 export function applyChange(session: BuildSession, change: Change): BuildSession {
   const check = checkChange(session, change);
-  if (!check.ok) throw new Error(check.items.filter((c) => !c.ok).map((c) => c.label).join(', '));
-  return withPending(session, [...session.pending, { ...change, label: check.label, cost: check.cost, upkeep: check.upkeep }]);
+  if (!check.ok)
+    throw new Error(
+      check.items
+        .filter((c) => !c.ok)
+        .map((c) => c.label)
+        .join(', '),
+    );
+  return withPending(session, [
+    ...session.pending,
+    { ...change, label: check.label, cost: check.cost, upkeep: check.upkeep },
+  ]);
 }
 
 export function addPending(session: BuildSession, s: Structure): BuildSession {
@@ -530,26 +687,42 @@ function withPending(session: BuildSession, pending: readonly PendingChange[]): 
   let plots: LandPlot[] = [...session.base.ownedPlots];
   for (const p of pending) {
     switch (p.kind) {
-      case 'add': structures = mergeInto(structures, p.structure); break;
-      case 'remove': structures = structures.filter((s) => !sameStructure(s, p.structure)); break;
+      case 'add':
+        structures = mergeInto(structures, p.structure);
+        break;
+      case 'remove':
+        structures = structures.filter((s) => !sameStructure(s, p.structure));
+        break;
       case 'move': {
         const layout = createLayout(base.width, base.height, structures);
         const stands = attachedStands(layout, p.from);
         const dx = p.to.x - p.from.x;
         const dy = p.to.y - p.from.y;
         structures = structures.map((s) =>
-          sameStructure(s, p.from) ? p.to : stands.some((st) => sameStructure(st, s)) ? ({ ...s, x: s.x + dx, y: s.y + dy } as Structure) : s);
+          sameStructure(s, p.from)
+            ? p.to
+            : stands.some((st) => sameStructure(st, s))
+              ? ({ ...s, x: s.x + dx, y: s.y + dy } as Structure)
+              : s,
+        );
         break;
       }
-      case 'replace': structures = structures.map((s) => (sameStructure(s, p.from) ? p.to : s)); break;
-      case 'buyPlot': plots = [...plots, p.plot]; break;
+      case 'replace':
+        structures = structures.map((s) => (sameStructure(s, p.from) ? p.to : s));
+        break;
+      case 'buyPlot':
+        plots = [...plots, p.plot];
+        break;
     }
   }
   return { ...session, pending, layout: createLayout(base.width, base.height, structures), ownedPlots: plots };
 }
 
 export function pendingTotal(session: BuildSession): { cost: number; upkeep: number } {
-  return session.pending.reduce((t, p) => ({ cost: t.cost + p.cost, upkeep: t.upkeep + p.upkeep }), { cost: 0, upkeep: 0 });
+  return session.pending.reduce((t, p) => ({ cost: t.cost + p.cost, upkeep: t.upkeep + p.upkeep }), {
+    cost: 0,
+    upkeep: 0,
+  });
 }
 
 /** Pays for and applies every pending change. */
@@ -560,8 +733,13 @@ export function confirmBuild(session: BuildSession): RunState {
   if (run.money < cost) throw new Error('Not enough Money');
   // Upkeep follows from the layout, so it changes with it.
   return {
-    ...run, layout: faceSpots(session.layout), ownedPlots: session.ownedPlots, money: run.money - cost,
-    ...(run.freePlots ? { freePlots: Math.max(0, run.freePlots - (session.ownedPlots.length - run.ownedPlots.length)) } : {}),
+    ...run,
+    layout: faceSpots(session.layout),
+    ownedPlots: session.ownedPlots,
+    money: run.money - cost,
+    ...(run.freePlots
+      ? { freePlots: Math.max(0, run.freePlots - (session.ownedPlots.length - run.ownedPlots.length)) }
+      : {}),
     stats: { ...run.stats, spending: run.stats.spending + Math.max(0, cost) },
   };
 }
@@ -569,7 +747,14 @@ export function confirmBuild(session: BuildSession): RunState {
 /** The structure drawn on top at a tile (buildings over Stands over Runways over Taxiways). */
 export function structureAt(layout: AirportLayout, t: Tile): Structure | undefined {
   const rank: Record<Structure['kind'], number> = {
-    atcTower: 0, supportBuilding: 0, terminal: 1, cargoHub: 1, stand: 2, holdingBay: 2, runway: 3, taxiway: 4,
+    atcTower: 0,
+    supportBuilding: 0,
+    terminal: 1,
+    cargoHub: 1,
+    stand: 2,
+    holdingBay: 2,
+    runway: 3,
+    taxiway: 4,
   };
   return layout.structures
     .filter((s) => t.x >= s.x && t.x < s.x + s.w && t.y >= s.y && t.y < s.y + s.h)
@@ -593,5 +778,7 @@ export function nextPlotPrice(session: BuildSession): number {
   // a Land Grant makes the next plots free
   if (session.ownedPlots.length - session.base.ownedPlots.length < (session.base.freePlots ?? 0)) return 0;
   const bought = session.ownedPlots.length - session.base.startingPlots;
-  return Math.round(BUILD_COSTS.plotBase * (BUILD_COSTS.plotGrowth ? bought + 1 : 1) * session.base.modifiers.landCostFactor);
+  return Math.round(
+    BUILD_COSTS.plotBase * (BUILD_COSTS.plotGrowth ? bought + 1 : 1) * session.base.modifiers.landCostFactor,
+  );
 }

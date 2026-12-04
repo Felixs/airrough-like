@@ -20,11 +20,50 @@ export interface Song {
 
 export const SONGS: readonly Song[] = [
   // A minor: Am7 – Fmaj7 – Cmaj7 – G6, 16 bars at 72 BPM ≈ 53 s
-  { id: 'tower-night', title: 'Tower at Night', bpm: 72, bars: 16, seed: 11, swing: 0.16, chords: [[57, 60, 64, 67], [53, 57, 60, 64], [48, 52, 55, 59], [55, 59, 62, 64]] },
+  {
+    id: 'tower-night',
+    title: 'Tower at Night',
+    bpm: 72,
+    bars: 16,
+    seed: 11,
+    swing: 0.16,
+    chords: [
+      [57, 60, 64, 67],
+      [53, 57, 60, 64],
+      [48, 52, 55, 59],
+      [55, 59, 62, 64],
+    ],
+  },
   // D major: Dmaj7 – Bm7 – Gmaj7 – A7, 20 bars at 84 BPM ≈ 57 s
-  { id: 'gate-lounge', title: 'Gate Lounge', bpm: 84, bars: 20, seed: 23, swing: 0.12, chords: [[50, 54, 57, 61], [47, 50, 54, 57], [55, 59, 62, 66], [57, 61, 64, 67]] },
+  {
+    id: 'gate-lounge',
+    title: 'Gate Lounge',
+    bpm: 84,
+    bars: 20,
+    seed: 23,
+    swing: 0.12,
+    chords: [
+      [50, 54, 57, 61],
+      [47, 50, 54, 57],
+      [55, 59, 62, 66],
+      [57, 61, 64, 67],
+    ],
+  },
   // E minor: Em9 – Cmaj7 – Am7 – B7, 16 bars at 66 BPM ≈ 58 s
-  { id: 'red-eye', title: 'Red-eye', bpm: 66, bars: 16, seed: 37, swing: 0.2, chords: [[52, 55, 59, 66], [48, 52, 55, 59], [45, 48, 52, 55], [47, 51, 54, 57]] },
+  {
+    id: 'red-eye',
+    title: 'Red-eye',
+    bpm: 66,
+    bars: 16,
+    seed: 37,
+    swing: 0.2,
+    chords: [
+      [52, 55, 59, 66],
+      [48, 52, 55, 59],
+      [45, 48, 52, 55],
+      [47, 51, 54, 57],
+    ],
+  },
 ];
 
 export type MusicChoice = 'off' | 'random' | string;
@@ -52,7 +91,10 @@ function writeMelody(song: Song): (number | null)[][] {
   return phrases;
 }
 
-interface Voice { readonly type: OscillatorType; readonly gain: number }
+interface Voice {
+  readonly type: OscillatorType;
+  readonly gain: number;
+}
 const LEAD: Voice = { type: 'square', gain: 0.07 };
 const PAD: Voice = { type: 'square', gain: 0.018 };
 const BASS: Voice = { type: 'triangle', gain: 0.22 };
@@ -113,7 +155,8 @@ export class MusicPlayer {
   /** 0…1. */
   setVolume(volume: number): void {
     this.volume = Math.min(1, Math.max(0, volume));
-    if (this.master && this.ctx) this.master.gain.setTargetAtTime(this.gainFor(this.volume), this.ctx.currentTime, 0.05);
+    if (this.master && this.ctx)
+      this.master.gain.setTargetAtTime(this.gainFor(this.volume), this.ctx.currentTime, 0.05);
   }
 
   /** The song playing now, if any. */
@@ -133,12 +176,13 @@ export class MusicPlayer {
 
   private start(): void {
     this.stop();
-    const pick = this.choice === 'random'
-      ? (() => {
-          const others = SONGS.filter((s) => s.id !== this.last);
-          return others[Math.floor(Math.random() * others.length)]!;
-        })()
-      : SONGS.find((s) => s.id === this.choice) ?? SONGS[0]!;
+    const pick =
+      this.choice === 'random'
+        ? (() => {
+            const others = SONGS.filter((s) => s.id !== this.last);
+            return others[Math.floor(Math.random() * others.length)]!;
+          })()
+        : (SONGS.find((s) => s.id === this.choice) ?? SONGS[0]!);
     this.song = pick;
     this.last = pick.id;
     this.melody = writeMelody(pick);
@@ -258,7 +302,8 @@ export class MusicPlayer {
     const length = ctx.sampleRate * 3;
     const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
     const data = buffer.getChannelData(0);
-    for (let i = 0; i < length; i++) data[i] = Math.random() < 0.0006 ? (Math.random() * 2 - 1) * 0.6 : (Math.random() * 2 - 1) * 0.004;
+    for (let i = 0; i < length; i++)
+      data[i] = Math.random() < 0.0006 ? (Math.random() * 2 - 1) * 0.6 : (Math.random() * 2 - 1) * 0.004;
     const src = ctx.createBufferSource();
     src.buffer = buffer;
     src.loop = true;

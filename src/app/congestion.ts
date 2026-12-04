@@ -21,7 +21,8 @@ export function congestionCells(t: DayTally, layout: AirportLayout): CongestionC
   for (const [group, n] of standsWaitingNow(t)) {
     const [serves, size] = group.split(':');
     for (const st of layout.stands) {
-      if (st.serves === serves && st.size === size) cells.push({ x: st.x, y: st.y, w: st.w, h: st.h, level: Math.min(1, 0.25 + 0.15 * n) });
+      if (st.serves === serves && st.size === size)
+        cells.push({ x: st.x, y: st.y, w: st.w, h: st.h, level: Math.min(1, 0.25 + 0.15 * n) });
     }
   }
   return cells;

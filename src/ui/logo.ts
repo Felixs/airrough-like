@@ -45,4 +45,8 @@ export const LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 25
 </svg>`;
 
 /** The logo at a size (CSS pixels), decorative next to the game's name. */
-export const logo = (size: number) => LOGO_SVG.replace('class="logo" role="img" aria-label="Airport Auto Battler"', `class="logo" width="${size}" height="${size}" aria-hidden="true"`);
+export const logo = (size: number) =>
+  LOGO_SVG.replace(
+    'class="logo" role="img" aria-label="Airport Auto Battler"',
+    `class="logo" width="${size}" height="${size}" aria-hidden="true"`,
+  );

@@ -55,7 +55,12 @@ export function replayAt(rec: DayRecording, minute: number): ReplayCursor {
  * Plays a replay on to `minute`: before each step it applies the inputs the Player made at that minute, as in the
  * Day itself. Stops early if the Day ends, or at an Alert the Player never answered.
  */
-export function advanceReplay(rec: DayRecording, cursor: ReplayCursor, minute: number, onStep?: (prev: Simulation, next: Simulation) => void): ReplayCursor {
+export function advanceReplay(
+  rec: DayRecording,
+  cursor: ReplayCursor,
+  minute: number,
+  onStep?: (prev: Simulation, next: Simulation) => void,
+): ReplayCursor {
   let { sim, nextInput } = cursor;
   for (;;) {
     while (nextInput < rec.inputs.length && rec.inputs[nextInput]!.minute <= sim.clock.minute + 1e-9) {

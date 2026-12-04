@@ -1,15 +1,35 @@
 import { hhmm } from '../sim/clock';
 import { ROLE_NAME } from '../sim/build';
-import { alerts, callsignOf, describeEvent, flightStrips, movementsPerHour, quotaProgress, runwayStatuses, standsStatus } from '../sim/liveView';
+import {
+  alerts,
+  callsignOf,
+  describeEvent,
+  flightStrips,
+  movementsPerHour,
+  quotaProgress,
+  runwayStatuses,
+  standsStatus,
+} from '../sim/liveView';
 import { esc } from '../sim/text';
 import { patchHtml } from './dom';
 import {
-  ACTION_IDS, actionAvailability, mostUrgentHolding, secondRollChance, type ActionId, type Simulation,
+  ACTION_IDS,
+  actionAvailability,
+  mostUrgentHolding,
+  secondRollChance,
+  type ActionId,
+  type Simulation,
 } from '../sim/simulation';
 
 const SIZE = { small: 'S', medium: 'M', large: 'L' } as const;
 const PHASE: Record<string, string> = {
-  landing: 'Landing', taxiIn: 'Taxi in', inBay: 'Holding Bay', onStand: 'On Stand', taxiOut: 'Taxi out', holdShort: 'Hold short', takeoff: 'Takeoff',
+  landing: 'Landing',
+  taxiIn: 'Taxi in',
+  inBay: 'Holding Bay',
+  onStand: 'On Stand',
+  taxiOut: 'Taxi out',
+  holdShort: 'Hold short',
+  takeoff: 'Takeoff',
 };
 
 export interface LiveDayView {
@@ -30,7 +50,10 @@ export interface LiveDayHandlers {
 const ACTION_LABEL: Record<ActionId, [string, string]> = {
   rushTurnaround: ['Rush Turnaround', 'Halves the Turnaround at the Stand the most urgent Holding aircraft waits for'],
   manualDivert: ['Manual Divert', 'Sends the selected (or lowest-fuel) Holding aircraft away'],
-  priorityLanding: ['Priority Landing', 'Moves the selected (or lowest-fuel) Holding aircraft to the front of the queue'],
+  priorityLanding: [
+    'Priority Landing',
+    'Moves the selected (or lowest-fuel) Holding aircraft to the front of the queue',
+  ],
 };
 const BUILDING: Record<string, string> = ROLE_NAME;
 
@@ -112,7 +135,11 @@ export function mountLiveDay(root: HTMLElement, handlers: LiveDayHandlers): Live
       if (now === lastRender) return;
       lastRender = now;
       if (selected && !sim.flights.some((f) => f.id === selected && f.phase === 'holding')) selected = undefined;
-      if (highlight && !sim.flights.some((f) => f.id === highlight && !['departed', 'diverted', 'crashed'].includes(f.phase))) highlight = undefined;
+      if (
+        highlight &&
+        !sim.flights.some((f) => f.id === highlight && !['departed', 'diverted', 'crashed'].includes(f.phase))
+      )
+        highlight = undefined;
       const lit = (id: string) => (id === highlight ? ' highlight' : '');
       const pickable = (id: string) => `data-id="${esc(id)}" tabindex="0" aria-pressed="${id === highlight}"`;
 
@@ -143,65 +170,137 @@ export function mountLiveDay(root: HTMLElement, handlers: LiveDayHandlers): Live
       const inbound = strips.inbound.slice(0, 8);
       const picked = strips.inbound.find((f) => f.id === highlight);
       if (picked && !inbound.includes(picked)) inbound.push(picked);
-      fill('inbound', inbound.map((f) =>
-        `<li ${pickable(f.id)} class="strip${lit(f.id)}" title="${esc(`${f.spoken} · ${f.type} · ${f.purpose} · arrives ${hhmm(f.eta)}`)}"><b>${esc(f.callsign)}</b><span>${f.type}</span><span class="size">${SIZE[f.size]}</span><span class="t">${hhmm(f.eta)}</span></li>`), strips.inbound.length);
-      fill('holding', strips.holding.map((f) =>
-        `<li ${pickable(f.id)} class="strip${f.lowFuel ? ' low' : ''}${f.id === selected ? ' selected' : ''}${lit(f.id)}" title="${esc(`${f.spoken} · ${f.type} · Holding since ${hhmm(f.since)} · Fuel Reserve ${Math.ceil(f.fuelMinutes)} min`)}"><b>${esc(f.callsign)}</b><span>${f.type}</span><span class="size">${SIZE[f.size]}</span><span class="t fuel">⛽ ${Math.ceil(f.fuelMinutes)}′</span></li>`), strips.holding.length);
-      fill('ground', strips.ground.map((f) =>
-        `<li ${pickable(f.id)} class="strip${lit(f.id)}" title="${esc(`${f.spoken} · ${f.type} · ${(f.waiting ? 'Waiting' : PHASE[f.phase] ?? f.phase)}${f.spot ? ` · ${f.spot}` : ''}`)}"><b>${esc(f.callsign)}</b><span>${f.type}</span><span class="size">${SIZE[f.size]}</span><span class="t">${(f.waiting ? 'Waiting' : PHASE[f.phase] ?? f.phase)}</span></li>`), strips.ground.length);
+      fill(
+        'inbound',
+        inbound.map(
+          (f) =>
+            `<li ${pickable(f.id)} class="strip${lit(f.id)}" title="${esc(`${f.spoken} · ${f.type} · ${f.purpose} · arrives ${hhmm(f.eta)}`)}"><b>${esc(f.callsign)}</b><span>${f.type}</span><span class="size">${SIZE[f.size]}</span><span class="t">${hhmm(f.eta)}</span></li>`,
+        ),
+        strips.inbound.length,
+      );
+      fill(
+        'holding',
+        strips.holding.map(
+          (f) =>
+            `<li ${pickable(f.id)} class="strip${f.lowFuel ? ' low' : ''}${f.id === selected ? ' selected' : ''}${lit(f.id)}" title="${esc(`${f.spoken} · ${f.type} · Holding since ${hhmm(f.since)} · Fuel Reserve ${Math.ceil(f.fuelMinutes)} min`)}"><b>${esc(f.callsign)}</b><span>${f.type}</span><span class="size">${SIZE[f.size]}</span><span class="t fuel">⛽ ${Math.ceil(f.fuelMinutes)}′</span></li>`,
+        ),
+        strips.holding.length,
+      );
+      fill(
+        'ground',
+        strips.ground.map(
+          (f) =>
+            `<li ${pickable(f.id)} class="strip${lit(f.id)}" title="${esc(`${f.spoken} · ${f.type} · ${f.waiting ? 'Waiting' : (PHASE[f.phase] ?? f.phase)}${f.spot ? ` · ${f.spot}` : ''}`)}"><b>${esc(f.callsign)}</b><span>${f.type}</span><span class="size">${SIZE[f.size]}</span><span class="t">${f.waiting ? 'Waiting' : (PHASE[f.phase] ?? f.phase)}</span></li>`,
+        ),
+        strips.ground.length,
+      );
 
       // Emergency Actions
       const availability = actionAvailability(sim);
       const target = selected ?? mostUrgentHolding(sim)?.id;
-      patchHtml($('#actions'), ACTION_IDS.map((id) => {
-        const a = availability[id];
-        const [name, what] = ACTION_LABEL[id];
-        const state = a.missing ? `Needs ${BUILDING[a.missing]}` : a.cooldownLeft > 0 ? `Ready in ${Math.ceil(a.cooldownLeft)} min` : 'Ready';
-        const aim = (id === 'manualDivert' || id === 'priorityLanding') && target ? ` → ${callsignOf(sim, target)}` : '';
-        return `<button type="button" class="action${a.ready ? ' ready' : ''}" data-action="${id}" ${a.ready ? '' : 'disabled'} title="${esc(what)}">
+      patchHtml(
+        $('#actions'),
+        ACTION_IDS.map((id) => {
+          const a = availability[id];
+          const [name, what] = ACTION_LABEL[id];
+          const state = a.missing
+            ? `Needs ${BUILDING[a.missing]}`
+            : a.cooldownLeft > 0
+              ? `Ready in ${Math.ceil(a.cooldownLeft)} min`
+              : 'Ready';
+          const aim =
+            (id === 'manualDivert' || id === 'priorityLanding') && target ? ` → ${callsignOf(sim, target)}` : '';
+          return `<button type="button" class="action${a.ready ? ' ready' : ''}" data-action="${id}" ${a.ready ? '' : 'disabled'} title="${esc(what)}">
           <b>${name}${esc(aim)}</b><span>${state}</span></button>`;
-      }).join(''));
+        }).join(''),
+      );
 
       // Alerts (only when something new happened)
       if (sim.events.length !== lastEvents || highlight !== lastHighlight) {
         lastEvents = sim.events.length;
         lastHighlight = highlight;
-        patchHtml($('#alerts'), alerts(sim).slice(0, 12).map((a) => a.flightId
-          ? `<li class="alert ${a.severity} pickable${lit(a.flightId)}" ${pickable(a.flightId)} role="button" title="Show this aircraft"><span class="t">${hhmm(a.minute)}</span> ${esc(a.text)}</li>`
-          : `<li class="alert ${a.severity}"><span class="t">${hhmm(a.minute)}</span> ${esc(a.text)}</li>`).join('') || '<li class="empty">All quiet</li>');
+        patchHtml(
+          $('#alerts'),
+          alerts(sim)
+            .slice(0, 12)
+            .map((a) =>
+              a.flightId
+                ? `<li class="alert ${a.severity} pickable${lit(a.flightId)}" ${pickable(a.flightId)} role="button" title="Show this aircraft"><span class="t">${hhmm(a.minute)}</span> ${esc(a.text)}</li>`
+                : `<li class="alert ${a.severity}"><span class="t">${hhmm(a.minute)}</span> ${esc(a.text)}</li>`,
+            )
+            .join('') || '<li class="empty">All quiet</li>',
+        );
       }
 
       // Stands
-      patchHtml($('#stands'), standsStatus(sim).map((s) => {
-        const what = s.kind === 'holdingBay' ? `Holding Bay ${s.id}` : `Stand ${s.id} (${s.serves === 'terminal' ? 'Terminal' : 'Cargo Hub'})`;
-        const tip = `${what} · ${s.size} · ${s.state}${s.aircraft ? ` · ${s.flightId} ${s.aircraft}` : ''}`;
-        // state in words and a symbol, not only in colour
-        const status = s.state === 'free' ? '○ free' : `${s.state === 'busy' ? '●' : '◐'} ${s.flightId ? callsignOf(sim, s.flightId) : ''}`;
-        return `<span class="spot ${s.state}${s.kind === 'holdingBay' ? ' bay' : ''}" title="${esc(tip)}"><b>${esc(s.id)}</b><small>${SIZE[s.size]}</small><span class="who">${esc(status)}</span></span>`;
-      }).join(''));
+      patchHtml(
+        $('#stands'),
+        standsStatus(sim)
+          .map((s) => {
+            const what =
+              s.kind === 'holdingBay'
+                ? `Holding Bay ${s.id}`
+                : `Stand ${s.id} (${s.serves === 'terminal' ? 'Terminal' : 'Cargo Hub'})`;
+            const tip = `${what} · ${s.size} · ${s.state}${s.aircraft ? ` · ${s.flightId} ${s.aircraft}` : ''}`;
+            // state in words and a symbol, not only in colour
+            const status =
+              s.state === 'free'
+                ? '○ free'
+                : `${s.state === 'busy' ? '●' : '◐'} ${s.flightId ? callsignOf(sim, s.flightId) : ''}`;
+            return `<span class="spot ${s.state}${s.kind === 'holdingBay' ? ' bay' : ''}" title="${esc(tip)}"><b>${esc(s.id)}</b><small>${SIZE[s.size]}</small><span class="who">${esc(status)}</span></span>`;
+          })
+          .join(''),
+      );
 
       // Runway and wind chips
       const statuses = runwayStatuses(sim);
       const rw = statuses[0]!;
-      const label = (r: typeof rw) => ({ open: 'OPEN', blocked: `BLOCKED until ${r.until !== null ? hhmm(r.until) : ''}`, dark: 'CLOSED (dark)', curfew: 'CURFEW', unconnected: 'NOT CONNECTED', ilsOnly: 'NO LANDINGS (ILS only)', changeover: 'CHANGING DIRECTION' })[r.state];
-      const tip = (r: typeof rw) => r.state === 'dark' ? 'Only Lit or ILS Runways work after 20:00'
-        : r.state === 'blocked' ? 'Cleared faster with a Fire & Rescue Station'
-        : r.state === 'unconnected' ? 'Needs Taxiway connectors at both ends'
-        : r.state === 'ilsOnly' ? 'Bad weather: only ILS Runways can take landings'
-        : r.state === 'changeover' ? 'The wind changed: the Runway is being turned round (a few minutes)' : 'Landing and taking off into the wind';
-      patchHtml($('#runway-chip'), statuses.map((r) =>
-        `<span class="chip ${r.state}" title="${esc(tip(r))}">RWY ${esc(r.name)} ${label(r)}</span>`).join(''));
+      const label = (r: typeof rw) =>
+        ({
+          open: 'OPEN',
+          blocked: `BLOCKED until ${r.until !== null ? hhmm(r.until) : ''}`,
+          dark: 'CLOSED (dark)',
+          curfew: 'CURFEW',
+          unconnected: 'NOT CONNECTED',
+          ilsOnly: 'NO LANDINGS (ILS only)',
+          changeover: 'CHANGING DIRECTION',
+        })[r.state];
+      const tip = (r: typeof rw) =>
+        r.state === 'dark'
+          ? 'Only Lit or ILS Runways work after 20:00'
+          : r.state === 'blocked'
+            ? 'Cleared faster with a Fire & Rescue Station'
+            : r.state === 'unconnected'
+              ? 'Needs Taxiway connectors at both ends'
+              : r.state === 'ilsOnly'
+                ? 'Bad weather: only ILS Runways can take landings'
+                : r.state === 'changeover'
+                  ? 'The wind changed: the Runway is being turned round (a few minutes)'
+                  : 'Landing and taking off into the wind';
+      patchHtml(
+        $('#runway-chip'),
+        statuses
+          .map((r) => `<span class="chip ${r.state}" title="${esc(tip(r))}">RWY ${esc(r.name)} ${label(r)}</span>`)
+          .join(''),
+      );
       $('#wind-chip').textContent = `Wind ${String(rw.wind.direction).padStart(3, '0')}° ${rw.wind.knots} kt`;
 
       // Movements per hour
       const hours = movementsPerHour(sim, sim.flights);
       const max = Math.max(4, ...hours.map((h) => Math.max(h.done, h.forecast)));
       const currentHour = Math.floor(now / 60);
-      patchHtml($('#hours'), hours.map((h) =>
-        `<div class="hour${h.hour === currentHour ? ' now' : ''}" title="${String(h.hour).padStart(2, '0')}:00 · ${h.done} done / ${h.forecast} expected">
+      patchHtml(
+        $('#hours'),
+        hours
+          .map(
+            (h) =>
+              `<div class="hour${h.hour === currentHour ? ' now' : ''}" title="${String(h.hour).padStart(2, '0')}:00 · ${h.done} done / ${h.forecast} expected">
           <div class="bar forecast" style="height:${(h.forecast / max) * 100}%"></div>
           <div class="bar done" style="height:${(h.done / max) * 100}%"></div>
-          <span>${String(h.hour).padStart(2, '0')}</span></div>`).join(''));
+          <span>${String(h.hour).padStart(2, '0')}</span></div>`,
+          )
+          .join(''),
+      );
     },
   };
 
@@ -228,12 +327,19 @@ export function mountLiveDay(root: HTMLElement, handlers: LiveDayHandlers): Live
         <div class="alert-actions"><button type="button" data-ack>Intervene</button></div>`;
     } else {
       const events = alert.events ?? [];
-      const worst = events.some((e) => e.kind === 'crash') ? 'CRASH' : events.some((e) => e.kind === 'incident' || e.kind === 'taxiIncident') ? 'INCIDENT' : 'DIVERSION';
+      const worst = events.some((e) => e.kind === 'crash')
+        ? 'CRASH'
+        : events.some((e) => e.kind === 'incident' || e.kind === 'taxiIncident')
+          ? 'INCIDENT'
+          : 'DIVERSION';
       const blocked = runwayStatuses(sim).filter((r) => r.state === 'blocked');
       const cost = events.reduce((n, e) => n + e.cost, 0);
-      const advice = worst === 'DIVERSION'
-        ? 'Diverted aircraft bring no fees or Movements.'
-        : blocked.length ? `${blocked.map((r) => `RWY ${r.name} blocked until ${r.until !== null ? hhmm(r.until) : ''}`).join(', ')}. A Fire & Rescue Station clears it faster.` : '';
+      const advice =
+        worst === 'DIVERSION'
+          ? 'Diverted aircraft bring no fees or Movements.'
+          : blocked.length
+            ? `${blocked.map((r) => `RWY ${r.name} blocked until ${r.until !== null ? hhmm(r.until) : ''}`).join(', ')}. A Fire & Rescue Station clears it faster.`
+            : '';
       banner.innerHTML = `<b>${worst}</b><span>${events.map((e) => esc(describeEvent(sim, e))).join('<br>')}${cost ? `<br>Cost: −$${cost.toLocaleString('en-US')}` : ''}${advice ? `<br><small>${esc(advice)}</small>` : ''}</span>
         <div class="alert-actions"><button type="button" data-ack>Continue</button></div>`;
     }

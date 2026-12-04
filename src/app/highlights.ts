@@ -8,9 +8,24 @@ import { TILE_SIZE } from '../sim/layout';
 import type { CameraState } from '../render/view';
 
 /** How slow a Highlight plays (game minutes per real second), how long, how often, and how close the camera goes. */
-export const HIGHLIGHT = { minutesPerSecond: 1, ms: 2600, gapMs: 6000, captionMs: 1800, radius: 150, quietAfterDragMs: 4000 } as const;
+export const HIGHLIGHT = {
+  minutesPerSecond: 1,
+  ms: 2600,
+  gapMs: 6000,
+  captionMs: 1800,
+  radius: 150,
+  quietAfterDragMs: 4000,
+} as const;
 /** The moments worth slowing down for; the others only get a caption. */
-export const HIGHLIGHT_KINDS: ReadonlySet<Moment['kind']> = new Set(['crash', 'incident', 'taxiIncident', 'mayday', 'jam', 'stands', 'holding']);
+export const HIGHLIGHT_KINDS: ReadonlySet<Moment['kind']> = new Set([
+  'crash',
+  'incident',
+  'taxiIncident',
+  'mayday',
+  'jam',
+  'stands',
+  'holding',
+]);
 const SEVERITY = { danger: 2, warn: 1, info: 0 } as const;
 
 /** The camera a Highlight moves (the airfield view's). */

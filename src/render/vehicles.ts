@@ -42,7 +42,16 @@ class Parts {
     return n;
   }
   /** A box w (along x) × h × d (across, z) centred on (x, y, z). */
-  box(paint: Paint, w: number, h: number, d: number, x: number, y: number, z: number, o: { rz?: number; rx?: number; parent?: TransformNode } = {}): Mesh {
+  box(
+    paint: Paint,
+    w: number,
+    h: number,
+    d: number,
+    x: number,
+    y: number,
+    z: number,
+    o: { rz?: number; rx?: number; parent?: TransformNode } = {},
+  ): Mesh {
     const m = MeshBuilder.CreateBox('vp', { width: w, height: h, depth: d }, this.scene);
     m.position.set(x, y, z);
     if (o.rz) m.rotation.z = o.rz;
@@ -63,7 +72,11 @@ class Parts {
       tyre.rotation.x = Math.PI / 2;
       tyre.position.set(x, r, z);
       this.add(tyre, 'dark');
-      const hub = MeshBuilder.CreateCylinder('vp', { diameter: r * 1.1, height: width + 0.04, tessellation: 10 }, this.scene);
+      const hub = MeshBuilder.CreateCylinder(
+        'vp',
+        { diameter: r * 1.1, height: width + 0.04, tessellation: 10 },
+        this.scene,
+      );
       hub.rotation.x = Math.PI / 2;
       hub.position.set(x, r, z);
       this.add(hub, 'grey');
@@ -72,8 +85,18 @@ class Parts {
   /** A cab: painted shell below a window band all round, corner posts and a roof; its floor at y0, centred on (x, z). */
   cab(paint: Paint, w: number, h: number, d: number, x: number, y0: number, glassFrom = 0.45, z = 0): void {
     this.box(paint, w, h * glassFrom, d, x, y0 + (h * glassFrom) / 2, z);
-    this.box('glass', w - 0.08, h * (1 - glassFrom) - 0.12, d - 0.08, x, y0 + h * glassFrom + (h * (1 - glassFrom) - 0.12) / 2, z);
-    for (const sx of [-w / 2 + 0.05, w / 2 - 0.05]) for (const sz of [-d / 2 + 0.05, d / 2 - 0.05]) this.box(paint, 0.1, h * (1 - glassFrom), 0.1, x + sx, y0 + h * (1 + glassFrom) / 2 - 0.06, z + sz);
+    this.box(
+      'glass',
+      w - 0.08,
+      h * (1 - glassFrom) - 0.12,
+      d - 0.08,
+      x,
+      y0 + h * glassFrom + (h * (1 - glassFrom) - 0.12) / 2,
+      z,
+    );
+    for (const sx of [-w / 2 + 0.05, w / 2 - 0.05])
+      for (const sz of [-d / 2 + 0.05, d / 2 - 0.05])
+        this.box(paint, 0.1, h * (1 - glassFrom), 0.1, x + sx, y0 + (h * (1 + glassFrom)) / 2 - 0.06, z + sz);
     this.box(paint, w + 0.06, 0.12, d + 0.06, x, y0 + h - 0.06, z);
   }
   /** Merges the parts into one mesh per paint (the pivots go). */
@@ -197,7 +220,12 @@ const BUILD: Record<VehicleKind, (p: Parts) => void> = { tug, cart, belt, fuel, 
 
 /** One hidden master mesh per kind and paint, to be instanced; `caster` lets them cast shadows. */
 export function vehicleMasters(scene: Scene, caster: (m: Mesh) => void): Record<VehicleKind, Mesh[]> {
-  const mats = new Map(Object.entries(PAINTS).map(([name, [hex, rough, metal, clear]]) => [name, pbr(scene, `vehicle-${name}`, hex, rough, metal, clear)]));
+  const mats = new Map(
+    Object.entries(PAINTS).map(([name, [hex, rough, metal, clear]]) => [
+      name,
+      pbr(scene, `vehicle-${name}`, hex, rough, metal, clear),
+    ]),
+  );
   const out = {} as Record<VehicleKind, Mesh[]>;
   for (const kind of Object.keys(BUILD) as VehicleKind[]) {
     const parts = new Parts(scene);

@@ -2,8 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { REAL_TIME } from '../sim/clock';
 import { claimsKey, keyCommand, type KeyContext, type KeyPress } from './keys';
 
-const press = (key: string, more: Partial<KeyPress> = {}): KeyPress =>
-  ({ key, ctrlKey: false, metaKey: false, altKey: false, inField: false, onButton: false, ...more });
+const press = (key: string, more: Partial<KeyPress> = {}): KeyPress => ({
+  key,
+  ctrlKey: false,
+  metaKey: false,
+  altKey: false,
+  inField: false,
+  onButton: false,
+  ...more,
+});
 const day: KeyContext = { menuOpen: false, optionsOpen: false, replaying: false, dayRunning: true, fuelAlert: false };
 const planMode: KeyContext = { ...day, dayRunning: false };
 const replay: KeyContext = { ...planMode, replaying: true };

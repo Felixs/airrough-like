@@ -12,7 +12,11 @@ function recordedDay(until: number): { rec: DayRecording; sim: Simulation } {
   const rec = createRecording(sim);
   while (sim.clock.minute < until) {
     if (sim.pendingAlert) {
-      sim = recordInput(rec, sim, sim.pendingAlert.kind === 'fuel' ? (s) => resolveFuel(s, 'divert') : acknowledgeAlert);
+      sim = recordInput(
+        rec,
+        sim,
+        sim.pendingAlert.kind === 'fuel' ? (s) => resolveFuel(s, 'divert') : acknowledgeAlert,
+      );
       continue;
     }
     sim = stepSimulation(sim);

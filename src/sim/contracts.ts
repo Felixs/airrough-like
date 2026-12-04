@@ -10,8 +10,18 @@ import type { UnlockableId } from './meta';
 import { createRandom, mixSeed } from './random';
 
 export type ContractId =
-  | 'freightPartner' | 'cargoConversion' | 'widebodyDeal' | 'regionalShuttle' | 'nightMail' | 'holidayCharter'
-  | 'signingBonus' | 'landGrant' | 'hubCarrier' | 'heavyFreight' | 'lowCostBase' | 'expansionDeal';
+  | 'freightPartner'
+  | 'cargoConversion'
+  | 'widebodyDeal'
+  | 'regionalShuttle'
+  | 'nightMail'
+  | 'holidayCharter'
+  | 'signingBonus'
+  | 'landGrant'
+  | 'hubCarrier'
+  | 'heavyFreight'
+  | 'lowCostBase'
+  | 'expansionDeal';
 
 /** Standard Contracts are there from the first Run; trade-off and growth ones are Unlockables. */
 export type ContractKind = 'standard' | 'tradeOff' | 'growth';
@@ -59,8 +69,15 @@ export interface ContractEffects {
 }
 
 export const NO_CONTRACT_EFFECTS: ContractEffects = {
-  cargoShareFactor: 1, cargoConversion: 0, sizeAdd: { small: 0, medium: 0, large: 0 }, cargoLargeShare: 0,
-  demandFactor: 1, quotaFactor: 1, extras: [], fees: [], turnaround: [],
+  cargoShareFactor: 1,
+  cargoConversion: 0,
+  sizeAdd: { small: 0, medium: 0, large: 0 },
+  cargoLargeShare: 0,
+  demandFactor: 1,
+  quotaFactor: 1,
+  extras: [],
+  fees: [],
+  turnaround: [],
 };
 
 export interface ContractDef {
@@ -103,71 +120,131 @@ export const CONTRACT_RULES = {
 
 export const CONTRACTS: readonly ContractDef[] = [
   {
-    id: 'freightPartner', name: 'Freight Partner', icon: '📦', kind: 'standard',
+    id: 'freightPartner',
+    name: 'Freight Partner',
+    icon: '📦',
+    kind: 'standard',
     describe: (t) => `+50% Cargo flights; Cargo fees ${pct(0.2, t)}`,
     effects: (t) => ({ cargoShareFactor: 1.5, fees: [{ purpose: 'cargo', factor: bonus(0.2, t) }] }),
   },
   {
-    id: 'cargoConversion', name: 'Cargo Conversion', icon: '🔁', kind: 'standard',
+    id: 'cargoConversion',
+    name: 'Cargo Conversion',
+    icon: '🔁',
+    kind: 'standard',
     describe: (t) => `25% of Passenger flights come as Cargo; Cargo fees ${pct(0.1, t)}`,
     effects: (t) => ({ cargoConversion: 0.25, fees: [{ purpose: 'cargo', factor: bonus(0.1, t) }] }),
   },
   {
-    id: 'widebodyDeal', name: 'Wide-body Deal', icon: '✈', kind: 'standard',
+    id: 'widebodyDeal',
+    name: 'Wide-body Deal',
+    icon: '✈',
+    kind: 'standard',
     describe: (t) => `+10% Large aircraft; Large fees ${pct(0.25, t)}`,
-    effects: (t) => ({ sizeAdd: { small: 0, medium: 0, large: 0.1 }, fees: [{ size: 'large', factor: bonus(0.25, t) }] }),
+    effects: (t) => ({
+      sizeAdd: { small: 0, medium: 0, large: 0.1 },
+      fees: [{ size: 'large', factor: bonus(0.25, t) }],
+    }),
   },
   {
-    id: 'regionalShuttle', name: 'Regional Shuttle', icon: '🛩', kind: 'standard',
+    id: 'regionalShuttle',
+    name: 'Regional Shuttle',
+    icon: '🛩',
+    kind: 'standard',
     describe: (t) => `+20% Small aircraft; Small Turnaround −${Math.round(20 * tierScale(t))}%`,
-    effects: (t) => ({ sizeAdd: { small: 0.2, medium: 0, large: 0 }, turnaround: [{ size: 'small', factor: 1 - 0.2 * tierScale(t) }] }),
+    effects: (t) => ({
+      sizeAdd: { small: 0.2, medium: 0, large: 0 },
+      turnaround: [{ size: 'small', factor: 1 - 0.2 * tierScale(t) }],
+    }),
   },
   {
-    id: 'nightMail', name: 'Night Mail', icon: '🌙', kind: 'standard', needsLitRunway: true,
+    id: 'nightMail',
+    name: 'Night Mail',
+    icon: '🌙',
+    kind: 'standard',
+    needsLitRunway: true,
     describe: (t) => `Extra Cargo arrivals 20:00–21:45; Cargo arriving after 20:00 pays ${pct(1, t)}`,
     effects: (t) => ({
-      extras: [{ share: 0.08, purpose: 'cargo', mix: { small: 0.5, medium: 0.5, large: 0 }, window: [20 * 60, 21 * 60 + 45] }],
+      extras: [
+        { share: 0.08, purpose: 'cargo', mix: { small: 0.5, medium: 0.5, large: 0 }, window: [20 * 60, 21 * 60 + 45] },
+      ],
       fees: [{ purpose: 'cargo', fromMinute: 20 * 60, factor: bonus(1, t) }],
     }),
   },
   {
-    id: 'holidayCharter', name: 'Holiday Charter', icon: '🏖', kind: 'standard',
+    id: 'holidayCharter',
+    name: 'Holiday Charter',
+    icon: '🏖',
+    kind: 'standard',
     describe: (t) => `Rush Day: +30% Passenger flights, their fees ${pct(0.3, t)}`,
-    effects: (t) => ({ extras: [{ share: 0.22, purpose: 'passenger', weekday: 5 }], fees: [{ purpose: 'passenger', weekday: 5, factor: bonus(0.3, t) }] }),
+    effects: (t) => ({
+      extras: [{ share: 0.22, purpose: 'passenger', weekday: 5 }],
+      fees: [{ purpose: 'passenger', weekday: 5, factor: bonus(0.3, t) }],
+    }),
   },
   {
-    id: 'signingBonus', name: 'Signing Bonus', icon: '💰', kind: 'standard', repeatable: true,
+    id: 'signingBonus',
+    name: 'Signing Bonus',
+    icon: '💰',
+    kind: 'standard',
+    repeatable: true,
     describe: (t) => `$${(40_000 * tierScale(t)).toLocaleString('en-US')} once; traffic unchanged`,
     effects: () => ({}),
     money: (t) => Math.round(40_000 * tierScale(t)),
   },
   {
-    id: 'landGrant', name: 'Land Grant', icon: '🗺', kind: 'standard', repeatable: true,
+    id: 'landGrant',
+    name: 'Land Grant',
+    icon: '🗺',
+    kind: 'standard',
+    repeatable: true,
     describe: () => 'Your next Land Plot is free',
     effects: () => ({}),
     freePlots: 1,
   },
   {
-    id: 'hubCarrier', name: 'Hub Carrier', icon: '🏢', kind: 'tradeOff', catch: 'Cargo flights −30%',
+    id: 'hubCarrier',
+    name: 'Hub Carrier',
+    icon: '🏢',
+    kind: 'tradeOff',
+    catch: 'Cargo flights −30%',
     describe: (t) => `Passenger fees ${pct(0.4, t)}`,
     effects: (t) => ({ cargoShareFactor: 0.7, fees: [{ purpose: 'passenger', factor: bonus(0.4, t) }] }),
   },
   {
-    id: 'heavyFreight', name: 'Heavy Freight', icon: '🏗', kind: 'tradeOff', catch: 'Large Turnaround +15%',
+    id: 'heavyFreight',
+    name: 'Heavy Freight',
+    icon: '🏗',
+    kind: 'tradeOff',
+    catch: 'Large Turnaround +15%',
     describe: (t) => `30% of Cargo flights come as Large aircraft; Cargo fees ${pct(0.4, t)}`,
-    effects: (t) => ({ cargoLargeShare: 0.3, fees: [{ purpose: 'cargo', factor: bonus(0.4, t) }], turnaround: [{ size: 'large', factor: 1.15 }] }),
+    effects: (t) => ({
+      cargoLargeShare: 0.3,
+      fees: [{ purpose: 'cargo', factor: bonus(0.4, t) }],
+      turnaround: [{ size: 'large', factor: 1.15 }],
+    }),
   },
   {
-    id: 'lowCostBase', name: 'Low-cost Base', icon: '🎫', kind: 'tradeOff', catch: 'Daily Quota +5%',
+    id: 'lowCostBase',
+    name: 'Low-cost Base',
+    icon: '🎫',
+    kind: 'tradeOff',
+    catch: 'Daily Quota +5%',
     describe: (t) => `+25% Small and Medium Passenger flights, their fees ${pct(0.15, t)}`,
     effects: (t) => ({
       extras: [{ share: 0.25, purpose: 'passenger', mix: { small: 0.5, medium: 0.5, large: 0 } }],
-      fees: [{ purpose: 'passenger', size: 'small', factor: bonus(0.15, t) }, { purpose: 'passenger', size: 'medium', factor: bonus(0.15, t) }],
+      fees: [
+        { purpose: 'passenger', size: 'small', factor: bonus(0.15, t) },
+        { purpose: 'passenger', size: 'medium', factor: bonus(0.15, t) },
+      ],
       quotaFactor: 1.05,
     }),
   },
   {
-    id: 'expansionDeal', name: 'Expansion Deal', icon: '📈', kind: 'growth',
+    id: 'expansionDeal',
+    name: 'Expansion Deal',
+    icon: '📈',
+    kind: 'growth',
     describe: (t) => `+15% Demand (the Daily Quota rises with it); all fees ${pct(0.15, t)}`,
     effects: (t) => ({ demandFactor: 1.15, fees: [{ factor: bonus(0.15, t) }] }),
   },
@@ -175,7 +252,9 @@ export const CONTRACTS: readonly ContractDef[] = [
 
 /** The Unlockable each kind of Contract needs. */
 export const CONTRACT_UNLOCK: Readonly<Record<ContractKind, UnlockableId | null>> = {
-  standard: null, tradeOff: 'tradeOffContracts', growth: 'growthContracts',
+  standard: null,
+  tradeOff: 'tradeOffContracts',
+  growth: 'growthContracts',
 };
 
 export const contractDef = (id: ContractId): ContractDef => CONTRACTS.find((c) => c.id === id)!;
@@ -211,11 +290,23 @@ export function contractEffects(signed: readonly ContractRef[] | undefined): Con
 }
 
 /** × fees for one flight under the signed Contracts. */
-export function feeBonus(e: ContractEffects, purpose: Purpose, size: SizeClass, arrivalMinute: number, weekday: number): number {
-  return e.fees.reduce((f, r) =>
-    (r.purpose === undefined || r.purpose === purpose) && (r.size === undefined || r.size === size) &&
-    (r.fromMinute === undefined || arrivalMinute >= r.fromMinute) && (r.weekday === undefined || r.weekday === weekday)
-      ? f * r.factor : f, 1);
+export function feeBonus(
+  e: ContractEffects,
+  purpose: Purpose,
+  size: SizeClass,
+  arrivalMinute: number,
+  weekday: number,
+): number {
+  return e.fees.reduce(
+    (f, r) =>
+      (r.purpose === undefined || r.purpose === purpose) &&
+      (r.size === undefined || r.size === size) &&
+      (r.fromMinute === undefined || arrivalMinute >= r.fromMinute) &&
+      (r.weekday === undefined || r.weekday === weekday)
+        ? f * r.factor
+        : f,
+    1,
+  );
 }
 
 /** × Turnaround for one flight under the signed Contracts. */
@@ -248,9 +339,11 @@ export function offerContracts(ctx: OfferContext): ContractRef[] {
   const tier = Math.min(3, ctx.week);
   const pool = CONTRACTS.filter((c) => {
     const unlock = CONTRACT_UNLOCK[c.kind];
-    return (!unlock || ctx.unlocks.includes(unlock)) &&
+    return (
+      (!unlock || ctx.unlocks.includes(unlock)) &&
       (c.repeatable || !ctx.signed.some((s) => s.id === c.id)) &&
-      (!c.needsLitRunway || ctx.hasLitRunway);
+      (!c.needsLitRunway || ctx.hasLitRunway)
+    );
   });
   const rest = pool.filter((c) => !ctx.exclude?.some((e) => e.id === c.id));
   const rng = createRandom(mixSeed(ctx.seed, ctx.week, 0xc0de + (ctx.reroll ?? 0) * 0x101));

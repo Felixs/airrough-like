@@ -26,8 +26,12 @@ export function centreLine(layout: AirportLayout): Set<string> {
     // both → a real junction. Runway connectors are vertical (or horizontal for vertical Runways).
     const row = (yy: number) => Array.from({ length: t.w }, (_, i) => at(t.x + i, yy)).some(Boolean);
     const col = (xx: number) => Array.from({ length: t.h }, (_, i) => at(xx, t.y + i)).some(Boolean);
-    const touchesRunwayEnd = layout.runways.some((r) => (t.y + t.h === r.y || t.y === r.y + r.h) && t.x >= r.x && t.x + t.w <= r.x + r.w);
-    const touchesRunwaySide = layout.runways.some((r) => (t.x + t.w === r.x || t.x === r.x + r.w) && t.y >= r.y && t.y + t.h <= r.y + r.h);
+    const touchesRunwayEnd = layout.runways.some(
+      (r) => (t.y + t.h === r.y || t.y === r.y + r.h) && t.x >= r.x && t.x + t.w <= r.x + r.w,
+    );
+    const touchesRunwaySide = layout.runways.some(
+      (r) => (t.x + t.w === r.x || t.x === r.x + r.w) && t.y >= r.y && t.y + t.h <= r.y + r.h,
+    );
     const ns = row(t.y - 1) || row(t.y + t.h) || touchesRunwayEnd;
     const ew = col(t.x - 1) || col(t.x + t.w) || touchesRunwaySide;
     const vertical = t.h > t.w || (t.h === t.w && ns && !ew);
@@ -63,7 +67,6 @@ export function centreLine(layout: AirportLayout): Set<string> {
   }
   return out;
 }
-
 
 export interface Tile {
   readonly x: number;
@@ -189,7 +192,8 @@ const reachableCache = new WeakMap<AirportLayout, ReadonlySet<string>>();
 /** Stands and Holding Bays aircraft can reach from a Runway and leave by (cached per layout). */
 export function reachableSpotsOf(layout: AirportLayout): ReadonlySet<string> {
   let spots = reachableCache.get(layout);
-  if (!spots) reachableCache.set(layout, (spots = layout.runways.length ? buildTaxiNetwork(layout).reachableSpots : new Set()));
+  if (!spots)
+    reachableCache.set(layout, (spots = layout.runways.length ? buildTaxiNetwork(layout).reachableSpots : new Set()));
   return spots;
 }
 
@@ -226,8 +230,15 @@ export function buildTaxiNetwork(layout: AirportLayout): TaxiNetwork {
     if (c !== undefined && withExit.has(c) && withHold.has(c)) reachableSpots.add(s.id);
   }
   return {
-    layout, tiles, centre: centreLine(layout), runways, component, reachableSpots,
-    runway: main?.runway ?? layout.runways[0], runwayExit: main?.runwayExit ?? nowhere, holdPoint: main?.holdPoint ?? nowhere,
+    layout,
+    tiles,
+    centre: centreLine(layout),
+    runways,
+    component,
+    reachableSpots,
+    runway: main?.runway ?? layout.runways[0],
+    runwayExit: main?.runwayExit ?? nowhere,
+    holdPoint: main?.holdPoint ?? nowhere,
   };
 }
 
@@ -256,7 +267,8 @@ const OFF_CENTRE_COST = 6;
  */
 /** Tiles a route must keep off: a fixed set, or a test given the tile and how many steps from the start it is reached. */
 export type Avoid = ReadonlySet<string> | ((key: string, steps: number) => boolean);
-const avoids = (avoid: Avoid | undefined, k: string, steps: number) => !!avoid && (typeof avoid === 'function' ? avoid(k, steps) : avoid.has(k));
+const avoids = (avoid: Avoid | undefined, k: string, steps: number) =>
+  !!avoid && (typeof avoid === 'function' ? avoid(k, steps) : avoid.has(k));
 
 function searchPath(network: TaxiNetwork, from: Tile, to: Tile, avoid?: Avoid): Tile[] | null {
   const start = key(from);
@@ -271,7 +283,7 @@ function searchPath(network: TaxiNetwork, from: Tile, to: Tile, avoid?: Avoid): 
   const less = (a: [number, number, Tile], b: [number, number, Tile]) => a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]);
   const push = (e: [number, number, Tile]) => {
     heap.push(e);
-    for (let i = heap.length - 1; i > 0;) {
+    for (let i = heap.length - 1; i > 0; ) {
       const p = (i - 1) >> 1;
       if (!less(heap[i]!, heap[p]!)) break;
       [heap[i], heap[p]] = [heap[p]!, heap[i]!];
@@ -283,7 +295,7 @@ function searchPath(network: TaxiNetwork, from: Tile, to: Tile, avoid?: Avoid): 
     const last = heap.pop()!;
     if (heap.length) {
       heap[0] = last;
-      for (let i = 0; ;) {
+      for (let i = 0; ; ) {
         const l = 2 * i + 1;
         const r = l + 1;
         let m = i;
@@ -302,7 +314,12 @@ function searchPath(network: TaxiNetwork, from: Tile, to: Tile, avoid?: Avoid): 
     if (done.has(k)) continue;
     done.add(k);
     if (k === goal) break;
-    for (const n of [{ x: t.x + 1, y: t.y }, { x: t.x - 1, y: t.y }, { x: t.x, y: t.y + 1 }, { x: t.x, y: t.y - 1 }]) {
+    for (const n of [
+      { x: t.x + 1, y: t.y },
+      { x: t.x - 1, y: t.y },
+      { x: t.x, y: t.y + 1 },
+      { x: t.x, y: t.y - 1 },
+    ]) {
       const nk = key(n);
       const ns = steps.get(k)! + 1;
       if (!network.tiles.has(nk) || done.has(nk) || avoids(avoid, nk, ns)) continue;

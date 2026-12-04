@@ -1,0 +1,8 @@
+#!/bin/sh
+# Checks the staged files with Biome (formatting and lint) before each commit.
+# Turned on by `npm ci` (the prepare script sets core.hooksPath). Fix findings with `npm run format`.
+if [ ! -x node_modules/.bin/biome ]; then
+  echo "pre-commit: Biome is not installed; run npm ci" >&2
+  exit 1
+fi
+exec node_modules/.bin/biome check --staged --no-errors-on-unmatched --files-ignore-unknown=true

@@ -3,7 +3,8 @@ import { createLayout, startingAirport, type Structure } from './layout';
 import { createSimulation, radarLoad, stepSimulation, type ScheduledFlight, type Simulation } from './simulation';
 import { runUntil } from './testHelpers';
 
-const sim = (schedule: ScheduledFlight[], radarLevel?: number) => createSimulation({ layout: startingAirport(), schedule, seed: 1, ...(radarLevel ? { radarLevel } : {}) });
+const sim = (schedule: ScheduledFlight[], radarLevel?: number) =>
+  createSimulation({ layout: startingAirport(), schedule, seed: 1, ...(radarLevel ? { radarLevel } : {}) });
 const flight = (s: Simulation, id: string) => s.flights.find((f) => f.id === id)!;
 /** Minute the flight entered `phase`, stepping until it does. */
 const whenPhase = (start: Simulation, id: string, phase: string) => {
@@ -37,15 +38,29 @@ describe('Runway assignment and Holding', () => {
   });
 
   it('counts down the Fuel Reserve by Size Class while Holding', () => {
-    const s = runUntil(sim([{ id: 'S', type: 'C208', arrivalMinute: 360 }, { id: 'M', type: 'A320', arrivalMinute: 360 }, { id: 'L', type: 'B77W', arrivalMinute: 360 }]), 370);
+    const s = runUntil(
+      sim([
+        { id: 'S', type: 'C208', arrivalMinute: 360 },
+        { id: 'M', type: 'A320', arrivalMinute: 360 },
+        { id: 'L', type: 'B77W', arrivalMinute: 360 },
+      ]),
+      370,
+    );
     expect(flight(s, 'L').fuelMinutes).toBe(45); // 55 − 10; no Large Stand, so it keeps Holding
   });
 
   it('Crashes an aircraft whose Fuel Reserve runs out', () => {
     // A long Runway but no Large Stand: the B777 could land but never gets a Stand
     const base = startingAirport();
-    const layout = createLayout(base.width, base.height, base.structures.map((s): Structure => (s.kind === 'runway' ? { ...s, length: 'long' } : s)));
-    const end = runUntil(createSimulation({ layout, seed: 1, schedule: [{ id: 'L', type: 'B77W', arrivalMinute: 360 }] }), 420);
+    const layout = createLayout(
+      base.width,
+      base.height,
+      base.structures.map((s): Structure => (s.kind === 'runway' ? { ...s, length: 'long' } : s)),
+    );
+    const end = runUntil(
+      createSimulation({ layout, seed: 1, schedule: [{ id: 'L', type: 'B77W', arrivalMinute: 360 }] }),
+      420,
+    );
     expect(flight(end, 'L').phase).toBe('crashed');
     expect(flight(end, 'L').phaseStart).toBe(415);
     expect(flight(end, 'L').position).toBe(null);
@@ -54,7 +69,9 @@ describe('Runway assignment and Holding', () => {
 
   it('only starts a landing when a fitting Stand or Holding Bay is free', () => {
     // One Medium Terminal Stand and one Medium Holding Bay: the third A320 waits in Holding for the first to leave
-    const three = ['1', '2', '3'].map((id): ScheduledFlight => ({ id, type: 'A320', arrivalMinute: 360, fuelMinutes: 120 }));
+    const three = ['1', '2', '3'].map(
+      (id): ScheduledFlight => ({ id, type: 'A320', arrivalMinute: 360, fuelMinutes: 120 }),
+    );
     const s = sim(three);
     const firstOff = whenPhase(s, '1', 'taxiOut');
     expect(whenPhase(s, '2', 'landing')).toBeLessThan(firstOff);
@@ -65,7 +82,13 @@ describe('Runway assignment and Holding', () => {
   it('lets a waiting departure take the Runway after 3 minutes even with arrivals queued', () => {
     const alone = sim([{ id: 'N', type: 'A320', arrivalMinute: 360 }]);
     const holdAt = whenPhase(alone, 'N', 'holdShort');
-    const arrivals = ['C208F', 'C208F', 'C208', 'C208', 'Q400', 'A320'].map((type, i): ScheduledFlight => ({ id: `ARR${i}`, type: type as ScheduledFlight['type'], arrivalMinute: holdAt - 1 }));
+    const arrivals = ['C208F', 'C208F', 'C208', 'C208', 'Q400', 'A320'].map(
+      (type, i): ScheduledFlight => ({
+        id: `ARR${i}`,
+        type: type as ScheduledFlight['type'],
+        arrivalMinute: holdAt - 1,
+      }),
+    );
     const busy = sim([{ id: 'N', type: 'A320', arrivalMinute: 360 }, ...arrivals]);
     const takeoffAt = whenPhase(busy, 'N', 'takeoff');
     expect(takeoffAt).toBeGreaterThanOrEqual(holdAt + 3);

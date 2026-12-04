@@ -21,7 +21,11 @@ export function contractCard(ref: ContractRef, index?: number): string {
  * After a won Week: "Week won, pick an Airline Contract". Three cards, a Reroll button (three new ones for money)
  * and a Skip button; `onChoice` gets the index of the Contract signed, null for Skip or 'reroll'.
  */
-export function showContractOffer(root: HTMLElement, run: RunState, onChoice: (index: number | null | 'reroll') => void): void {
+export function showContractOffer(
+  root: HTMLElement,
+  run: RunState,
+  onChoice: (index: number | null | 'reroll') => void,
+): void {
   const offer = run.contractOffer ?? [];
   const won = run.history[run.history.length - 1]?.week ?? run.week - 1;
   const el = document.createElement('div');
@@ -58,7 +62,8 @@ export function showContractOffer(root: HTMLElement, run: RunState, onChoice: (i
     else if ((e.key === 'r' || e.key === 'R') && canReroll) choose('reroll');
   };
   window.addEventListener('keydown', onKey);
-  for (const b of el.querySelectorAll<HTMLButtonElement>('button[data-contract]')) b.addEventListener('click', () => choose(Number(b.dataset.contract)));
+  for (const b of el.querySelectorAll<HTMLButtonElement>('button[data-contract]'))
+    b.addEventListener('click', () => choose(Number(b.dataset.contract)));
   el.querySelector('button.skip')!.addEventListener('click', () => choose(null));
   el.querySelector('button.reroll')!.addEventListener('click', () => choose('reroll'));
   root.appendChild(el);

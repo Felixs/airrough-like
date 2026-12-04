@@ -5,8 +5,19 @@ import { STORIES, storyFor } from './stories';
 
 // A Medium Runway (36 tiles, x 0–35) with connectors at its west end, at x 14 and at its east end.
 const runway = { kind: 'runway', x: 0, y: 0, w: 36, h: 4, length: 'medium', surface: 'asphalt' } as const;
-const connectors = [{ x: 1, y: 5 }, { x: 14, y: 5 }, { x: 34, y: 5 }];
-const access: RunwayAccess = { index: 0, runway, vertical: false, connectors, holdPoint: connectors[0]!, runwayExit: connectors[2]! };
+const connectors = [
+  { x: 1, y: 5 },
+  { x: 14, y: 5 },
+  { x: 34, y: 5 },
+];
+const access: RunwayAccess = {
+  index: 0,
+  runway,
+  vertical: false,
+  connectors,
+  holdPoint: connectors[0]!,
+  runwayExit: connectors[2]!,
+};
 
 describe('Landing and takeoff paths', () => {
   it('a landing descends from the approach to touchdown, then brakes to the exit', () => {

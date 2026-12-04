@@ -58,7 +58,12 @@ export const EXPERIMENTS: readonly Experiment[] = [
       CURRENT,
       ...UNLOCKABLES.map((u): Variant => ({ label: `+ ${u.name}`, meta: { unlocks: [u.id] } })),
       // Boosts that need a building come with it
-      ...BOOSTS.map((b): Variant => ({ label: `+ ${b.name} ×${b.maxLevel}`, meta: { boosts: { [b.id]: b.maxLevel }, unlocks: b.needs ? [b.needs] : [] } })),
+      ...BOOSTS.map(
+        (b): Variant => ({
+          label: `+ ${b.name} ×${b.maxLevel}`,
+          meta: { boosts: { [b.id]: b.maxLevel }, unlocks: b.needs ? [b.needs] : [] },
+        }),
+      ),
     ],
   },
   {
@@ -76,7 +81,14 @@ export const EXPERIMENTS: readonly Experiment[] = [
     id: 'upgrade-value',
     title: 'Upgrade value',
     question: 'How much winning does each thing the planner buys add (win rate lost without it, per $1,000 it costs)?',
-    players: ['planner', 'planner-no-lit', 'planner-no-tower', 'planner-no-secondRunway', 'planner-no-holdingBays', 'planner-no-ils'],
+    players: [
+      'planner',
+      'planner-no-lit',
+      'planner-no-tower',
+      'planner-no-secondRunway',
+      'planner-no-holdingBays',
+      'planner-no-ils',
+    ],
     variants: [CURRENT],
   },
   {
@@ -85,9 +97,23 @@ export const EXPERIMENTS: readonly Experiment[] = [
     question: 'How sensitive is winning to Stand prices?',
     players: ['reactive', 'planner'],
     variants: [
-      { label: 'Stands −25%', overrides: { 'BUILD_COSTS.stand.small': 6_000, 'BUILD_COSTS.stand.medium': 12_000, 'BUILD_COSTS.stand.large': 27_000 } },
+      {
+        label: 'Stands −25%',
+        overrides: {
+          'BUILD_COSTS.stand.small': 6_000,
+          'BUILD_COSTS.stand.medium': 12_000,
+          'BUILD_COSTS.stand.large': 27_000,
+        },
+      },
       CURRENT,
-      { label: 'Stands +25%', overrides: { 'BUILD_COSTS.stand.small': 10_000, 'BUILD_COSTS.stand.medium': 20_000, 'BUILD_COSTS.stand.large': 45_000 } },
+      {
+        label: 'Stands +25%',
+        overrides: {
+          'BUILD_COSTS.stand.small': 10_000,
+          'BUILD_COSTS.stand.medium': 20_000,
+          'BUILD_COSTS.stand.large': 45_000,
+        },
+      },
     ],
   },
   {
@@ -107,7 +133,11 @@ export const EXPERIMENTS: readonly Experiment[] = [
     title: 'Boss Day Quota',
     question: 'Is 90% of Demand on Boss Days the right squeeze?',
     players: ['reactive', 'planner'],
-    variants: [{ label: 'Boss 85%', overrides: { 'SCHEDULE_RULES.bossQuotaShare': 0.85 } }, CURRENT, { label: 'Boss 95%', overrides: { 'SCHEDULE_RULES.bossQuotaShare': 0.95 } }],
+    variants: [
+      { label: 'Boss 85%', overrides: { 'SCHEDULE_RULES.bossQuotaShare': 0.85 } },
+      CURRENT,
+      { label: 'Boss 95%', overrides: { 'SCHEDULE_RULES.bossQuotaShare': 0.95 } },
+    ],
   },
   {
     id: 'taxi-incidents',
@@ -125,7 +155,11 @@ export const EXPERIMENTS: readonly Experiment[] = [
     title: 'Traffic growth per Week',
     question: 'How steep should Demand rise from Week to Week?',
     players: ['reactive', 'planner'],
-    variants: [{ label: '+15 flights/Week', overrides: { 'SCHEDULE_RULES.flightsPerWeek': 15 } }, CURRENT, { label: '+25 flights/Week', overrides: { 'SCHEDULE_RULES.flightsPerWeek': 25 } }],
+    variants: [
+      { label: '+15 flights/Week', overrides: { 'SCHEDULE_RULES.flightsPerWeek': 15 } },
+      CURRENT,
+      { label: '+25 flights/Week', overrides: { 'SCHEDULE_RULES.flightsPerWeek': 25 } },
+    ],
   },
   {
     id: 'contracts',
@@ -137,7 +171,11 @@ export const EXPERIMENTS: readonly Experiment[] = [
       { label: 'always skip ($10,000)', contracts: 'skip' },
       { label: 'first offered', contracts: 'first' },
       { label: 'best fit', contracts: 'best' },
-      { label: 'best fit, all Contracts unlocked', contracts: 'best', meta: { unlocks: ['tradeOffContracts', 'growthContracts'] } },
+      {
+        label: 'best fit, all Contracts unlocked',
+        contracts: 'best',
+        meta: { unlocks: ['tradeOffContracts', 'growthContracts'] },
+      },
     ],
   },
 ];

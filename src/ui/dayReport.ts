@@ -20,7 +20,9 @@ const REASON = {
 export function daySections(run: RunState): string {
   const r = run.history[run.history.length - 1];
   if (!r) return '';
-  const diversions = Object.entries(r.diversionsByReason).filter(([, n]) => n > 0) as Array<[keyof typeof REASON, number]>;
+  const diversions = Object.entries(r.diversionsByReason).filter(([, n]) => n > 0) as Array<
+    [keyof typeof REASON, number]
+  >;
   return `
       <h3 class="day-title">${dayName(r.week, r.weekday)} <span class="${r.quotaMet ? 'ok' : 'bad'}">${r.quotaMet ? '✓ Quota met' : '✗ Quota missed'}</span></h3>
       <p class="lead">${r.movements} of ${r.quota} Movements${r.movements > r.quota ? ` (+${r.movements - r.quota} spare)` : ''} · busiest hour ${String(r.busiestHour).padStart(2, '0')}:00</p>
@@ -39,9 +41,11 @@ export function daySections(run: RunState): string {
           <dt>Parked overnight</dt><dd>${run.overnight.length}</dd>
         </dl></section>
       </div>
-      <section><h3>Safety</h3>${r.highlights.length
-        ? `<ul class="events">${r.highlights.map((h) => `<li class="${h.kind === 'crash' ? 'bad' : 'warn'}"><span class="t">${hhmm(h.minute)}</span> ${KIND[h.kind]}: ${esc(h.callsign)} (${esc(h.aircraft)})${h.story ? `, ${esc(h.story)}` : ''}${h.cost ? ` · ${signed(-h.cost)}` : ''}</li>`).join('')}</ul>`
-        : '<p class="ok">No Crashes or Incidents today.</p>'}</section>`;
+      <section><h3>Safety</h3>${
+        r.highlights.length
+          ? `<ul class="events">${r.highlights.map((h) => `<li class="${h.kind === 'crash' ? 'bad' : 'warn'}"><span class="t">${hhmm(h.minute)}</span> ${KIND[h.kind]}: ${esc(h.callsign)} (${esc(h.aircraft)})${h.story ? `, ${esc(h.story)}` : ''}${h.cost ? ` · ${signed(-h.cost)}` : ''}</li>`).join('')}</ul>`
+          : '<p class="ok">No Crashes or Incidents today.</p>'
+      }</section>`;
 }
 
 /** Wires a report's Summary / Details tabs. */
@@ -49,8 +53,10 @@ export function wireReportTabs(el: HTMLElement): void {
   el.querySelector('.report-tabs')!.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-panel]');
     if (!b) return;
-    for (const t of el.querySelectorAll<HTMLButtonElement>('.report-tabs button')) t.setAttribute('aria-selected', String(t === b));
-    for (const p of el.querySelectorAll<HTMLElement>('[role="tabpanel"]')) p.hidden = p.dataset.panel !== b.dataset.panel;
+    for (const t of el.querySelectorAll<HTMLButtonElement>('.report-tabs button'))
+      t.setAttribute('aria-selected', String(t === b));
+    for (const p of el.querySelectorAll<HTMLElement>('[role="tabpanel"]'))
+      p.hidden = p.dataset.panel !== b.dataset.panel;
   });
 }
 
@@ -99,14 +105,21 @@ export function lastDayReport(run: RunState, canWatch: boolean): string {
   return reportTabs(
     daySummary(run, a ? dayChart(a, canWatch) : '') + (a ? bottleneckList(a, canWatch, 3) : ''),
     `${a ? bottleneckList(a, canWatch) : ''}${daySections(run)}
-      <p class="seed-line">${seedButton(run)} <small>Found a bug? Copy this and send it along.</small></p>`);
+      <p class="seed-line">${seedButton(run)} <small>Found a bug? Copy this and send it along.</small></p>`,
+  );
 }
 
 /**
  * Wires a report made by lastDayReport: its tabs, its Seed button (unless `seeds` is false: wired by a parent already)
  * and, with `watch`, its replays; `hide` hides or shows whatever covers the map while one plays.
  */
-export function wireLastDayReport(el: HTMLElement, run: RunState, watch: WatchDay | undefined, hide: (hidden: boolean) => void, seeds = true): void {
+export function wireLastDayReport(
+  el: HTMLElement,
+  run: RunState,
+  watch: WatchDay | undefined,
+  hide: (hidden: boolean) => void,
+  seeds = true,
+): void {
   if (seeds) wireSeedButtons(el, () => run);
   wireReportTabs(el);
   const a = run.history[run.history.length - 1]?.analysis;

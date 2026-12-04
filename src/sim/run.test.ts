@@ -17,7 +17,14 @@ describe('Upkeep', () => {
 describe('End of Day', () => {
   const finish = (run: RunState, movements: number, moneyAfterDay: number, crashes = 0) => {
     const live = startLiveDay(run);
-    return endDay(run, { ...live, clock: { ...live.clock, minute: 24 * 60 }, movements, money: moneyAfterDay, fees: moneyAfterDay - run.money, crashes });
+    return endDay(run, {
+      ...live,
+      clock: { ...live.clock, minute: 24 * 60 },
+      movements,
+      money: moneyAfterDay,
+      fees: moneyAfterDay - run.money,
+      crashes,
+    });
   };
 
   it('pays Upkeep and moves to the next Day when the Daily Quota is met', () => {
@@ -57,7 +64,18 @@ describe('End of Day', () => {
 
 describe('Score', () => {
   it('is Days × 1000 + Movements × 50 + fees; Air Miles are Score / 1000', () => {
-    const run: RunState = { ...startRun(1), stats: { daysSurvived: 3, movements: 150, fees: 54_321, spending: 999, crashes: 0, diversions: 0, largeLandings: 0 } };
+    const run: RunState = {
+      ...startRun(1),
+      stats: {
+        daysSurvived: 3,
+        movements: 150,
+        fees: 54_321,
+        spending: 999,
+        crashes: 0,
+        diversions: 0,
+        largeLandings: 0,
+      },
+    };
     expect(runScore(run)).toBe(3_000 + 7_500 + 54_321);
     expect(airMiles(run)).toBe(64);
   });
@@ -88,7 +106,9 @@ describe('A whole Run', () => {
     let sim = startLiveDay(run);
     while (sim.clock.minute < 24 * 60) sim = sim.pendingAlert ? acknowledgeAlert(sim) : stepSimulation(sim);
     const next = endDay(run, sim);
-    const left = sim.flights.filter((f: { phase: string }) => ['onStand', 'inBay', 'taxiIn', 'taxiOut', 'holdShort'].includes(f.phase)).length;
+    const left = sim.flights.filter((f: { phase: string }) =>
+      ['onStand', 'inBay', 'taxiIn', 'taxiOut', 'holdShort'].includes(f.phase),
+    ).length;
     expect(next.overnight.length).toBe(left);
     expect(startLiveDay(next).flights.filter((f: { overnight?: boolean }) => f.overnight).length).toBe(left);
   });

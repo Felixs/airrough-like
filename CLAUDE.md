@@ -12,6 +12,13 @@
 Babylon. Install with `npm ci`. Adding or upgrading a dependency (`npm install <pkg>`) updates the lockfile; commit
 both files together.
 
+## Formatting and lint
+
+Biome formats and lints `src/`, `scripts/` and the root TS/JSON files (`biome.json`); CI fails on any finding.
+`npm ci` turns on a pre-commit hook (`.githooks/pre-commit`) that checks the staged files; `npm run format` fixes
+them. A formatting-only commit goes into `.git-blame-ignore-revs` (merge such a PR with a merge commit, not a squash,
+so the listed hash stays on main).
+
 ## Screenshots
 
 The [Screenshots workflow](.github/workflows/screenshots.yml) is manual (Actions → Screenshots → Run workflow on a

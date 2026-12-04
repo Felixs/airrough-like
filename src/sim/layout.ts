@@ -68,7 +68,13 @@ export interface AtcTower extends TileRect {
 }
 /** Enables one Emergency Action. */
 /** Small buildings: three enable an Emergency Action, the others give their bonus while placed. */
-export type SupportRole = 'rampAgentStation' | 'adminOffice' | 'airlineOffice' | 'fireRescueStation' | 'fuelFarm' | 'deIcingPad';
+export type SupportRole =
+  | 'rampAgentStation'
+  | 'adminOffice'
+  | 'airlineOffice'
+  | 'fireRescueStation'
+  | 'fuelFarm'
+  | 'deIcingPad';
 export interface SupportBuilding extends TileRect {
   readonly kind: 'supportBuilding';
   readonly role: SupportRole;
@@ -116,7 +122,14 @@ export function findOverlaps(layout: AirportLayout): Array<[Structure, Structure
 }
 
 const stand = (id: string, x: number, size: 'small' | 'medium', serves: Stand['serves']): Stand => ({
-  kind: 'stand', id, x, y: 8, w: size === 'small' ? 2 : 3, h: 3, size, serves,
+  kind: 'stand',
+  id,
+  x,
+  y: 8,
+  w: size === 'small' ? 2 : 3,
+  h: 3,
+  size,
+  serves,
 });
 
 /**
@@ -157,10 +170,14 @@ export function spotEntry(s: Spot): { x: number; y: number } {
   const cx = s.x + Math.floor(s.w / 2);
   const cy = s.y + Math.floor(s.h / 2);
   switch (s.facing ?? 'south') {
-    case 'north': return { x: cx, y: s.y - 1 };
-    case 'east': return { x: s.x + s.w, y: cy };
-    case 'west': return { x: s.x - 1, y: cy };
-    default: return { x: cx, y: s.y + s.h };
+    case 'north':
+      return { x: cx, y: s.y - 1 };
+    case 'east':
+      return { x: s.x + s.w, y: cy };
+    case 'west':
+      return { x: s.x - 1, y: cy };
+    default:
+      return { x: cx, y: s.y + s.h };
   }
 }
 
@@ -173,7 +190,10 @@ export function parkedHeading(s: Spot): number {
 export function sharesEdge(a: TileRect, b: TileRect): boolean {
   const xOverlap = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
   const yOverlap = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
-  return ((a.x + a.w === b.x || b.x + b.w === a.x) && yOverlap >= 1) || ((a.y + a.h === b.y || b.y + b.h === a.y) && xOverlap >= 1);
+  return (
+    ((a.x + a.w === b.x || b.x + b.w === a.x) && yOverlap >= 1) ||
+    ((a.y + a.h === b.y || b.y + b.h === a.y) && xOverlap >= 1)
+  );
 }
 
 /**
@@ -181,7 +201,10 @@ export function sharesEdge(a: TileRect, b: TileRect): boolean {
  * one: 0 when it shares an edge with one (attached), else at least 1. Turnarounds on a Stand further away take longer
  * (simulation.ts → standDistanceFactor). Infinity when there is no such building.
  */
-export function standGap(layout: AirportLayout, stand: TileRect & { readonly serves: 'terminal' | 'cargoHub' }): number {
+export function standGap(
+  layout: AirportLayout,
+  stand: TileRect & { readonly serves: 'terminal' | 'cargoHub' },
+): number {
   let best = Infinity;
   for (const b of layout.structures) {
     if (b.kind !== stand.serves) continue;
@@ -200,11 +223,17 @@ const SURFACE_RANK: Record<RunwaySurface, number> = { grass: 0, asphalt: 1, lit:
  * with it; Grass strips stay Grass.
  */
 export function airportSurface(layout: AirportLayout): RunwaySurface {
-  return layout.runways.reduce<RunwaySurface>((best, r) => (SURFACE_RANK[r.surface] > SURFACE_RANK[best] ? r.surface : best), 'grass');
+  return layout.runways.reduce<RunwaySurface>(
+    (best, r) => (SURFACE_RANK[r.surface] > SURFACE_RANK[best] ? r.surface : best),
+    'grass',
+  );
 }
 
 /** The two names of a Runway: `forward` for landing east or south (09 / 18), `reverse` for west or north (27 / 36). */
-export interface RunwayName { readonly forward: string; readonly reverse: string }
+export interface RunwayName {
+  readonly forward: string;
+  readonly reverse: string;
+}
 
 /**
  * Runway designators as on a real airport: 09/27 (horizontal) or 18/36 (vertical), and parallel Runways get letters as
@@ -219,13 +248,23 @@ export function runwayNames(layout: AirportLayout): RunwayName[] {
     if (n === 1) return [['']];
     if (n === 2) return [['L', 'R']];
     if (n === 3) return [['L', 'C', 'R']];
-    if (n === 4) return [['L', 'R'], ['L', 'R']];
-    if (n === 5) return [['L', 'C', 'R'], ['L', 'R']];
+    if (n === 4)
+      return [
+        ['L', 'R'],
+        ['L', 'R'],
+      ];
+    if (n === 5)
+      return [
+        ['L', 'C', 'R'],
+        ['L', 'R'],
+      ];
     return [['L', 'C', 'R'], ...groups(n - 3)];
   };
   for (const vertical of [false, true]) {
     // left to right as seen landing east (09: north first) or south (18: east first)
-    const order = layout.runways.map((r, i) => ({ r, i })).filter(({ r }) => (r.h > r.w) === vertical)
+    const order = layout.runways
+      .map((r, i) => ({ r, i }))
+      .filter(({ r }) => r.h > r.w === vertical)
       .sort((a, b) => (vertical ? b.r.x - a.r.x : a.r.y - b.r.y));
     const base = vertical ? 18 : 9;
     let k = 0;
@@ -233,8 +272,8 @@ export function runwayNames(layout: AirportLayout): RunwayName[] {
       for (const letter of letters) {
         const at = order[k++];
         if (!at) return;
-        const forward = (base + g - 1) % 36 + 1;
-        names[at.i] = { forward: two(forward) + letter, reverse: two((forward + 17) % 36 + 1) + flip[letter] };
+        const forward = ((base + g - 1) % 36) + 1;
+        names[at.i] = { forward: two(forward) + letter, reverse: two(((forward + 17) % 36) + 1) + flip[letter] };
       }
     });
   }
@@ -251,6 +290,12 @@ export const RUNWAY_END_CLEAR_TILES: Record<RunwayLength, number> = { short: 4, 
 export function runwayEndZones(r: TileRect & { readonly length: RunwayLength }): TileRect[] {
   const n = RUNWAY_END_CLEAR_TILES[r.length];
   return r.w >= r.h
-    ? [{ x: r.x - n, y: r.y, w: n, h: r.h }, { x: r.x + r.w, y: r.y, w: n, h: r.h }]
-    : [{ x: r.x, y: r.y - n, w: r.w, h: n }, { x: r.x, y: r.y + r.h, w: r.w, h: n }];
+    ? [
+        { x: r.x - n, y: r.y, w: n, h: r.h },
+        { x: r.x + r.w, y: r.y, w: n, h: r.h },
+      ]
+    : [
+        { x: r.x, y: r.y - n, w: r.w, h: n },
+        { x: r.x, y: r.y + r.h, w: r.w, h: n },
+      ];
 }

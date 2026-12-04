@@ -9,7 +9,7 @@ describe('Wind', () => {
     const shifted = windTimeline({ seed: 4, shifts: [12 * 60] });
     const before = shifted[23]!.direction;
     const after = shifted[24]!.direction;
-    expect(Math.abs((((after - before) % 360) + 360) % 360 - 180)).toBeLessThan(40);
+    expect(Math.abs(((((after - before) % 360) + 360) % 360) - 180)).toBeLessThan(40);
   });
 
   it('lands into the wind and only switches when the tailwind passes 5 kt', () => {

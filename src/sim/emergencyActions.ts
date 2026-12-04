@@ -39,18 +39,29 @@ export function mostUrgentHolding(sim: Simulation): Flight | undefined {
 /** Uses an Emergency Action; throws if it isn't ready or has no valid target. */
 export function useAction(prev: Simulation, id: ActionId, targetId?: string): Simulation {
   const status = actionAvailability(prev)[id];
-  if (!status.ready) throw new Error(status.missing ? `Needs a ${status.missing}` : `On cooldown for ${Math.ceil(status.cooldownLeft)} min`);
+  if (!status.ready)
+    throw new Error(
+      status.missing ? `Needs a ${status.missing}` : `On cooldown for ${Math.ceil(status.cooldownLeft)} min`,
+    );
   const now = prev.clock.minute;
   const sim: MutableSim = {
-    ...prev, standOccupant: { ...prev.standOccupant }, bayOccupant: { ...prev.bayOccupant }, events: [...prev.events],
-    flights: prev.flights.map((f) => ({ ...f })), cooldownUntil: { ...prev.cooldownUntil, [id]: now + ACTIONS[id].cooldownMinutes * prev.cooldownFactor },
-    runwayBusyUntil: [...prev.runwayBusyUntil], runwayBlockedUntil: [...prev.runwayBlockedUntil],
-    runwayReverse: [...prev.runwayReverse], changeoverUntil: [...prev.changeoverUntil],
+    ...prev,
+    standOccupant: { ...prev.standOccupant },
+    bayOccupant: { ...prev.bayOccupant },
+    events: [...prev.events],
+    flights: prev.flights.map((f) => ({ ...f })),
+    cooldownUntil: { ...prev.cooldownUntil, [id]: now + ACTIONS[id].cooldownMinutes * prev.cooldownFactor },
+    runwayBusyUntil: [...prev.runwayBusyUntil],
+    runwayBlockedUntil: [...prev.runwayBlockedUntil],
+    runwayReverse: [...prev.runwayReverse],
+    changeoverUntil: [...prev.changeoverUntil],
   };
   const flights = sim.flights as Mutable<Flight>[];
   const holdingTarget = () => {
-    const target = targetId ? flights.find((f) => f.id === targetId) : (mostUrgentHolding(sim) as Mutable<Flight> | undefined);
-    if (!target || target.phase !== 'holding') throw new Error('No Holding aircraft to target');
+    const target = targetId
+      ? flights.find((f) => f.id === targetId)
+      : (mostUrgentHolding(sim) as Mutable<Flight> | undefined);
+    if (target?.phase !== 'holding') throw new Error('No Holding aircraft to target');
     return flights.find((f) => f.id === target.id)!;
   };
   switch (id) {
@@ -88,14 +99,17 @@ function freeFittingStandAmong(flight: Flight, stands: readonly Stand[]): boolea
 /** Emergency Alert: the Player intervenes and gets a second roll to avoid the Crash. */
 export function resolveEmergency(prev: Simulation): Simulation {
   const alert = prev.pendingAlert;
-  if (!alert || alert.kind !== 'emergency') return prev;
+  if (alert?.kind !== 'emergency') return prev;
   const rng = createRandom(mixSeed(prev.seed, Math.round(prev.clock.minute / STEP_MINUTES), 0xe1));
   const saved = rng.next() < secondRollChance(prev.controllerTrainingLevel);
   return {
     ...prev,
     pendingAlert: null,
     flights: prev.flights.map((f) =>
-      f.id !== alert.flightId || !saved ? f : { ...f, pendingOutcome: f.phase === 'landing' ? 'goAround' : 'rejectedTakeoff' }),
+      f.id !== alert.flightId || !saved
+        ? f
+        : { ...f, pendingOutcome: f.phase === 'landing' ? 'goAround' : 'rejectedTakeoff' },
+    ),
   };
 }
 
@@ -106,10 +120,17 @@ export function resolveEmergency(prev: Simulation): Simulation {
  */
 export function resolveFuel(prev: Simulation, choice: 'divert' | 'mayday'): Simulation {
   const alert = prev.pendingAlert;
-  if (!alert || alert.kind !== 'fuel') return prev;
-  const sim = { ...prev, pendingAlert: null, events: [...prev.events], flights: prev.flights.map((f) => ({ ...f })), standOccupant: { ...prev.standOccupant }, bayOccupant: { ...prev.bayOccupant } } as unknown as MutableSim;
+  if (alert?.kind !== 'fuel') return prev;
+  const sim = {
+    ...prev,
+    pendingAlert: null,
+    events: [...prev.events],
+    flights: prev.flights.map((f) => ({ ...f })),
+    standOccupant: { ...prev.standOccupant },
+    bayOccupant: { ...prev.bayOccupant },
+  } as unknown as MutableSim;
   const f = sim.flights.find((x) => x.id === alert.flightId) as Mutable<Flight> | undefined;
-  if (!f || f.phase !== 'holding') return { ...prev, pendingAlert: null };
+  if (f?.phase !== 'holding') return { ...prev, pendingAlert: null };
   if (choice === 'divert') divert(sim, f, prev.clock.minute, 'lowFuel');
   else {
     sim.mayday = [...sim.mayday, f.id];

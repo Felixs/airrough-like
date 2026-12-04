@@ -52,7 +52,11 @@ export function writeSave(store: KeyValueStore, key: string, data: unknown, vers
 }
 
 /** Reads a versioned JSON value; discards (and removes) anything incompatible. */
-export function readSave(store: KeyValueStore, key: string, version = SAVE_VERSION): { kind: 'none' } | { kind: 'discarded'; reason: string } | { kind: 'ok'; data: unknown } {
+export function readSave(
+  store: KeyValueStore,
+  key: string,
+  version = SAVE_VERSION,
+): { kind: 'none' } | { kind: 'discarded'; reason: string } | { kind: 'ok'; data: unknown } {
   let text: string | null;
   try {
     text = store.get(key);
@@ -70,7 +74,8 @@ export function readSave(store: KeyValueStore, key: string, version = SAVE_VERSI
   };
   try {
     const parsed = JSON.parse(text) as { version?: unknown; data?: unknown; run?: unknown };
-    if (parsed.version !== version) return discard(`The saved game is from another version (${String(parsed.version)}) and was discarded.`);
+    if (parsed.version !== version)
+      return discard(`The saved game is from another version (${String(parsed.version)}) and was discarded.`);
     return { kind: 'ok', data: parsed.data };
   } catch {
     return discard('The saved game was damaged and was discarded.');
@@ -85,7 +90,7 @@ export function loadRun(store: KeyValueStore): LoadResult<RunState> {
   const r = readSave(store, KEYS.run);
   if (r.kind !== 'ok') return r;
   const raw = r.data as RunState | undefined;
-  if (!raw || !raw.layout || !Array.isArray(raw.layout.structures)) {
+  if (!raw?.layout || !Array.isArray(raw.layout.structures)) {
     clearRun(store);
     return { kind: 'discarded', reason: 'The saved game was damaged and was discarded.' };
   }
@@ -120,7 +125,13 @@ const RETIRED_BOOSTS = ['lowerCrashFines'];
  * Unlockables the game no longer has, with what they cost: a second Terminal, Grass strips and wings are always
  * buildable, and every Stand may now stand away from its building (Remote Stands).
  */
-const RETIRED_UNLOCKS: Record<string, number> = { secondTerminal: 1_500, grassStrip: 300, terminalWing: 400, cargoWing: 400, remoteStands: 300 };
+const RETIRED_UNLOCKS: Record<string, number> = {
+  secondTerminal: 1_500,
+  grassStrip: 300,
+  terminalWing: 400,
+  cargoWing: 400,
+  remoteStands: 300,
+};
 
 function refundRetiredBoosts(meta: MetaState): MetaState {
   const boosts: Record<string, number> = { ...meta.boosts };
@@ -170,11 +181,19 @@ export function reduceMotion(options: Options): boolean {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-export const DEFAULT_OPTIONS: Options = { defaultSpeed: 1, autoSlow: true, eventPopups: false, music: 'random', musicVolume: 40 };
+export const DEFAULT_OPTIONS: Options = {
+  defaultSpeed: 1,
+  autoSlow: true,
+  eventPopups: false,
+  music: 'random',
+  musicVolume: 40,
+};
 
 export function loadOptions(store: KeyValueStore): Options {
   const r = readSave(store, KEYS.options, 1);
-  return r.kind === 'ok' && r.data && typeof r.data === 'object' ? { ...DEFAULT_OPTIONS, ...(r.data as Partial<Options>) } : DEFAULT_OPTIONS;
+  return r.kind === 'ok' && r.data && typeof r.data === 'object'
+    ? { ...DEFAULT_OPTIONS, ...(r.data as Partial<Options>) }
+    : DEFAULT_OPTIONS;
 }
 
 export function saveOptions(store: KeyValueStore, options: Options): boolean {

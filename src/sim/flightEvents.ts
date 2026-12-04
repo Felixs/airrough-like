@@ -35,7 +35,10 @@ export function earnFee(sim: MutableSim, f: Flight): void {
 export function logEvent(sim: MutableSim, now: number, kind: SimEvent['kind'], f: Flight, blockedUntil?: number): void {
   const story = storyKind(kind, f);
   sim.events.push({
-    minute: now, kind, flightId: f.id, cost: 0,
+    minute: now,
+    kind,
+    flightId: f.id,
+    cost: 0,
     ...(story ? { story: storyFor(story, f.pendingCause, sim.seed, f.id, now) } : {}),
     ...(blockedUntil !== undefined ? { blockedUntil } : {}),
   });
@@ -44,12 +47,18 @@ export function logEvent(sim: MutableSim, now: number, kind: SimEvent['kind'], f
 /** Which kind of story an event gets, from what the aircraft was doing. */
 function storyKind(kind: SimEvent['kind'], f: Flight): StoryKind | null {
   switch (kind) {
-    case 'goAround': return 'goAround';
-    case 'rejectedTakeoff': return 'rejectedTakeoff';
-    case 'taxiIncident': return 'taxiIncident';
-    case 'incident': return f.phase === 'takeoff' ? 'takeoffIncident' : 'landingIncident';
-    case 'crash': return f.phase === 'takeoff' ? 'takeoffCrash' : f.phase === 'holding' ? 'fuelCrash' : 'landingCrash';
-    default: return null;
+    case 'goAround':
+      return 'goAround';
+    case 'rejectedTakeoff':
+      return 'rejectedTakeoff';
+    case 'taxiIncident':
+      return 'taxiIncident';
+    case 'incident':
+      return f.phase === 'takeoff' ? 'takeoffIncident' : 'landingIncident';
+    case 'crash':
+      return f.phase === 'takeoff' ? 'takeoffCrash' : f.phase === 'holding' ? 'fuelCrash' : 'landingCrash';
+    default:
+      return null;
   }
 }
 
@@ -62,7 +71,10 @@ export function releaseSpots(sim: MutableSim, f: Mutable<Flight>): void {
 
 export function crash(sim: MutableSim, f: Mutable<Flight>, now: number, blocksRunway: boolean): void {
   sim.crashes += 1;
-  const until = blocksRunway && f.runway >= 0 ? now + blockMinutes(sim, blockageMinutes('crash', AIRCRAFT_TYPES[f.type].size, sim.seed, f.id, now)) : undefined;
+  const until =
+    blocksRunway && f.runway >= 0
+      ? now + blockMinutes(sim, blockageMinutes('crash', AIRCRAFT_TYPES[f.type].size, sim.seed, f.id, now))
+      : undefined;
   logEvent(sim, now, 'crash', f, until);
   releaseSpots(sim, f);
   f.phase = 'crashed';

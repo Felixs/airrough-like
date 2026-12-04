@@ -29,15 +29,19 @@ export function showScoreScreen(root: HTMLElement, run: RunState, handlers: Scor
   el.innerHTML = `
     <div class="card report score ${won ? 'won' : 'lost'}">
       <button type="button" class="options-button corner" data-options aria-keyshortcuts="O" title="Options (O)">⚙ Options</button>
-      <div class="banner">${won ? '🏆 Run won' : '✈ Run over'}<small>${won
-        ? 'You survived all four Weeks. Finish now, or keep going in Endless Mode.'
-        : `The Daily Quota was missed${run.endless ? ' in Endless Mode' : ''}.`}</small></div>
-      ${reportTabs(`
+      <div class="banner">${won ? '🏆 Run won' : '✈ Run over'}<small>${
+        won
+          ? 'You survived all four Weeks. Finish now, or keep going in Endless Mode.'
+          : `The Daily Quota was missed${run.endless ? ' in Endless Mode' : ''}.`
+      }</small></div>
+      ${reportTabs(
+        `
         <div class="kpis">
           ${kpi('Score', runScore(run).toLocaleString('en-US'))}
           ${kpi('Air Miles earned', `✈ ${airMiles(run).toLocaleString('en-US')}`, 'Spend them in the Main Menu', 'ok')}
           ${kpi('Days survived', String(run.stats.daysSurvived), `${run.stats.movements.toLocaleString('en-US')} Movements`)}
-        </div>${last && !won ? `<p class="lead">${dayName(last.week, last.weekday)}: ${last.movements} of ${last.quota} Movements, ${last.quota - last.movements} short of the Quota.</p>` : ''}`, `
+        </div>${last && !won ? `<p class="lead">${dayName(last.week, last.weekday)}: ${last.movements} of ${last.quota} Movements, ${last.quota - last.movements} short of the Quota.</p>` : ''}`,
+        `
       <section><h3>This Run</h3><dl class="totals">${rows([
         ['Days survived', String(run.stats.daysSurvived)],
         ['Movements', run.stats.movements.toLocaleString('en-US')],
@@ -49,7 +53,8 @@ export function showScoreScreen(root: HTMLElement, run: RunState, handlers: Scor
       ])}</dl></section>
       <h3>The last Day</h3>
       ${daySections(run)}
-      <p class="seed-line">${seedButton(run)} <small>Play this Run again with the same seed from the Main Menu, or send it with a bug report.</small></p>`)}
+      <p class="seed-line">${seedButton(run)} <small>Play this Run again with the same seed from the Main Menu, or send it with a bug report.</small></p>`,
+      )}
       <div class="score-buttons">
         ${won ? '<button type="button" class="primary" data-act="endless">Continue in Endless Mode</button>' : ''}
         <button type="button" class="${won ? 'secondary' : 'primary'}" data-act="finish">Finish Run</button>

@@ -3,16 +3,49 @@ import { airportBounds } from './render/bounds';
 import { AirportView } from './render/view';
 import { advance, formatClock, isDayOver, MINUTES_PER_SECOND_AT_1X, stepFraction, type Speed } from './sim/clock';
 import { buyUpgrade } from './sim/plan';
-import { continueEndless, dayPlan, dayTwists, endDay, runInfo, rerollContracts, setBonusTwist, signContract, skipContracts, startLiveDay, startRun, type RunState } from './sim/run';
+import {
+  continueEndless,
+  dayPlan,
+  dayTwists,
+  endDay,
+  runInfo,
+  rerollContracts,
+  setBonusTwist,
+  signContract,
+  skipContracts,
+  startLiveDay,
+  startRun,
+  type RunState,
+} from './sim/run';
 import { showContractOffer } from './ui/contracts';
-import { acknowledgeAlert, daySettled, resolveFuel, finishDay, runTo, useAction, type Simulation } from './sim/simulation';
+import {
+  acknowledgeAlert,
+  daySettled,
+  resolveFuel,
+  finishDay,
+  runTo,
+  useAction,
+  type Simulation,
+} from './sim/simulation';
 import { dayName, showScoreScreen } from './ui/dayEnd';
 import { mountLiveDay } from './ui/liveDay';
 import { applyTheme, showOptionsDialog } from './ui/options';
 import { showPlanMode } from './ui/planMode';
 import { mountTopBar } from './ui/topBar';
 import { MusicPlayer } from './audio/music';
-import { type Options, browserStore, clearRun, loadMeta, loadOptions, loadRun, reduceMotion, resetProgress, saveMeta, saveOptions, saveRun } from './sim/save';
+import {
+  type Options,
+  browserStore,
+  clearRun,
+  loadMeta,
+  loadOptions,
+  loadRun,
+  reduceMotion,
+  resetProgress,
+  saveMeta,
+  saveOptions,
+  saveRun,
+} from './sim/save';
 import { awardRun } from './sim/meta';
 import { showMainMenu } from './ui/mainMenu';
 import { showDayReport } from './ui/dayReport';
@@ -117,7 +150,8 @@ async function start(): Promise<void> {
     if (view.warm) return startDay();
     const card = document.createElement('div');
     card.className = 'overlay loading';
-    card.innerHTML = '<div class="card" role="status"><h2>Preparing the airfield…</h2><p class="lead">Getting every building and aircraft ready to draw.</p></div>';
+    card.innerHTML =
+      '<div class="card" role="status"><h2>Preparing the airfield…</h2><p class="lead">Getting every building and aircraft ready to draw.</p></div>';
     appEl.append(card);
     void view.whenWarm().then(() => {
       card.remove();
@@ -134,7 +168,8 @@ async function start(): Promise<void> {
     quota = dayPlan(run).quota;
     ended = false;
     const twists = dayTwists(run);
-    dayLabel.textContent = dayName(run.week, run.weekday) + (run.endless ? ' · Endless' : '') + twists.map((t) => ` · ${t.name}`).join('');
+    dayLabel.textContent =
+      dayName(run.week, run.weekday) + (run.endless ? ' · Endless' : '') + twists.map((t) => ` · ${t.name}`).join('');
     dayLabel.title = [...twists.map((t) => `${t.name}: ${t.description}`), runInfo(run, BUILD)].join('\n');
     mountAirfield();
   };
@@ -143,7 +178,8 @@ async function start(): Promise<void> {
     // a won Week: pick an Airline Contract first
     if (run.contractOffer?.length) {
       showContractOffer(appEl, run, (index) => {
-        run = index === 'reroll' ? rerollContracts(run) : index === null ? skipContracts(run) : signContract(run, index);
+        run =
+          index === 'reroll' ? rerollContracts(run) : index === null ? skipContracts(run) : signContract(run, index);
         saveRun(store, run);
         openPlan(); // after a reroll: the new offer
       });
@@ -201,35 +237,43 @@ async function start(): Promise<void> {
     ended = true;
     const saved = loadRun(store);
     if (saved.kind === 'discarded') showNotice(appEl, saved.reason);
-    showMainMenu(appEl, { meta, saved: saved.kind === 'run' ? saved.run : null, options }, {
-      onContinue() {
-        if (saved.kind !== 'run') return;
-        run = saved.run;
-        if (run.status === 'won') showScore();
-        else openPlan();
+    showMainMenu(
+      appEl,
+      { meta, saved: saved.kind === 'run' ? saved.run : null, options },
+      {
+        onContinue() {
+          if (saved.kind !== 'run') return;
+          run = saved.run;
+          if (run.status === 'won') showScore();
+          else openPlan();
+        },
+        onNewRun(seed) {
+          clearRun(store);
+          run = startRun(seed ?? newSeed(), meta);
+          openPlan();
+        },
+        onMeta(next) {
+          meta = next;
+          saveMeta(store, meta);
+        },
+        onOptions: (next) => applyOptions(next),
+        onResetProgress() {
+          resetProgress(store);
+          meta = loadMeta(store);
+          openMenu();
+        },
       },
-      onNewRun(seed) {
-        clearRun(store);
-        run = startRun(seed ?? newSeed(), meta);
-        openPlan();
-      },
-      onMeta(next) {
-        meta = next;
-        saveMeta(store, meta);
-      },
-      onOptions: (next) => applyOptions(next),
-      onResetProgress() {
-        resetProgress(store);
-        meta = loadMeta(store);
-        openMenu();
-      },
-    });
+    );
   };
   openMenu();
 
   // Reduce motion (Options, else the system setting), refreshed when the system setting changes
   let calmLights = reduceMotion(options);
-  if (typeof matchMedia === 'function') matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => (calmLights = reduceMotion(options)));
+  if (typeof matchMedia === 'function')
+    matchMedia('(prefers-reduced-motion: reduce)').addEventListener(
+      'change',
+      () => (calmLights = reduceMotion(options)),
+    );
 
   /** Takes new Options from the Main Menu or the in-game dialog. */
   const applyOptions = (next: Options) => {
@@ -260,20 +304,40 @@ async function start(): Promise<void> {
   // the keyboard (see app/keys.ts)
   const runCommand = (c: KeyCommand) => {
     switch (c.kind) {
-      case 'options': return openOptions();
-      case 'resetCamera': return view.resetCamera();
-      case 'togglePause': return topBar.setSpeed(speed === 0 ? lastRunning : 0);
-      case 'speed': return topBar.setSpeed(c.speed);
-      case 'fuel': return input((s) => resolveFuel(s, c.choice));
-      case 'toggleReplay': return toggleReplay();
-      case 'closeReplay': return closeReplay();
+      case 'options':
+        return openOptions();
+      case 'resetCamera':
+        return view.resetCamera();
+      case 'togglePause':
+        return topBar.setSpeed(speed === 0 ? lastRunning : 0);
+      case 'speed':
+        return topBar.setSpeed(c.speed);
+      case 'fuel':
+        return input((s) => resolveFuel(s, c.choice));
+      case 'toggleReplay':
+        return toggleReplay();
+      case 'closeReplay':
+        return closeReplay();
     }
   };
   window.addEventListener('keydown', (e) => {
     const target = e.target as HTMLElement;
     const command = keyCommand(
-      { key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey, inField: !!target.closest('input, select, textarea'), onButton: !!target.closest('button') },
-      { menuOpen: !!document.querySelector('.menu'), optionsOpen: !!document.querySelector('.options-dialog'), replaying: !!replays.current, dayRunning: !ended, fuelAlert: sim.pendingAlert?.kind === 'fuel' },
+      {
+        key: e.key,
+        ctrlKey: e.ctrlKey,
+        metaKey: e.metaKey,
+        altKey: e.altKey,
+        inField: !!target.closest('input, select, textarea'),
+        onButton: !!target.closest('button'),
+      },
+      {
+        menuOpen: !!document.querySelector('.menu'),
+        optionsOpen: !!document.querySelector('.options-dialog'),
+        replaying: !!replays.current,
+        dayRunning: !ended,
+        fuelAlert: sim.pendingAlert?.kind === 'fuel',
+      },
     );
     if (!command) return;
     if (claimsKey(command)) e.preventDefault();
@@ -285,7 +349,11 @@ async function start(): Promise<void> {
     // Auto-slow: watch landings and takeoffs at 1×, rush through the quiet minutes.
     const moving = sim.flights.some((f) => f.phase === 'landing' || f.phase === 'takeoff');
     const highlight = !ended && speed !== 0 && director.active(performance.now());
-    const effective: number = highlight ? director.slowSpeed(speed, MINUTES_PER_SECOND_AT_1X) : autoSlow.checked && moving && speed > 1 ? 1 : speed;
+    const effective: number = highlight
+      ? director.slowSpeed(speed, MINUTES_PER_SECOND_AT_1X)
+      : autoSlow.checked && moving && speed > 1
+        ? 1
+        : speed;
     document.querySelector('.speed')?.classList.toggle('slowed', effective !== speed);
     if (!ended) {
       sim = runTo(sim, advance(sim.clock, realMs, effective), (prev, next) => {
@@ -331,7 +399,8 @@ async function start(): Promise<void> {
     // the airfield as it was that Day (Plan Mode may have built since)
     if (first) view.setLayout(r.cursor.sim.layout);
     document.body.classList.add('replaying');
-    if (w.focus) view.flyTo({ x: w.focus.x * TILE_SIZE, y: w.focus.y * TILE_SIZE, radius: HIGHLIGHT.radius * 1.2 }, 900);
+    if (w.focus)
+      view.flyTo({ x: w.focus.x * TILE_SIZE, y: w.focus.y * TILE_SIZE, radius: HIGHLIGHT.radius * 1.2 }, 900);
     else view.resetCamera();
   };
   const toggleReplay = () => {
@@ -368,7 +437,9 @@ async function start(): Promise<void> {
     view.onFrame(() => drawn++);
     const showLayout = (structures?: readonly Structure[]) =>
       view.setLayout(structures ? createLayout(run.layout.width, run.layout.height, structures) : run.layout);
-    Object.assign(window, { aab: { view, sim: () => sim, layout: () => run.layout, frames: () => drawn, showLayout, tally: () => tally } });
+    Object.assign(window, {
+      aab: { view, sim: () => sim, layout: () => run.layout, frames: () => drawn, showLayout, tally: () => tally },
+    });
   }
   view.onFrame((ms) => {
     lastBackground = performance.now();
@@ -385,8 +456,18 @@ async function start(): Promise<void> {
     const radar = !replay && !ended && speed >= 4 && !director.active(performance.now()) && options.radarView !== false;
     if (radar) {
       const parked = (f: (typeof shown.flights)[number]) => f.phase === 'onStand' || f.phase === 'inBay';
-      view.aircraft.update(shown.flights.filter(parked), darkness, performance.now(), shown.clock.minute, fraction, view.cabinLight());
-      view.radar?.update(shown.flights.filter((f) => f.position && !parked(f)), shown.clock.minute);
+      view.aircraft.update(
+        shown.flights.filter(parked),
+        darkness,
+        performance.now(),
+        shown.clock.minute,
+        fraction,
+        view.cabinLight(),
+      );
+      view.radar?.update(
+        shown.flights.filter((f) => f.position && !parked(f)),
+        shown.clock.minute,
+      );
     } else {
       view.radar?.hide();
       view.aircraft.update(shown.flights, darkness, performance.now(), shown.clock.minute, fraction, view.cabinLight());
@@ -401,7 +482,9 @@ async function start(): Promise<void> {
     insight.showNow(live);
     showCongestion(live, shown.clock.minute);
     insight.showHighlight(!replay && !ended ? director.captionAt(performance.now()) : null);
-    insight.showReplay(replay ? { window: replay.window, minute: replay.minute, playing: replay.playing, speed: replay.speed } : null);
+    insight.showReplay(
+      replay ? { window: replay.window, minute: replay.minute, playing: replay.playing, speed: replay.speed } : null,
+    );
     if (!ended && isDayOver(sim.clock)) {
       ended = true;
       run = endDay(run, sim, analyseDay(tally, sim));
@@ -410,10 +493,15 @@ async function start(): Promise<void> {
       if (run.status === 'won') saveRun(store, run);
       // Every Day ends with its report; a lost or won Run goes on to the Score Screen.
       director.endDay();
-      showDayReport(appEl, run, () => {
-        if (run.status === 'lost' || run.status === 'won') showScore();
-        else openPlan();
-      }, startReplay);
+      showDayReport(
+        appEl,
+        run,
+        () => {
+          if (run.status === 'lost' || run.status === 'won') showScore();
+          else openPlan();
+        },
+        startReplay,
+      );
     }
   });
 }

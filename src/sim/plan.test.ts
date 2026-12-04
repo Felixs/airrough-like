@@ -22,8 +22,14 @@ describe('Upgrade offers', () => {
   it('are disabled with a reason when Money is short, in Debt, or maxed out', () => {
     const run = startRun(1);
     expect(offer({ ...run, money: 5_000 }, 'radar')).toMatchObject({ available: false, reason: 'Not enough Money' });
-    expect(offer({ ...run, money: -10, inDebt: true }, 'radar')).toMatchObject({ available: false, reason: 'In Debt: pay it off first' });
-    expect(offer({ ...run, towerModules: { ...run.towerModules, radar: 5 } }, 'radar')).toMatchObject({ available: false, reason: 'Max level' });
+    expect(offer({ ...run, money: -10, inDebt: true }, 'radar')).toMatchObject({
+      available: false,
+      reason: 'In Debt: pay it off first',
+    });
+    expect(offer({ ...run, towerModules: { ...run.towerModules, radar: 5 } }, 'radar')).toMatchObject({
+      available: false,
+      reason: 'Max level',
+    });
   });
 });
 
@@ -48,9 +54,13 @@ describe('Buying upgrades', () => {
     expect(offer(base, 'fireRescue').reason).toBe('🔒 Needs Unlockable: Fire & Rescue Station');
     const unlocked = { ...base, modifiers: { ...base.modifiers, unlocks: ['fireRescueStation' as const] } };
     expect(offer(unlocked, 'fireRescue').reason).toBe('Place a Fire & Rescue Station in Build Mode first');
-    const placed = { ...unlocked, layout: createLayout(unlocked.layout.width, unlocked.layout.height, [
-      ...unlocked.layout.structures, { kind: 'supportBuilding', role: 'fireRescueStation', x: 2, y: 14, w: 3, h: 2 } satisfies Structure,
-    ]) };
+    const placed = {
+      ...unlocked,
+      layout: createLayout(unlocked.layout.width, unlocked.layout.height, [
+        ...unlocked.layout.structures,
+        { kind: 'supportBuilding', role: 'fireRescueStation', x: 2, y: 14, w: 3, h: 2 } satisfies Structure,
+      ]),
+    };
     expect(buyUpgrade(placed, 'fireRescue').fireRescueLevel).toBe(1);
   });
 
@@ -66,7 +76,15 @@ describe('Run Calendar', () => {
     expect(cal).toHaveLength(4);
     const [week1, week2] = cal;
     expect(week1!.locked).toBe(false);
-    expect(week1!.days.map((d: { state: string }) => d.state)).toEqual(['done', 'today', 'upcoming', 'upcoming', 'upcoming', 'upcoming', 'upcoming']);
+    expect(week1!.days.map((d: { state: string }) => d.state)).toEqual([
+      'done',
+      'today',
+      'upcoming',
+      'upcoming',
+      'upcoming',
+      'upcoming',
+      'upcoming',
+    ]);
     expect(week1!.days[0]!.result).toMatchObject({ quotaMet: true });
     expect(week1!.days[6]).toMatchObject({ boss: true });
     expect(week1!.days[5]).toMatchObject({ rush: true });
@@ -78,7 +96,9 @@ describe('Run Calendar', () => {
 
 describe('Suggestions', () => {
   it('point at what the Forecast and the airport are missing', () => {
-    const texts = suggestions(startRun(1)).map((s: { text: string }) => s.text).join(' | ');
+    const texts = suggestions(startRun(1))
+      .map((s: { text: string }) => s.text)
+      .join(' | ');
     expect(texts).toMatch(/Lit/);
     expect(texts).toMatch(/Radar 3/);
   });
@@ -106,7 +126,8 @@ describe('Money Warnings', () => {
   it('flag evening arrivals that divert without a Lit Runway, with the fees lost and the upgrade that fixes it', async () => {
     const { moneyWarnings } = await import('./plan');
     let run = startRun(1);
-    for (let i = 0; i < 3 && !moneyWarnings(run).some((w) => w.kind === 'dark'); i++) run = { ...run, weekday: run.weekday + 1 };
+    for (let i = 0; i < 3 && !moneyWarnings(run).some((w) => w.kind === 'dark'); i++)
+      run = { ...run, weekday: run.weekday + 1 };
     const dark = moneyWarnings(run).find((w) => w.kind === 'dark')!;
     expect(dark.upgrade).toBe('surface');
     expect(dark.lost).toBeGreaterThan(0);
@@ -116,7 +137,11 @@ describe('Money Warnings', () => {
     const { moneyWarnings } = await import('./plan');
     const run = startRun(1);
     // no Terminal Stands at all
-    const layout = createLayout(run.layout.width, run.layout.height, run.layout.structures.filter((s) => !(s.kind === 'stand' && s.serves === 'terminal')));
+    const layout = createLayout(
+      run.layout.width,
+      run.layout.height,
+      run.layout.structures.filter((s) => !(s.kind === 'stand' && s.serves === 'terminal')),
+    );
     const warnings = moneyWarnings({ ...run, layout, week: 2 });
     expect(warnings[0]!.kind).toBe('quota');
     const stands = warnings.find((w) => w.kind === 'stands' && w.title.includes('passenger'))!;

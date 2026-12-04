@@ -3,7 +3,15 @@ import { advance } from './clock';
 import { ANALYSIS, analyseDay, createTally, groupName, tallyStep } from './analysis';
 import { createRecording, recordInput, recordStep, replayAt } from './replay';
 import { endDay, playDay, startLiveDay, startRun, type RunState } from './run';
-import { acknowledgeAlert, daySettled, finishDay, resolveFuel, runTo, stepSimulation, type Simulation } from './simulation';
+import {
+  acknowledgeAlert,
+  daySettled,
+  finishDay,
+  resolveFuel,
+  runTo,
+  stepSimulation,
+  type Simulation,
+} from './simulation';
 
 /** An unbuilt airport some Days into its Run: busy enough to have Bottlenecks. */
 function busyRun(days: number): RunState {
@@ -21,9 +29,10 @@ function playRecorded(run: RunState) {
   let choice = 0;
   while (sim.clock.minute < 24 * 60) {
     if (sim.pendingAlert) {
-      sim = sim.pendingAlert.kind === 'fuel'
-        ? recordInput(rec, sim, (s) => resolveFuel(s, choice++ % 2 ? 'mayday' : 'divert'))
-        : recordInput(rec, sim, acknowledgeAlert);
+      sim =
+        sim.pendingAlert.kind === 'fuel'
+          ? recordInput(rec, sim, (s) => resolveFuel(s, choice++ % 2 ? 'mayday' : 'divert'))
+          : recordInput(rec, sim, acknowledgeAlert);
       continue;
     }
     if (daySettled(sim)) {
@@ -41,8 +50,14 @@ function playRecorded(run: RunState) {
 }
 
 const fingerprint = (s: Simulation) => ({
-  minute: s.clock.minute, movements: s.movements, fees: s.fees, crashes: s.crashes, diversions: s.diversions,
-  flights: s.flights.map((f) => `${f.id}:${f.phase}:${f.routeProgress.toFixed(3)}:${f.standId}:${f.fuelMinutes}`).join('|'),
+  minute: s.clock.minute,
+  movements: s.movements,
+  fees: s.fees,
+  crashes: s.crashes,
+  diversions: s.diversions,
+  flights: s.flights
+    .map((f) => `${f.id}:${f.phase}:${f.routeProgress.toFixed(3)}:${f.standId}:${f.fuelMinutes}`)
+    .join('|'),
 });
 
 describe('Day analysis', () => {

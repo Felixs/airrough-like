@@ -5,7 +5,15 @@ import { mixSeed } from './random';
  * its cost are rolled by the simulation as before; the story is picked from the event itself (seed, flight, minute),
  * so it draws nothing from the Day's random rolls and a replayed seed tells the same stories.
  */
-export type StoryKind = 'goAround' | 'rejectedTakeoff' | 'landingIncident' | 'takeoffIncident' | 'taxiIncident' | 'landingCrash' | 'takeoffCrash' | 'fuelCrash';
+export type StoryKind =
+  | 'goAround'
+  | 'rejectedTakeoff'
+  | 'landingIncident'
+  | 'takeoffIncident'
+  | 'taxiIncident'
+  | 'landingCrash'
+  | 'takeoffCrash'
+  | 'fuelCrash';
 
 /** Stories by kind and by who caused it (the Tower or the crew); taxi and fuel stories have no cause. */
 export const STORIES: Record<StoryKind, { readonly atc: readonly string[]; readonly pilot: readonly string[] }> = {
@@ -38,7 +46,11 @@ export const STORIES: Record<StoryKind, { readonly atc: readonly string[]; reado
   },
   landingIncident: {
     atc: ['landed with a vehicle still near the Runway: a near miss to be reported'],
-    pilot: ['a tyre burst on touchdown', 'hard landing: the gear has to be inspected', 'ran wide onto the grass at the exit'],
+    pilot: [
+      'a tyre burst on touchdown',
+      'hard landing: the gear has to be inspected',
+      'ran wide onto the grass at the exit',
+    ],
   },
   takeoffIncident: {
     atc: ['stopped hard for a crossing vehicle: the Runway has to be checked'],
@@ -57,7 +69,11 @@ export const STORIES: Record<StoryKind, { readonly atc: readonly string[]; reado
   },
   landingCrash: {
     atc: ['cleared onto a Runway that was not clear'],
-    pilot: ['landed short of the Runway in a gust', 'the nose gear collapsed on touchdown', 'ran off the end of the Runway'],
+    pilot: [
+      'landed short of the Runway in a gust',
+      'the nose gear collapsed on touchdown',
+      'ran off the end of the Runway',
+    ],
   },
   takeoffCrash: {
     atc: ['collided with a vehicle the Tower had cleared across the Runway'],
@@ -73,7 +89,13 @@ const hash = (text: string) => {
 };
 
 /** The story for one event; empty when there is none for that kind and cause. */
-export function storyFor(kind: StoryKind, cause: 'atc' | 'pilot' | null, seed: number, flightId: string, minute: number): string {
+export function storyFor(
+  kind: StoryKind,
+  cause: 'atc' | 'pilot' | null,
+  seed: number,
+  flightId: string,
+  minute: number,
+): string {
   const set = STORIES[kind];
   const pool = cause === 'atc' && set.atc.length ? set.atc : set.pilot.length ? set.pilot : set.atc;
   if (!pool.length) return '';

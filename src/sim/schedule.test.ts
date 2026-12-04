@@ -67,7 +67,10 @@ describe('Schedule', () => {
 
   it('brings Large aircraft only from Thursday of Week 2', () => {
     const countLarge = (week: number, weekday: number) =>
-      [1, 2, 3, 4, 5, 6, 7, 8].reduce((n, seed) => n + planDay({ layout: bigAirport(), week, weekday, seed }).forecast.arrivalsBySize.large, 0);
+      [1, 2, 3, 4, 5, 6, 7, 8].reduce(
+        (n, seed) => n + planDay({ layout: bigAirport(), week, weekday, seed }).forecast.arrivalsBySize.large,
+        0,
+      );
     expect(countLarge(1, SUN)).toBe(0);
     expect(countLarge(2, 2)).toBe(0); // Wednesday
     expect(countLarge(2, THU)).toBeGreaterThan(0);
@@ -87,10 +90,13 @@ describe('Schedule', () => {
   });
 
   it('spreads arrivals over 06:00–22:00 with morning and evening peaks, plus ≈12% overnight aircraft', () => {
-    const flights = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].flatMap((seed) => planDay({ layout: bigAirport(), week: 2, weekday: MON, seed }).schedule);
+    const flights = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].flatMap(
+      (seed) => planDay({ layout: bigAirport(), week: 2, weekday: MON, seed }).schedule,
+    );
     const arrivals = flights.filter((f) => !f.overnight);
     expect(arrivals.every((f) => f.arrivalMinute >= 6 * 60 && f.arrivalMinute < 22 * 60)).toBe(true);
-    const inHours = (a: number, b: number) => arrivals.filter((f) => f.arrivalMinute >= a * 60 && f.arrivalMinute < b * 60).length;
+    const inHours = (a: number, b: number) =>
+      arrivals.filter((f) => f.arrivalMinute >= a * 60 && f.arrivalMinute < b * 60).length;
     expect(inHours(7, 10)).toBeGreaterThan(inHours(12, 15));
     expect(inHours(17, 20)).toBeGreaterThan(inHours(12, 15));
     const share = flights.filter((f) => f.overnight).length / flights.length;
@@ -137,7 +143,9 @@ describe('Callsigns and the Forecast by Purpose', () => {
     const p = day.forecast.arrivalsByPurpose;
     const sum = (r: Record<string, number>) => Object.values(r).reduce((a, b) => a + b, 0);
     expect(sum(p.passenger) + sum(p.cargo)).toBe(day.schedule.length);
-    expect(p.cargo.small + p.cargo.medium + p.cargo.large).toBe(day.schedule.filter((f) => AIRCRAFT_TYPES[f.type].purpose === 'cargo').length);
+    expect(p.cargo.small + p.cargo.medium + p.cargo.large).toBe(
+      day.schedule.filter((f) => AIRCRAFT_TYPES[f.type].purpose === 'cargo').length,
+    );
   });
 });
 
@@ -146,7 +154,9 @@ describe('Holding fuel', () => {
     const { startingAirport } = await import('./layout');
     const { AIRCRAFT_TYPES } = await import('./aircraft');
     const plan = planDay({ layout: startingAirport(), week: 1, weekday: 2, seed: 9 });
-    const fuels = plan.schedule.filter((f) => !f.overnight).map((f) => ({ size: AIRCRAFT_TYPES[f.type].size, fuel: f.fuelMinutes! }));
+    const fuels = plan.schedule
+      .filter((f) => !f.overnight)
+      .map((f) => ({ size: AIRCRAFT_TYPES[f.type].size, fuel: f.fuelMinutes! }));
     for (const { size, fuel } of fuels) {
       const [lo, hi] = SCHEDULE_RULES.holdingFuelMinutes[size];
       expect(fuel).toBeGreaterThanOrEqual(lo);

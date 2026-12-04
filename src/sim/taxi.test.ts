@@ -19,13 +19,16 @@ describe('Taxi routing on the Starting Airport', () => {
 
   it('reaches every Stand from the Runway exit and back to the hold point using only Taxiway and that Stand', () => {
     for (const stand of airport.stands) {
-      const inside = (t: { x: number; y: number }) => t.x >= stand.x && t.x < stand.x + stand.w && t.y >= stand.y && t.y < stand.y + stand.h;
+      const inside = (t: { x: number; y: number }) =>
+        t.x >= stand.x && t.x < stand.x + stand.w && t.y >= stand.y && t.y < stand.y + stand.h;
       const inbound = routeToStand(network, network.runwayExit, stand);
       const outbound = routeFromStand(network, stand, network.holdPoint);
       for (const t of [...inbound, ...outbound]) expect(isTaxiwayTile(t.x, t.y) || inside(t)).toBe(true);
       expect(outbound[outbound.length - 1]).toEqual(network.holdPoint);
       // consecutive tiles are neighbours: no jumps across the Runway or grass
-      for (const r of [inbound, outbound]) for (let i = 1; i < r.length; i++) expect(Math.abs(r[i]!.x - r[i - 1]!.x) + Math.abs(r[i]!.y - r[i - 1]!.y)).toBe(1);
+      for (const r of [inbound, outbound])
+        for (let i = 1; i < r.length; i++)
+          expect(Math.abs(r[i]!.x - r[i - 1]!.x) + Math.abs(r[i]!.y - r[i - 1]!.y)).toBe(1);
     }
   });
 

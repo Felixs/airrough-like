@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { contractEffects, feeBonus, offerContracts, rerollPrice, type ContractRef } from './contracts';
-import { contractRerollPrice, dayPlan, endDay, estimateDay, rerollContracts, signContract, skipContracts, startLiveDay, startRun, type RunState } from './run';
+import {
+  contractRerollPrice,
+  dayPlan,
+  endDay,
+  estimateDay,
+  rerollContracts,
+  signContract,
+  skipContracts,
+  startLiveDay,
+  startRun,
+  type RunState,
+} from './run';
 import { applyChange, confirmBuild, nextPlotPrice, openBuild } from './build';
 
 const finish = (run: RunState, movements: number) => {
@@ -36,21 +47,38 @@ describe('Airline Contract offers', () => {
   it('offers no Trade-off Contracts without their Unlockable, and at most one with it', () => {
     for (let seed = 1; seed < 40; seed++) {
       const locked = offerContracts({ seed, week: 2, signed: [], unlocks: [], hasLitRunway: true });
-      expect(locked.some((c) => ['hubCarrier', 'heavyFreight', 'lowCostBase', 'expansionDeal'].includes(c.id))).toBe(false);
-      const open = offerContracts({ seed, week: 2, signed: [], unlocks: ['tradeOffContracts', 'growthContracts'], hasLitRunway: true });
-      expect(open.filter((c) => ['hubCarrier', 'heavyFreight', 'lowCostBase'].includes(c.id)).length).toBeLessThanOrEqual(1);
+      expect(locked.some((c) => ['hubCarrier', 'heavyFreight', 'lowCostBase', 'expansionDeal'].includes(c.id))).toBe(
+        false,
+      );
+      const open = offerContracts({
+        seed,
+        week: 2,
+        signed: [],
+        unlocks: ['tradeOffContracts', 'growthContracts'],
+        hasLitRunway: true,
+      });
+      expect(
+        open.filter((c) => ['hubCarrier', 'heavyFreight', 'lowCostBase'].includes(c.id)).length,
+      ).toBeLessThanOrEqual(1);
     }
   });
 
   it('never offers a signed Contract again (unless repeatable), nor Night Mail without a Lit Runway', () => {
     for (let seed = 1; seed < 40; seed++) {
-      const offer = offerContracts({ seed, week: 3, signed: [{ id: 'freightPartner', tier: 1 }], unlocks: [], hasLitRunway: false });
+      const offer = offerContracts({
+        seed,
+        week: 3,
+        signed: [{ id: 'freightPartner', tier: 1 }],
+        unlocks: [],
+        hasLitRunway: false,
+      });
       expect(offer.some((c) => c.id === 'freightPartner' || c.id === 'nightMail')).toBe(false);
     }
   });
 
   it('later Weeks offer stronger Contracts', () => {
-    const fees = (tier: number) => feeBonus(contractEffects([{ id: 'freightPartner', tier }]), 'cargo', 'medium', 600, 0);
+    const fees = (tier: number) =>
+      feeBonus(contractEffects([{ id: 'freightPartner', tier }]), 'cargo', 'medium', 600, 0);
     expect(fees(1)).toBeCloseTo(1.2);
     expect(fees(3)).toBeCloseTo(1.3);
   });
@@ -60,7 +88,11 @@ describe('Signing or skipping', () => {
   const offered = (offer: ContractRef[]): RunState => ({ ...startRun(7), week: 2, contractOffer: offer });
 
   it('signing keeps the Contract and clears the offer; skipping pays $10,000', () => {
-    const run = offered([{ id: 'freightPartner', tier: 1 }, { id: 'signingBonus', tier: 1 }, { id: 'landGrant', tier: 1 }]);
+    const run = offered([
+      { id: 'freightPartner', tier: 1 },
+      { id: 'signingBonus', tier: 1 },
+      { id: 'landGrant', tier: 1 },
+    ]);
     const signed = signContract(run, 0);
     expect(signed.contracts).toEqual([{ id: 'freightPartner', tier: 1 }]);
     expect(signed.contractOffer).toBe(null);
@@ -87,7 +119,13 @@ describe('Signing or skipping', () => {
 });
 
 describe('What Contracts do to a Day', () => {
-  const week2 = (contracts: ContractRef[] = []): RunState => ({ ...startRun(7), week: 2, weekday: 2, dayIndex: 9, contracts });
+  const week2 = (contracts: ContractRef[] = []): RunState => ({
+    ...startRun(7),
+    week: 2,
+    weekday: 2,
+    dayIndex: 9,
+    contracts,
+  });
 
   it('Freight Partner brings more Cargo flights and they pay more', () => {
     expect(cargoShare(week2([{ id: 'freightPartner', tier: 1 }]))).toBeGreaterThan(cargoShare(week2()));
@@ -119,7 +157,9 @@ describe('What Contracts do to a Day', () => {
   });
 
   it('Low-cost Base raises the Quota by 5%', () => {
-    expect(dayPlan(week2([{ id: 'lowCostBase', tier: 1 }])).quota).toBe(Math.ceil(dayPlan(week2()).quota * 1.05 - 1e-9));
+    expect(dayPlan(week2([{ id: 'lowCostBase', tier: 1 }])).quota).toBe(
+      Math.ceil(dayPlan(week2()).quota * 1.05 - 1e-9),
+    );
   });
 
   it('fee bonuses show in the expected money and are earned in the Live Day', () => {

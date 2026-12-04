@@ -37,7 +37,19 @@ export interface ScheduledFlight {
   readonly turnaroundBonus?: number;
 }
 
-export type FlightPhase = 'scheduled' | 'holding' | 'landing' | 'taxiIn' | 'inBay' | 'onStand' | 'taxiOut' | 'holdShort' | 'takeoff' | 'departed' | 'crashed' | 'diverted';
+export type FlightPhase =
+  | 'scheduled'
+  | 'holding'
+  | 'landing'
+  | 'taxiIn'
+  | 'inBay'
+  | 'onStand'
+  | 'taxiOut'
+  | 'holdShort'
+  | 'takeoff'
+  | 'departed'
+  | 'crashed'
+  | 'diverted';
 
 export interface Point {
   readonly x: number;
@@ -157,7 +169,16 @@ export interface RunwayWindow {
 
 export interface SimEvent {
   readonly minute: number;
-  readonly kind: 'lowFuel' | 'mayday' | 'goAround' | 'rejectedTakeoff' | 'incident' | 'taxiIncident' | 'crash' | 'diversion' | 'runwayChange';
+  readonly kind:
+    | 'lowFuel'
+    | 'mayday'
+    | 'goAround'
+    | 'rejectedTakeoff'
+    | 'incident'
+    | 'taxiIncident'
+    | 'crash'
+    | 'diversion'
+    | 'runwayChange';
   readonly flightId: string;
   /** Money paid: always 0 now (Incidents and Crashes cost nothing); kept for saves. */
   readonly cost: number;
@@ -210,7 +231,16 @@ export interface SimulationSetup {
 
 export type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
-export type MutableSim = Omit<Mutable<Simulation>, 'standOccupant' | 'bayOccupant' | 'events' | 'runwayBusyUntil' | 'runwayBlockedUntil' | 'runwayReverse' | 'changeoverUntil'> & {
+export type MutableSim = Omit<
+  Mutable<Simulation>,
+  | 'standOccupant'
+  | 'bayOccupant'
+  | 'events'
+  | 'runwayBusyUntil'
+  | 'runwayBlockedUntil'
+  | 'runwayReverse'
+  | 'changeoverUntil'
+> & {
   runwayBusyUntil: number[];
   runwayReverse: boolean[];
   changeoverUntil: number[];

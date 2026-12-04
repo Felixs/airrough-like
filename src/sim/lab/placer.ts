@@ -4,7 +4,17 @@
  * a Stand or Holding Bay where one fits, a new pier (a whole Terminal or Cargo Hub with a Taxiway lane in front and a
  * connector to the network, buying Land on the way), and a longer Runway.
  */
-import { applyChange, checkChange, lengthened, newHoldingBay, newRunway, newStand, taxiwayFromDrag, type BuildSession, type Change } from '../build';
+import {
+  applyChange,
+  checkChange,
+  lengthened,
+  newHoldingBay,
+  newRunway,
+  newStand,
+  taxiwayFromDrag,
+  type BuildSession,
+  type Change,
+} from '../build';
 import { RUNWAY_END_CLEAR_TILES, standGap, WORLD, type SizeClass, type Stand, type Structure } from '../layout';
 import type { LandPlot } from '../run';
 import { reachableSpotsOf, type Tile } from '../taxi';
@@ -16,8 +26,11 @@ export function tryChange(s: BuildSession, change: Change): BuildSession | null 
 
 const tilesIn = (s: BuildSession) => {
   const out: Tile[] = [];
-  for (let y = WORLD.y0; y < WORLD.y0 + WORLD.height; y++) for (let x = WORLD.x0; x < WORLD.x0 + WORLD.width; x++) out.push({ x, y });
-  return out.filter((t) => s.ownedPlots.some((p) => Math.floor(t.x / WORLD.plotW) === p.px && Math.floor(t.y / WORLD.plotH) === p.py));
+  for (let y = WORLD.y0; y < WORLD.y0 + WORLD.height; y++)
+    for (let x = WORLD.x0; x < WORLD.x0 + WORLD.width; x++) out.push({ x, y });
+  return out.filter((t) =>
+    s.ownedPlots.some((p) => Math.floor(t.x / WORLD.plotW) === p.px && Math.floor(t.y / WORLD.plotH) === p.py),
+  );
 };
 
 /**
@@ -87,7 +100,10 @@ function applyAll(s: BuildSession, changes: readonly Change[]): BuildSession | n
   return session;
 }
 
-const isTaxiway = (s: BuildSession, t: Tile) => s.layout.structures.some((o) => o.kind === 'taxiway' && t.x >= o.x && t.x < o.x + o.w && t.y >= o.y && t.y < o.y + o.h);
+const isTaxiway = (s: BuildSession, t: Tile) =>
+  s.layout.structures.some(
+    (o) => o.kind === 'taxiway' && t.x >= o.x && t.x < o.x + o.w && t.y >= o.y && t.y < o.y + o.h,
+  );
 
 /**
  * A new pier: a whole Terminal or Cargo Hub, a Taxiway lane along one long side (the side its Stands will face), and a
@@ -99,7 +115,14 @@ export function buildPier(s: BuildSession, kind: 'terminal' | 'cargoHub', maxPlo
   // keep the strip south of the first Runway free for a parallel Runway later (see buildParallelRunway)
   const r1 = s.layout.runways[0];
   const reserved = r1 && r1.w > r1.h ? { x: r1.x - 12, y: r1.y + r1.h, w: r1.w + 24, h: 14 } : null;
-  const clearOfReserve = (r: Structure) => !reserved || !(r.x < reserved.x + reserved.w && reserved.x < r.x + r.w && r.y < reserved.y + reserved.h && reserved.y < r.y + r.h);
+  const clearOfReserve = (r: Structure) =>
+    !reserved ||
+    !(
+      r.x < reserved.x + reserved.w &&
+      reserved.x < r.x + r.w &&
+      r.y < reserved.y + reserved.h &&
+      reserved.y < r.y + r.h
+    );
   let best: { session: BuildSession; cost: number } | null = null;
   const spent = (x: BuildSession) => x.pending.reduce((n, p) => n + p.cost, 0);
   for (let y = WORLD.y0 + 1; y < WORLD.y0 + WORLD.height - 12; y += 2) {
@@ -159,7 +182,11 @@ export function lengthenRunway(s: BuildSession, maxPlots = 1): BuildSession | nu
  * parallel Taxiway to the new one. Buys the Land it needs (up to `maxPlots`). Built for layouts like the Starting
  * Airport (a horizontal Runway with its Taxiways above it); returns null for others.
  */
-export function buildParallelRunway(s: BuildSession, length: 'medium' | 'long' | 'grass', maxPlots = 6): BuildSession | null {
+export function buildParallelRunway(
+  s: BuildSession,
+  length: 'medium' | 'long' | 'grass',
+  maxPlots = 6,
+): BuildSession | null {
   // parallel to the southernmost horizontal Runway (so a third Runway goes below the second)
   const r1 = [...s.layout.runways].filter((r) => r.w > r.h).sort((a, b) => b.y - a.y)[0];
   if (!r1) return null;
@@ -177,14 +204,23 @@ export function buildParallelRunway(s: BuildSession, length: 'medium' | 'long' |
     const zone = RUNWAY_END_CLEAR_TILES[r1.length];
     const loopX = side === 'west' ? r1.x - zone - 2 : r1.x + r1.w + zone + 1;
     const r2x = side === 'west' ? r1.x : r1.x + r1.w - tiles;
-    const r2 = length === 'grass' ? newRunway(s, { x: r2x, y: r2y }, 'short', false, true) : newRunway(s, { x: r2x, y: r2y }, length, false);
+    const r2 =
+      length === 'grass'
+        ? newRunway(s, { x: r2x, y: r2y }, 'short', false, true)
+        : newRunway(s, { x: r2x, y: r2y }, length, false);
     const stubs = [r2.x + 1, r2.x + r2.w - 2].map((x) => taxiwayFromDrag({ x, y: row2 + 2 }, { x, y: r2y - 1 }));
     const farX = side === 'west' ? r2.x + r2.w - 2 : r2.x + 1;
     const changes: Change[] = [
       // extend the old parallel Taxiway to the loop, down the loop, then along under the old Runway
-      { kind: 'add', structure: taxiwayFromDrag({ x: side === 'west' ? t1.x - 1 : t1.x + t1.w, y: row1 }, { x: loopX, y: row1 }) },
+      {
+        kind: 'add',
+        structure: taxiwayFromDrag({ x: side === 'west' ? t1.x - 1 : t1.x + t1.w, y: row1 }, { x: loopX, y: row1 }),
+      },
       { kind: 'add', structure: taxiwayFromDrag({ x: loopX, y: row1 + 2 }, { x: loopX, y: row2 }) },
-      { kind: 'add', structure: taxiwayFromDrag({ x: side === 'west' ? loopX + 2 : loopX - 2, y: row2 }, { x: farX, y: row2 }) },
+      {
+        kind: 'add',
+        structure: taxiwayFromDrag({ x: side === 'west' ? loopX + 2 : loopX - 2, y: row2 }, { x: farX, y: row2 }),
+      },
       ...stubs.map((st): Change => ({ kind: 'add', structure: st })),
       { kind: 'add', structure: r2 },
     ];
@@ -195,7 +231,6 @@ export function buildParallelRunway(s: BuildSession, length: 'medium' | 'long' |
   }
   return null;
 }
-
 
 /** A wing (3 × 4) on a Terminal or Cargo Hub, where one fits beside its building (needs that wing's Unlockable). */
 export function placeWing(s: BuildSession, kind: 'terminal' | 'cargoHub'): BuildSession | null {

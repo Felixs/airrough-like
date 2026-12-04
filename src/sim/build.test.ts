@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { BUILD_COSTS, addPending, confirmBuild, openBuild, pendingTotal, placementChecks, snappedTaxiway, taxiwayFromDrag, undoPending } from './build';
+import {
+  BUILD_COSTS,
+  addPending,
+  confirmBuild,
+  openBuild,
+  pendingTotal,
+  placementChecks,
+  snappedTaxiway,
+  taxiwayFromDrag,
+  undoPending,
+} from './build';
 import { holdShortLines, taxiwayEdgeLights } from './markings';
 import { startRun, upkeep } from './run';
 import { buildTaxiNetwork, routeToStand, taxiRoute } from './taxi';
@@ -8,8 +18,20 @@ const run = () => ({ ...startRun(1), money: 100_000 });
 
 describe('Drawing a Taxiway', () => {
   it('snaps a drag to a straight 3-tile-wide strip centred on the dragged line', () => {
-    expect(taxiwayFromDrag({ x: 21, y: 13 }, { x: 22, y: 14 })).toMatchObject({ kind: 'taxiway', x: 20, y: 13, w: 3, h: 2 });
-    expect(taxiwayFromDrag({ x: 30, y: 30 }, { x: 20, y: 31 })).toMatchObject({ kind: 'taxiway', x: 20, y: 29, w: 11, h: 3 });
+    expect(taxiwayFromDrag({ x: 21, y: 13 }, { x: 22, y: 14 })).toMatchObject({
+      kind: 'taxiway',
+      x: 20,
+      y: 13,
+      w: 3,
+      h: 2,
+    });
+    expect(taxiwayFromDrag({ x: 30, y: 30 }, { x: 20, y: 31 })).toMatchObject({
+      kind: 'taxiway',
+      x: 20,
+      y: 29,
+      w: 11,
+      h: 3,
+    });
   });
 
   it('costs 600 per tile with 2 Upkeep per tile', () => {
@@ -27,7 +49,9 @@ describe('Drawing a Taxiway', () => {
   it('merges with the Taxiway it extends instead of drawing a junction', () => {
     let session = addPending(openBuild(run()), taxiwayFromDrag({ x: 21, y: 14 }, { x: 21, y: 15 }));
     session = addPending(session, taxiwayFromDrag({ x: 21, y: 16 }, { x: 21, y: 17 }));
-    expect(session.layout.structures.filter((s) => s.kind === 'taxiway' && s.x === 20 && s.y === 14)).toEqual([{ kind: 'taxiway', x: 20, y: 14, w: 3, h: 4 }]);
+    expect(session.layout.structures.filter((s) => s.kind === 'taxiway' && s.x === 20 && s.y === 14)).toEqual([
+      { kind: 'taxiway', x: 20, y: 14, w: 3, h: 4 },
+    ]);
   });
 
   it('is valid when it connects at both ends inside owned land without crossing a Runway', () => {
@@ -40,10 +64,15 @@ describe('Drawing a Taxiway', () => {
 
   it('explains why a placement is invalid', () => {
     const session = openBuild(run());
-    const reasons = (s: ReturnType<typeof taxiwayFromDrag>) => placementChecks(session, s).items.filter((c: { ok: boolean }) => !c.ok).map((c: { label: string }) => c.label);
+    const reasons = (s: ReturnType<typeof taxiwayFromDrag>) =>
+      placementChecks(session, s)
+        .items.filter((c: { ok: boolean }) => !c.ok)
+        .map((c: { label: string }) => c.label);
     // standing alone is allowed (planned ahead), only flagged
     expect(reasons(taxiwayFromDrag({ x: 21, y: 15 }, { x: 21, y: 16 }))).toEqual([]);
-    expect(placementChecks(session, taxiwayFromDrag({ x: 21, y: 15 }, { x: 21, y: 16 })).items.find((c) => c.warn)?.label).toMatch(/^Not joined to a Taxiway/);
+    expect(
+      placementChecks(session, taxiwayFromDrag({ x: 21, y: 15 }, { x: 21, y: 16 })).items.find((c) => c.warn)?.label,
+    ).toMatch(/^Not joined to a Taxiway/);
     expect(reasons(taxiwayFromDrag({ x: 21, y: 21 }, { x: 21, y: 29 }))).toContain('Crosses no Runway');
     expect(reasons(taxiwayFromDrag({ x: 44, y: 17 }, { x: 60, y: 17 }))).toContain('Inside owned land');
     expect(reasons(taxiwayFromDrag({ x: -10, y: 17 }, { x: 4, y: 17 }))).toContain('Inside owned land');
@@ -126,17 +155,43 @@ describe('Drawing a Taxiway next to the ones already there', () => {
 
   it('lines a strip up with a parallel Taxiway it touches when its middle row is 1 or 2 tiles off', () => {
     const r = run();
-    expect(snappedTaxiway(r.layout, { x: 42, y: 18 }, { x: 46, y: 18 })).toEqual({ kind: 'taxiway', x: 42, y: 18, w: 5, h: 3 });
-    expect(snappedTaxiway(r.layout, { x: 42, y: 21 }, { x: 46, y: 21 })).toEqual({ kind: 'taxiway', x: 42, y: 18, w: 5, h: 3 });
+    expect(snappedTaxiway(r.layout, { x: 42, y: 18 }, { x: 46, y: 18 })).toEqual({
+      kind: 'taxiway',
+      x: 42,
+      y: 18,
+      w: 5,
+      h: 3,
+    });
+    expect(snappedTaxiway(r.layout, { x: 42, y: 21 }, { x: 46, y: 21 })).toEqual({
+      kind: 'taxiway',
+      x: 42,
+      y: 18,
+      w: 5,
+      h: 3,
+    });
     // far from any Taxiway: centred on the dragged line, as before
-    expect(snappedTaxiway(r.layout, { x: 20, y: 31 }, { x: 30, y: 31 })).toEqual(taxiwayFromDrag({ x: 20, y: 31 }, { x: 30, y: 31 }));
+    expect(snappedTaxiway(r.layout, { x: 20, y: 31 }, { x: 30, y: 31 })).toEqual(
+      taxiwayFromDrag({ x: 20, y: 31 }, { x: 30, y: 31 }),
+    );
   });
 
   it('stretches an end that stops in or just short of a crossing Taxiway across its full width', () => {
     const r = run();
     // a link drawn from the row below the apron lane to the row above the parallel Taxiway
-    expect(snappedTaxiway(r.layout, { x: 25, y: 14 }, { x: 25, y: 17 })).toEqual({ kind: 'taxiway', x: 24, y: 11, w: 3, h: 10 });
-    expect(snappedTaxiway(r.layout, { x: 25, y: 12 }, { x: 25, y: 19 })).toEqual({ kind: 'taxiway', x: 24, y: 11, w: 3, h: 10 });
+    expect(snappedTaxiway(r.layout, { x: 25, y: 14 }, { x: 25, y: 17 })).toEqual({
+      kind: 'taxiway',
+      x: 24,
+      y: 11,
+      w: 3,
+      h: 10,
+    });
+    expect(snappedTaxiway(r.layout, { x: 25, y: 12 }, { x: 25, y: 19 })).toEqual({
+      kind: 'taxiway',
+      x: 24,
+      y: 11,
+      w: 3,
+      h: 10,
+    });
     const check = placementChecks(openBuild(r), snappedTaxiway(r.layout, { x: 25, y: 14 }, { x: 25, y: 17 }));
     expect(check.ok).toBe(true);
     expect(check.cost).toBe(12 * 600);
@@ -145,6 +200,8 @@ describe('Drawing a Taxiway next to the ones already there', () => {
   it('merges a lined-up extension into the Taxiway it extends', () => {
     const r = run();
     const s = addPending(openBuild(r), snappedTaxiway(r.layout, { x: 42, y: 21 }, { x: 46, y: 21 }));
-    expect(s.layout.structures.filter((o) => o.kind === 'taxiway' && o.y === 18)).toEqual([{ kind: 'taxiway', x: 6, y: 18, w: 41, h: 3 }]);
+    expect(s.layout.structures.filter((o) => o.kind === 'taxiway' && o.y === 18)).toEqual([
+      { kind: 'taxiway', x: 6, y: 18, w: 41, h: 3 },
+    ]);
   });
 });

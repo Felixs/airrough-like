@@ -3,7 +3,17 @@
  * where they have just been, instead of full 3D models that would only flicker past. Arrivals are teal, departures
  * amber, aircraft standing still on the ground red. A small fixed pool of meshes, updated in place every frame.
  */
-import { Color3, Color4, Matrix, MeshBuilder, StandardMaterial, Vector3, type LinesMesh, type Mesh, type Scene } from '@babylonjs/core';
+import {
+  Color3,
+  Color4,
+  Matrix,
+  MeshBuilder,
+  StandardMaterial,
+  Vector3,
+  type LinesMesh,
+  type Mesh,
+  type Scene,
+} from '@babylonjs/core';
 import type { Flight } from '../sim/simulation';
 import { CLIMB } from './units';
 
@@ -18,7 +28,11 @@ const COLOUR: Record<Category, string> = { arriving: '#38d0b0', departing: '#f0b
 const ARRIVING = new Set<Flight['phase']>(['landing', 'taxiIn']);
 
 const categoryOf = (f: Flight, minute: number): Category =>
-  f.stoppedUntil > minute || f.waitingSince !== undefined ? 'stopped' : ARRIVING.has(f.phase) ? 'arriving' : 'departing';
+  f.stoppedUntil > minute || f.waitingSince !== undefined
+    ? 'stopped'
+    : ARRIVING.has(f.phase)
+      ? 'arriving'
+      : 'departing';
 
 export class RadarLayer {
   private readonly discs = new Map<Category, Mesh>();
@@ -29,7 +43,10 @@ export class RadarLayer {
   private readonly blank: Vector3[][];
   private readonly blankColours: Color4[][];
 
-  constructor(private readonly scene: Scene, glow: (m: Mesh) => void) {
+  constructor(
+    private readonly scene: Scene,
+    glow: (m: Mesh) => void,
+  ) {
     for (const cat of ['arriving', 'departing', 'stopped'] as const) {
       const disc = MeshBuilder.CreateDisc(`radar-${cat}`, { radius: DISC_RADIUS, tessellation: 20 }, scene);
       disc.rotation.x = Math.PI / 2;
@@ -47,9 +64,17 @@ export class RadarLayer {
       this.discs.set(cat, disc);
     }
     // a fixed set of polylines (MAX_TRAILS × TRAIL_POINTS) whose points and colours are rewritten each frame
-    this.blank = Array.from({ length: MAX_TRAILS }, () => Array.from({ length: TRAIL_POINTS }, () => new Vector3(0, -50, 0)));
-    this.blankColours = Array.from({ length: MAX_TRAILS }, () => Array.from({ length: TRAIL_POINTS }, () => new Color4(0, 0, 0, 0)));
-    this.trails = MeshBuilder.CreateLineSystem('radar-trails', { lines: this.blank, colors: this.blankColours, updatable: true, useVertexAlpha: true }, scene);
+    this.blank = Array.from({ length: MAX_TRAILS }, () =>
+      Array.from({ length: TRAIL_POINTS }, () => new Vector3(0, -50, 0)),
+    );
+    this.blankColours = Array.from({ length: MAX_TRAILS }, () =>
+      Array.from({ length: TRAIL_POINTS }, () => new Color4(0, 0, 0, 0)),
+    );
+    this.trails = MeshBuilder.CreateLineSystem(
+      'radar-trails',
+      { lines: this.blank, colors: this.blankColours, updatable: true, useVertexAlpha: true },
+      scene,
+    );
     this.trails.isPickable = false;
     this.trails.alwaysSelectAsActiveMesh = true;
     this.trails.setEnabled(false);
@@ -70,7 +95,11 @@ export class RadarLayer {
     this.shown = true;
     const stepped = minute !== this.lastMinute;
     const present = new Set<string>();
-    const byCat = new Map<Category, number[]>([['arriving', []], ['departing', []], ['stopped', []]]);
+    const byCat = new Map<Category, number[]>([
+      ['arriving', []],
+      ['departing', []],
+      ['stopped', []],
+    ]);
     for (const f of flights) {
       if (!f.position) continue;
       present.add(f.id);
@@ -83,10 +112,14 @@ export class RadarLayer {
       let h = this.history.get(f.id);
       if (!h) this.history.set(f.id, (h = { points: [] }));
       const last = h.points[h.points.length - 1];
-      if (stepped && (!last || Math.floor(minute) !== Math.floor(last.minute) || Math.hypot(last.x - x, last.z - z) > 40)) {
+      if (
+        stepped &&
+        (!last || Math.floor(minute) !== Math.floor(last.minute) || Math.hypot(last.x - x, last.z - z) > 40)
+      ) {
         if (!last || last.x !== x || last.y !== y || last.z !== z) h.points.push({ x, y, z, minute });
       }
-      while (h.points.length > TRAIL_POINTS - 1 || (h.points[0] && minute - h.points[0].minute > TRAIL_MINUTES)) h.points.shift();
+      while (h.points.length > TRAIL_POINTS - 1 || (h.points[0] && minute - h.points[0].minute > TRAIL_MINUTES))
+        h.points.shift();
     }
     for (const id of this.history.keys()) if (!present.has(id)) this.history.delete(id);
     this.lastMinute = minute;

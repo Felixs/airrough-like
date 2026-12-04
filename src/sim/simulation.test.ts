@@ -6,7 +6,11 @@ import { runUntil } from './testHelpers';
 
 describe('Overnight aircraft', () => {
   it('start the Day parked on a Stand and depart without an Arrival Fee', () => {
-    let sim = createSimulation({ layout: startingAirport(), schedule: [{ id: 'N1', type: 'A320', arrivalMinute: 0, overnight: true }], seed: 1 });
+    let sim = createSimulation({
+      layout: startingAirport(),
+      schedule: [{ id: 'N1', type: 'A320', arrivalMinute: 0, overnight: true }],
+      seed: 1,
+    });
     expect(sim.flights[0]!.phase).toBe('onStand');
     expect(sim.flights[0]!.standId).not.toBe(null);
     sim = runUntil(sim, 24 * 60);
@@ -17,7 +21,12 @@ describe('Overnight aircraft', () => {
 });
 
 describe('One flight end to end', () => {
-  const start = () => createSimulation({ layout: startingAirport(), schedule: [{ id: 'DLH1', type: 'A320', arrivalMinute: 6 * 60 }], seed: 1 });
+  const start = () =>
+    createSimulation({
+      layout: startingAirport(),
+      schedule: [{ id: 'DLH1', type: 'A320', arrivalMinute: 6 * 60 }],
+      seed: 1,
+    });
 
   it('goes through every phase in order and departs', () => {
     let sim = start();
@@ -27,7 +36,16 @@ describe('One flight end to end', () => {
       const p = sim.flights[0]!.phase;
       if (phases[phases.length - 1] !== p) phases.push(p);
     }
-    expect(phases).toEqual(['scheduled', 'landing', 'taxiIn', 'onStand', 'taxiOut', 'holdShort', 'takeoff', 'departed']);
+    expect(phases).toEqual([
+      'scheduled',
+      'landing',
+      'taxiIn',
+      'onStand',
+      'taxiOut',
+      'holdShort',
+      'takeoff',
+      'departed',
+    ]);
   });
 
   it('pays the Arrival Fee 16 minutes into the 40-minute Turnaround and counts the landing', () => {

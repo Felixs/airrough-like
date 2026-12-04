@@ -43,6 +43,7 @@ npm ci             # install the exact versions in package-lock.json
 npm run dev        # local dev server
 npm test           # simulation tests (Vitest)
 npm run typecheck
+npm run lint       # formatting and lint (Biome); npm run format fixes them
 npm run build      # production build into dist/
 ```
 

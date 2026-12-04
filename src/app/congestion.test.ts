@@ -21,7 +21,14 @@ describe('congestion overlay', () => {
     const t = createTally(sim);
     const stand = sim.layout.stands[0]!;
     const group = `${stand.serves}:${stand.size}`;
-    t.now = { holding: 0, samples: [{ flightId: 'a', cause: 'stands', group }, { flightId: 'b', cause: 'stands', group }, { flightId: 'c', cause: 'runway' }] };
+    t.now = {
+      holding: 0,
+      samples: [
+        { flightId: 'a', cause: 'stands', group },
+        { flightId: 'b', cause: 'stands', group },
+        { flightId: 'c', cause: 'runway' },
+      ],
+    };
     const cells = congestionCells(t, sim.layout);
     const sameKind = sim.layout.stands.filter((s) => s.serves === stand.serves && s.size === stand.size);
     expect(cells).toHaveLength(sameKind.length);

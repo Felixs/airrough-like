@@ -7,14 +7,27 @@ import { buildTaxiNetwork, routeToStand } from './taxi';
 
 const run = () => ({ ...startRun(1, emptyMeta()), money: 500_000 });
 const failing = (session: ReturnType<typeof openBuild>, s: Parameters<typeof placementChecks>[1]) =>
-  placementChecks(session, s).items.filter((c: { ok: boolean }) => !c.ok).map((c: { label: string }) => c.label);
+  placementChecks(session, s)
+    .items.filter((c: { ok: boolean }) => !c.ok)
+    .map((c: { label: string }) => c.label);
 
 describe('Stand footprints', () => {
   it('are 3 tiles deep and 2 / 3 / 4 wide by Size Class, opening onto the Taxiway below', () => {
     const session = openBuild(run());
-    expect(newStand(session, { x: 15, y: 8 }, 'small', 'terminal')).toMatchObject({ kind: 'stand', w: 2, h: 3, size: 'small', serves: 'terminal' });
+    expect(newStand(session, { x: 15, y: 8 }, 'small', 'terminal')).toMatchObject({
+      kind: 'stand',
+      w: 2,
+      h: 3,
+      size: 'small',
+      serves: 'terminal',
+    });
     expect(newStand(session, { x: 35, y: 8 }, 'large', 'cargoHub')).toMatchObject({ w: 4, h: 3 });
-    expect(newHoldingBay(session, { x: 38, y: 8 }, 'medium')).toMatchObject({ kind: 'holdingBay', w: 3, h: 3, id: 'B3' });
+    expect(newHoldingBay(session, { x: 38, y: 8 }, 'medium')).toMatchObject({
+      kind: 'holdingBay',
+      w: 3,
+      h: 3,
+      id: 'B3',
+    });
   });
 
   it('get fresh ids per kind', () => {
@@ -46,14 +59,22 @@ describe('Stand and Holding Bay prices', () => {
 describe('Invalid placements explain why', () => {
   it('covers overlap and owned land; without a Taxiway or away from its building a Stand is fine, only flagged', () => {
     const session = openBuild(run());
-    expect(failing(session, newStand(session, { x: 13, y: 8 }, 'medium', 'terminal'))).toContain('Clear of other structures');
+    expect(failing(session, newStand(session, { x: 13, y: 8 }, 'medium', 'terminal'))).toContain(
+      'Clear of other structures',
+    );
     const noTaxiway = newStand(session, { x: 30, y: 40 }, 'medium', 'terminal');
     expect(failing(session, noTaxiway).filter((f) => f !== 'Inside owned land')).toEqual([]);
-    expect(placementChecks(session, newStand(session, { x: 22, y: 28 }, 'medium', 'terminal')).items.some((i) => i.label.startsWith('No Taxiway in front yet'))).toBe(true);
+    expect(
+      placementChecks(session, newStand(session, { x: 22, y: 28 }, 'medium', 'terminal')).items.some((i) =>
+        i.label.startsWith('No Taxiway in front yet'),
+      ),
+    ).toBe(true);
     expect(failing(session, newStand(session, { x: 50, y: 13 }, 'medium', 'terminal'))).toContain('Inside owned land');
     const away = newStand(session, { x: 20, y: 15 }, 'medium', 'terminal');
     expect(failing(session, away)).toEqual([]);
-    expect(placementChecks(session, away).items.find((i) => i.warn)?.label).toBe('7 tiles from the Terminal: Turnaround +100%');
+    expect(placementChecks(session, away).items.find((i) => i.warn)?.label).toBe(
+      '7 tiles from the Terminal: Turnaround +100%',
+    );
   });
 });
 
@@ -98,11 +119,16 @@ describe('Stands on any side of a building', () => {
     const session = openBuild(run());
     const stand = newStand(session, { x: 44, y: 11 }, 'medium', 'terminal'); // the apron taxilane ends at x 43
     expect(stand.facing).toBe('west');
-    expect(placementChecks(session, stand).items.some((i) => i.label.startsWith('No Taxiway in front yet'))).toBe(false);
+    expect(placementChecks(session, stand).items.some((i) => i.label.startsWith('No Taxiway in front yet'))).toBe(
+      false,
+    );
     const built = confirmBuild(addPending(session, stand));
     const network = buildTaxiNetwork(built.layout);
     const route = routeToStand(network, network.runwayExit, built.layout.stands.find((s) => s.id === stand.id)!);
-    expect(route.slice(-2)).toEqual([{ x: 44, y: 12 }, { x: 45, y: 12 }]);
+    expect(route.slice(-2)).toEqual([
+      { x: 44, y: 12 },
+      { x: 45, y: 12 },
+    ]);
   });
 });
 
@@ -111,7 +137,16 @@ describe('Stands away from their building', () => {
     const { standGap } = await import('./layout');
     const { standDistanceFactor } = await import('./simulation');
     const layout = run().layout;
-    const at = (x: number, y: number, serves: 'terminal' | 'cargoHub' = 'terminal') => ({ kind: 'stand' as const, id: 'X', x, y, w: 3, h: 3, size: 'medium' as const, serves });
+    const at = (x: number, y: number, serves: 'terminal' | 'cargoHub' = 'terminal') => ({
+      kind: 'stand' as const,
+      id: 'X',
+      x,
+      y,
+      w: 3,
+      h: 3,
+      size: 'medium' as const,
+      serves,
+    });
     // the Terminal is x 8–17, y 4–7
     expect(standGap(layout, at(12, 8))).toBe(0); // attached below it
     expect(standDistanceFactor(layout, at(12, 8))).toBe(1);

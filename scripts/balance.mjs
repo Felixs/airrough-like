@@ -8,7 +8,7 @@ import { createRequire } from 'node:module';
 import { availableParallelism } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const build = join(root, '.balance');
@@ -33,15 +33,31 @@ if (!isMainThread) {
   const out = resolve(root, opt('out', 'balance-report'));
 
   mkdirSync(build, { recursive: true });
-  writeFileSync(join(build, 'tsconfig.json'), JSON.stringify({
-    compilerOptions: {
-      target: 'ES2022', module: 'CommonJS', strict: true, skipLibCheck: true,
-      outDir: 'out', rootDir: '../src', types: [],
-    },
-    include: ['../src/sim/**/*.ts'],
-    exclude: ['../src/sim/**/*.test.ts'],
-  }, null, 2));
-  execFileSync(process.execPath, [join(root, 'node_modules', 'typescript', 'bin', 'tsc'), '-p', join(build, 'tsconfig.json')], { stdio: 'inherit' });
+  writeFileSync(
+    join(build, 'tsconfig.json'),
+    JSON.stringify(
+      {
+        compilerOptions: {
+          target: 'ES2022',
+          module: 'CommonJS',
+          strict: true,
+          skipLibCheck: true,
+          outDir: 'out',
+          rootDir: '../src',
+          types: [],
+        },
+        include: ['../src/sim/**/*.ts'],
+        exclude: ['../src/sim/**/*.test.ts'],
+      },
+      null,
+      2,
+    ),
+  );
+  execFileSync(
+    process.execPath,
+    [join(root, 'node_modules', 'typescript', 'bin', 'tsc'), '-p', join(build, 'tsconfig.json')],
+    { stdio: 'inherit' },
+  );
   writeFileSync(join(build, 'out', 'package.json'), '{ "type": "commonjs" }\n');
 
   const { EXPERIMENTS, tasksFor, summarize, markdown, html } = lab();
@@ -69,7 +85,10 @@ if (!isMainThread) {
         feed();
       });
       worker.on('exit', () => --running === 0 && done());
-      worker.on('error', (e) => { console.error(e); process.exitCode = 1; });
+      worker.on('error', (e) => {
+        console.error(e);
+        process.exitCode = 1;
+      });
     }
   });
 
@@ -83,10 +102,21 @@ if (!isMainThread) {
     return { exp, rows, seeds, results: mine };
   });
   const buildId = process.env.GITHUB_SHA?.slice(0, 7) ?? 'local';
-  writeFileSync(join(out, 'index.html'), html(sections, { build: buildId, date: new Date().toISOString().slice(0, 16).replace('T', ' ') }));
+  writeFileSync(
+    join(out, 'index.html'),
+    html(sections, { build: buildId, date: new Date().toISOString().slice(0, 16).replace('T', ' ') }),
+  );
   const md = sections.map((s) => markdown(s.exp, s.rows, seeds)).join('\n\n');
   writeFileSync(join(out, 'summary.md'), `${md}\n`);
-  writeFileSync(join(out, 'results.json'), JSON.stringify(sections.map((s) => ({ experiment: s.exp.id, rows: s.rows, runs: s.results })), null, 1));
-  if (process.env.GITHUB_STEP_SUMMARY) writeFileSync(process.env.GITHUB_STEP_SUMMARY, `# Balance lab\n\n${md}\n`, { flag: 'a' });
+  writeFileSync(
+    join(out, 'results.json'),
+    JSON.stringify(
+      sections.map((s) => ({ experiment: s.exp.id, rows: s.rows, runs: s.results })),
+      null,
+      1,
+    ),
+  );
+  if (process.env.GITHUB_STEP_SUMMARY)
+    writeFileSync(process.env.GITHUB_STEP_SUMMARY, `# Balance lab\n\n${md}\n`, { flag: 'a' });
   console.log(`\n${md}\n\nReport: ${join(out, 'index.html')}`);
 }

@@ -4,9 +4,32 @@
  * Build Mode looks straight down, without perspective, and can zoom and pan.
  */
 import {
-  ArcRotateCamera, CascadedShadowGenerator, Camera, Color3, Color4, DefaultRenderingPipeline, DirectionalLight, Engine, GlowLayer, HemisphericLight,
-  ImageProcessingConfiguration, Matrix, Mesh, MeshBuilder, PointLight, ReflectionProbe, RenderTargetTexture, Scene, ShadowGenerator,
-  SSAO2RenderingPipeline, StandardMaterial, TransformNode, Vector3, VertexBuffer, type LinesMesh, type Node,
+  ArcRotateCamera,
+  CascadedShadowGenerator,
+  Camera,
+  Color3,
+  Color4,
+  DefaultRenderingPipeline,
+  DirectionalLight,
+  Engine,
+  GlowLayer,
+  HemisphericLight,
+  ImageProcessingConfiguration,
+  Matrix,
+  Mesh,
+  MeshBuilder,
+  PointLight,
+  ReflectionProbe,
+  RenderTargetTexture,
+  Scene,
+  ShadowGenerator,
+  SSAO2RenderingPipeline,
+  StandardMaterial,
+  TransformNode,
+  Vector3,
+  VertexBuffer,
+  type LinesMesh,
+  type Node,
 } from '@babylonjs/core';
 import { DAY_START_MINUTE, daylight, NIGHT_DARKNESS } from '../sim/clock';
 import { TILE_SIZE, type AirportLayout, type TileRect } from '../sim/layout';
@@ -42,7 +65,8 @@ const WARM_TIMEOUT_MS = 8000;
  * it isn't worked out again every frame). Jet bridges swing out; a new moving part needs a name starting "jet-bridge"
  * or `metadata.moves = true`.
  */
-const moves = (n: Node): boolean => n.name.startsWith('jet-bridge') || !!(n.metadata as { moves?: boolean } | null)?.moves;
+const moves = (n: Node): boolean =>
+  n.name.startsWith('jet-bridge') || !!(n.metadata as { moves?: boolean } | null)?.moves;
 
 export type ViewMode = 'live' | 'build';
 
@@ -106,7 +130,10 @@ export class AirportView {
   private frameHandlers: Array<(ms: number) => void> = [];
   private readonly observer: ResizeObserver;
 
-  constructor(host: HTMLElement, readonly mode: ViewMode) {
+  constructor(
+    host: HTMLElement,
+    readonly mode: ViewMode,
+  ) {
     this.canvas = document.createElement('canvas');
     this.canvas.setAttribute('aria-hidden', 'true');
     this.canvas.style.touchAction = 'none';
@@ -118,7 +145,14 @@ export class AirportView {
     scene.skipPointerDownPicking = true;
     scene.skipPointerUpPicking = true;
     scene.clearColor = new Color4(0.05, 0.07, 0.06, 1);
-    const cam = (this.camera = new ArcRotateCamera('camera', -Math.PI / 2 - 0.35, mode === 'live' ? 0.95 : 0.0001, 3000, Vector3.Zero(), scene));
+    const cam = (this.camera = new ArcRotateCamera(
+      'camera',
+      -Math.PI / 2 - 0.35,
+      mode === 'live' ? 0.95 : 0.0001,
+      3000,
+      Vector3.Zero(),
+      scene,
+    ));
     this.hemi = new HemisphericLight('sky', new Vector3(0, 1, 0), scene);
     this.sun = new DirectionalLight('sun', new Vector3(-0.4, -1, 0.3), scene);
     if (mode === 'live') {
@@ -135,11 +169,15 @@ export class AirportView {
       cam.attachControl(this.canvas, true);
       // once the Player moves the camera, resizing the window no longer re-frames it
       for (const ev of ['pointerdown', 'wheel'] as const) {
-        this.canvas.addEventListener(ev, () => {
-          this.moved = true;
-          this.tween = null;
-          this.touched = performance.now();
-        }, { passive: true });
+        this.canvas.addEventListener(
+          ev,
+          () => {
+            this.moved = true;
+            this.tween = null;
+            this.touched = performance.now();
+          },
+          { passive: true },
+        );
       }
       cam.onViewMatrixChangedObservable.add(() => this.clampTarget());
       scene.fogMode = Scene.FOGMODE_EXP2;
@@ -163,7 +201,11 @@ export class AirportView {
     this.shadows.darkness = 0.15;
     this.glow = new GlowLayer('glow', scene, { mainTextureRatio: 0.4, blurKernelSize: 32 });
     // sky dome: unseen from above, but its colours light the reflections on paint and glass
-    this.dome = MeshBuilder.CreateSphere('sky', { diameter: 7000, segments: 20, sideOrientation: Mesh.BACKSIDE, updatable: true }, scene);
+    this.dome = MeshBuilder.CreateSphere(
+      'sky',
+      { diameter: 7000, segments: 20, sideOrientation: Mesh.BACKSIDE, updatable: true },
+      scene,
+    );
     const dm = new StandardMaterial('sky', scene);
     dm.disableLighting = true;
     dm.emissiveColor = Color3.White();
@@ -193,12 +235,16 @@ export class AirportView {
     this.pipeline.bloomWeight = 0.25;
     this.pipeline.bloomKernel = 48;
     this.pipeline.bloomScale = 0.5;
-    this.aircraft = new AircraftLayer(scene, (m) => this.glow.addIncludedOnlyMesh(m), (m) => this.shadows.addShadowCaster(m, false));
+    this.aircraft = new AircraftLayer(
+      scene,
+      (m) => this.glow.addIncludedOnlyMesh(m),
+      (m) => this.shadows.addShadowCaster(m, false),
+    );
     this.congestion = mode === 'live' ? new CongestionLayer(scene) : null;
     this.radar = mode === 'live' ? new RadarLayer(scene, (m) => this.glow.addIncludedOnlyMesh(m)) : null;
     const asked = TIERS.findIndex((t) => t.name === new URLSearchParams(location.search).get('quality'));
     if (asked >= 0) this.lockedTier = asked;
-    this.setTier(asked >= 0 ? asked : 0);
+    this.setTier(Math.max(asked, 0));
     this.setTime(null);
     this.perf = new URLSearchParams(location.search).has('perf') ? new PerfOverlay(host, scene) : null;
     let last = performance.now();
@@ -232,7 +278,10 @@ export class AirportView {
   private wasPaused = false;
   private calmUntil = 0;
   /** The airfield whose shaders are compiled and drawn once ('warm'), being prepared, or not yet. */
-  private warmth: { layout: AirportLayout | null; state: 'cold' | 'warming' | 'warm' } = { layout: null, state: 'cold' };
+  private warmth: { layout: AirportLayout | null; state: 'cold' | 'warming' | 'warm' } = {
+    layout: null,
+    state: 'cold',
+  };
   private warmWaiters: Array<() => void> = [];
 
   /** True once the current airfield has been prepared (its shaders compiled, drawn once behind the cover). */
@@ -304,10 +353,20 @@ export class AirportView {
     for (const item of this.airfieldItems) item.dispose();
     const s = this.scene;
     const before = new Set<object>([...s.meshes, ...s.materials, ...s.textures, ...s.transformNodes]);
-    this.airfield = buildAirfield({ scene: s, caster: (m) => this.shadows.addShadowCaster(m, false), glow: (m) => this.glow.addIncludedOnlyMesh(m), dressing: this.mode === 'live' }, layout);
+    this.airfield = buildAirfield(
+      {
+        scene: s,
+        caster: (m) => this.shadows.addShadowCaster(m, false),
+        glow: (m) => this.glow.addIncludedOnlyMesh(m),
+        dressing: this.mode === 'live',
+      },
+      layout,
+    );
     // painted pools of light on the ground at night (under every flood mast, on Stands, along building fronts)
     this.pools = this.mode === 'live' ? buildLightPools(s, layout, this.airfield.floods) : null;
-    this.airfieldItems = [...s.meshes, ...s.materials, ...s.textures, ...s.transformNodes].filter((x) => !before.has(x));
+    this.airfieldItems = [...s.meshes, ...s.materials, ...s.textures, ...s.transformNodes].filter(
+      (x) => !before.has(x),
+    );
     this.freezeStatic();
     this.aircraft.bridges = this.airfield.bridges;
     // floodlights over the aprons (a few real lights; the other masts only glow)
@@ -340,7 +399,11 @@ export class AirportView {
     const tilt = Math.cos(this.camera.beta);
     const w = area.w * T;
     const d = area.h * T;
-    this.view = { x: (area.x + area.w / 2) * T, z: -(area.y + area.h / 2) * T, h: Math.max(d * tilt, w / aspect) * 1.02 };
+    this.view = {
+      x: (area.x + area.w / 2) * T,
+      z: -(area.y + area.h / 2) * T,
+      h: Math.max(d * tilt, w / aspect) * 1.02,
+    };
     this.applyCamera();
   }
 
@@ -365,7 +428,10 @@ export class AirportView {
     const aircraftGlow = clamp((darkness - 0.1) / 0.25, 0, 1);
     const hour = minute === null ? 13 : minute / 60;
     // the sun also moves through the day while darkness and warmth stay put
-    const same = Math.abs(darkness - this.light.darkness) < 0.002 && Math.abs(warmth - this.light.warmth) < 0.01 && Math.abs(hour - this.light.hour) < 0.05;
+    const same =
+      Math.abs(darkness - this.light.darkness) < 0.002 &&
+      Math.abs(warmth - this.light.warmth) < 0.01 &&
+      Math.abs(hour - this.light.hour) < 0.05;
     if (same) return darkness;
     this.light = { darkness, warmth, hour };
     const day = 1 - darkness / NIGHT_DARKNESS;
@@ -377,7 +443,11 @@ export class AirportView {
     const golden = minute === null ? 0 : clamp((34 - elDeg) / 22, 0, 1) ** 0.8;
     const sunCol = Color3.Lerp(new Color3(1, 0.96, 0.9), new Color3(1, 0.66, 0.36), golden);
     if (day > 0.15) {
-      this.sun.direction = new Vector3(-Math.cos(az) * Math.cos(el), -Math.sin(el), Math.sin(az) * Math.cos(el)).normalize();
+      this.sun.direction = new Vector3(
+        -Math.cos(az) * Math.cos(el),
+        -Math.sin(el),
+        Math.sin(az) * Math.cos(el),
+      ).normalize();
       this.sun.diffuse = sunCol;
       // a low sun stays strong (long, crisp shadows; golden light on the walls that face it)
       this.sun.intensity = 3.5 * day ** 1.2 * (1 + 0.45 * golden);
@@ -389,7 +459,11 @@ export class AirportView {
     this.sun.specular = this.sun.diffuse;
     this.sun.position = this.sun.direction.scale(-1500);
     // the sky stays blue overhead at sunrise and sunset (a cool fill in the shadows); only the horizon glows gold
-    const zenith = Color3.Lerp(new Color3(0.012, 0.018, 0.045), Color3.Lerp(new Color3(0.2, 0.44, 0.84), new Color3(0.2, 0.36, 0.7), golden), day);
+    const zenith = Color3.Lerp(
+      new Color3(0.012, 0.018, 0.045),
+      Color3.Lerp(new Color3(0.2, 0.44, 0.84), new Color3(0.2, 0.36, 0.7), golden),
+      day,
+    );
     const glowGold = new Color3(1, 0.74, 0.48).scale(0.45 + 0.55 * day);
     let horizon = Color3.Lerp(new Color3(0.035, 0.045, 0.09), new Color3(0.7, 0.8, 0.93), day);
     horizon = Color3.Lerp(horizon, glowGold, golden * 0.75);
@@ -408,7 +482,8 @@ export class AirportView {
     this.pools?.setStrength(aircraftGlow);
     Color3.LerpToRef(GROUND_NIGHT, GROUND_DAY, day, this.skyGround);
     this.paintSky(horizon, zenith, this.skyGround);
-    for (const l of this.airfield?.lights ?? []) l.mat.emissiveColor = l.colour.scale(l.day + (1 - l.day) * aircraftGlow);
+    for (const l of this.airfield?.lights ?? [])
+      l.mat.emissiveColor = l.colour.scale(l.day + (1 - l.day) * aircraftGlow);
     for (const g of this.airfield?.litGlass ?? []) g.emissiveColor = Color3.White().scale(1.3 * aircraftGlow);
     this.glow.intensity = 0.35 + 0.9 * aircraftGlow;
     // a little brighter at golden hour: the low sun leaves much of a wide view in shadow
@@ -433,7 +508,7 @@ export class AirportView {
       this.skyHeights = new Float32Array(n);
       for (let i = 0; i < n; i++) {
         const y = pos[i * 3 + 1]! / 3500;
-        this.skyHeights[i] = y >= 0 ? Math.pow(Math.min(y, 1), 0.45) : -0.45 * clamp(-y / 0.3, 0, 1);
+        this.skyHeights[i] = y >= 0 ? Math.min(y, 1) ** 0.45 : -0.45 * clamp(-y / 0.3, 0, 1);
       }
       this.skyColours = new Float32Array(n * 4);
     }
@@ -452,7 +527,8 @@ export class AirportView {
     this.skyHorizon.copyFrom(horizon);
     this.skyZenith.copyFrom(zenith);
     const moved = (a: Color3, b: Color3) => Math.max(Math.abs(a.r - b.r), Math.abs(a.g - b.g), Math.abs(a.b - b.b));
-    if (moved(horizon, this.probeHorizon) > PROBE_CHANGE || moved(zenith, this.probeZenith) > PROBE_CHANGE) this.probeDue = true;
+    if (moved(horizon, this.probeHorizon) > PROBE_CHANGE || moved(zenith, this.probeZenith) > PROBE_CHANGE)
+      this.probeDue = true;
   }
 
   /** Draws the sky's reflections again when they are due and the last time was long enough ago. */
@@ -501,14 +577,21 @@ export class AirportView {
       });
       // the tile grid fades in as tiles get big enough to aim at (faint when the whole map shows)
       const tilePx = (T / viewW) * cssW;
-      if (this.grid) this.grid.color = Color3.Lerp(new Color3(0.3, 0.42, 0.2), new Color3(0.85, 0.9, 0.85), 0.15 + 0.6 * clamp((tilePx - 8) / 16, 0, 1));
+      if (this.grid)
+        this.grid.color = Color3.Lerp(
+          new Color3(0.3, 0.42, 0.2),
+          new Color3(0.85, 0.9, 0.85),
+          0.15 + 0.6 * clamp((tilePx - 8) / 16, 0, 1),
+        );
       this.placePlotLabels();
     }
   }
 
   /** Puts each Land Plot price over the middle of its plot, sized to it (hidden when the plot is too small to read). */
   private placePlotLabels(): void {
-    const at = this.canvas.dataset.tiles ? (JSON.parse(this.canvas.dataset.tiles) as { x: number; y: number; size: number }) : null;
+    const at = this.canvas.dataset.tiles
+      ? (JSON.parse(this.canvas.dataset.tiles) as { x: number; y: number; size: number })
+      : null;
     if (!at) return;
     const left = this.canvas.offsetLeft;
     const top = this.canvas.offsetTop;
@@ -692,10 +775,16 @@ export class AirportView {
    */
   flyTo(to: CameraState | { x: number; y: number; radius: number }, ms = 700): void {
     const c = this.camera;
-    const target: CameraState = 'z' in to ? to : {
-      x: to.x, z: -to.y, radius: Math.max(to.radius, c.lowerRadiusLimit ?? 0),
-      alpha: c.alpha, beta: clamp(0.9, c.lowerBetaLimit ?? 0, c.upperBetaLimit ?? Math.PI / 2),
-    };
+    const target: CameraState =
+      'z' in to
+        ? to
+        : {
+            x: to.x,
+            z: -to.y,
+            radius: Math.max(to.radius, c.lowerRadiusLimit ?? 0),
+            alpha: c.alpha,
+            beta: clamp(0.9, c.lowerBetaLimit ?? 0, c.upperBetaLimit ?? Math.PI / 2),
+          };
     this.tween = { from: this.cameraState(), to: target, t: 0, ms: Math.max(1, ms) };
   }
 
@@ -745,7 +834,13 @@ export class AirportView {
     return m;
   }
 
-  private lines(name: string, lines: Vector3[][], hex: string, alpha: number, list: Array<{ dispose(): void }>): LinesMesh {
+  private lines(
+    name: string,
+    lines: Vector3[][],
+    hex: string,
+    alpha: number,
+    list: Array<{ dispose(): void }>,
+  ): LinesMesh {
     const m = MeshBuilder.CreateLineSystem(name, { lines }, this.scene);
     m.color = Color3.FromHexString(hex);
     m.alpha = alpha;
@@ -760,15 +855,29 @@ export class AirportView {
    * Build Mode's overlay: grid, Land Plots (unowned dimmed, with their price), Runway end zones (red hatching) and
    * `marks`: Stands away from their building, outlined in amber with how much slower they work (e.g. "+45%").
    */
-  setOverlay(world: TileRect, plotSize: { w: number; h: number }, unowned: readonly TileRect[], plotLabel: string, endZones: readonly TileRect[],
-    marks: ReadonlyArray<{ readonly r: TileRect; readonly label: string }> = []): void {
+  setOverlay(
+    world: TileRect,
+    plotSize: { w: number; h: number },
+    unowned: readonly TileRect[],
+    plotLabel: string,
+    endZones: readonly TileRect[],
+    marks: ReadonlyArray<{ readonly r: TileRect; readonly label: string }> = [],
+  ): void {
     for (const o of this.overlay) o.dispose();
     this.overlay = [];
     const y = 1.2;
     const grid: Vector3[][] = [];
     const plots: Vector3[][] = [];
-    for (let x = world.x; x <= world.x + world.w; x++) ((x - world.x) % plotSize.w ? grid : plots).push([new Vector3(x * T, y, -world.y * T), new Vector3(x * T, y, -(world.y + world.h) * T)]);
-    for (let r = world.y; r <= world.y + world.h; r++) ((r - world.y) % plotSize.h ? grid : plots).push([new Vector3(world.x * T, y, -r * T), new Vector3((world.x + world.w) * T, y, -r * T)]);
+    for (let x = world.x; x <= world.x + world.w; x++)
+      ((x - world.x) % plotSize.w ? grid : plots).push([
+        new Vector3(x * T, y, -world.y * T),
+        new Vector3(x * T, y, -(world.y + world.h) * T),
+      ]);
+    for (let r = world.y; r <= world.y + world.h; r++)
+      ((r - world.y) % plotSize.h ? grid : plots).push([
+        new Vector3(world.x * T, y, -r * T),
+        new Vector3((world.x + world.w) * T, y, -r * T),
+      ]);
     this.grid = this.lines('grid', grid, '#ffffff', 1, this.overlay);
     this.applyCamera();
     this.lines('plots', plots, '#ffc845', 0.6, this.overlay);
@@ -805,7 +914,13 @@ export class AirportView {
         const x1 = (r.x + r.w) * T;
         const z0 = -r.y * T;
         const z1 = -(r.y + r.h) * T;
-        outlines.push([new Vector3(x0, y, z0), new Vector3(x1, y, z0), new Vector3(x1, y, z1), new Vector3(x0, y, z1), new Vector3(x0, y, z0)]);
+        outlines.push([
+          new Vector3(x0, y, z0),
+          new Vector3(x1, y, z0),
+          new Vector3(x1, y, z1),
+          new Vector3(x0, y, z1),
+          new Vector3(x0, y, z0),
+        ]);
         const el = document.createElement('div');
         el.className = 'plot-label stand-mark-label';
         el.textContent = label;
@@ -819,7 +934,12 @@ export class AirportView {
   }
 
   /** The placement ghost: rectangles in green (fits) or red (doesn't), a lead-in line, and the thing being moved. */
-  setGhost(rects: readonly TileRect[], ok: boolean | 'warn', leadIn: { from: [number, number]; to: [number, number] } | null, moving: TileRect | null): void {
+  setGhost(
+    rects: readonly TileRect[],
+    ok: boolean | 'warn',
+    leadIn: { from: [number, number]; to: [number, number] } | null,
+    moving: TileRect | null,
+  ): void {
     for (const g of this.ghost) g.dispose();
     this.ghost = [];
     // green: fits; amber: fits, but works slower (a Stand away from its building); red: doesn't fit
@@ -831,7 +951,13 @@ export class AirportView {
       const x1 = (r.x + r.w) * T;
       const z0 = -r.y * T;
       const z1 = -(r.y + r.h) * T;
-      return [new Vector3(x0, y, z0), new Vector3(x1, y, z0), new Vector3(x1, y, z1), new Vector3(x0, y, z1), new Vector3(x0, y, z0)];
+      return [
+        new Vector3(x0, y, z0),
+        new Vector3(x1, y, z0),
+        new Vector3(x1, y, z1),
+        new Vector3(x0, y, z1),
+        new Vector3(x0, y, z0),
+      ];
     };
     if (rects.length) {
       const fill = this.overlayMat('ghost', colour, 0.32);
@@ -842,14 +968,30 @@ export class AirportView {
       this.lines('ghost-outline', outline, colour, 1, this.ghost);
     }
     if (leadIn) {
-      this.lines('ghost-lead-in', [[new Vector3(leadIn.from[0] * T, y, -leadIn.from[1] * T), new Vector3(leadIn.to[0] * T, y, -leadIn.to[1] * T)]], '#f0d24a', 1, this.ghost);
+      this.lines(
+        'ghost-lead-in',
+        [
+          [
+            new Vector3(leadIn.from[0] * T, y, -leadIn.from[1] * T),
+            new Vector3(leadIn.to[0] * T, y, -leadIn.to[1] * T),
+          ],
+        ],
+        '#f0d24a',
+        1,
+        this.ghost,
+      );
     }
     if (moving) this.lines('moving', [box(moving)], '#f0b54a', 1, this.ghost);
   }
 
   /** Where a tile corner is on the canvas (CSS pixels), for labels drawn over the map. */
   screenOf(tx: number, ty: number): { x: number; y: number } {
-    const p = Vector3.Project(new Vector3(tx * T, 0, -ty * T), Matrix.Identity(), this.scene.getTransformMatrix(), this.camera.viewport.toGlobal(this.canvas.clientWidth, this.canvas.clientHeight));
+    const p = Vector3.Project(
+      new Vector3(tx * T, 0, -ty * T),
+      Matrix.Identity(),
+      this.scene.getTransformMatrix(),
+      this.camera.viewport.toGlobal(this.canvas.clientWidth, this.canvas.clientHeight),
+    );
     return { x: p.x, y: p.y };
   }
 

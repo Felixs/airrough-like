@@ -11,9 +11,15 @@ import { tuningValue, withTuning } from './tuning';
 describe('Balance lab', () => {
   it('tuning overrides apply inside and are restored afterwards, also after an error', () => {
     const before = SAFETY.taxiIncidentPerAircraft;
-    expect(withTuning({ 'SAFETY.taxiIncidentPerAircraft': 0.001 }, () => tuningValue('SAFETY.taxiIncidentPerAircraft'))).toBe(0.001);
+    expect(
+      withTuning({ 'SAFETY.taxiIncidentPerAircraft': 0.001 }, () => tuningValue('SAFETY.taxiIncidentPerAircraft')),
+    ).toBe(0.001);
     expect(SAFETY.taxiIncidentPerAircraft).toBe(before);
-    expect(() => withTuning({ 'SAFETY.taxiIncidentPerAircraft': 0.001 }, () => { throw new Error('x'); })).toThrow();
+    expect(() =>
+      withTuning({ 'SAFETY.taxiIncidentPerAircraft': 0.001 }, () => {
+        throw new Error('x');
+      }),
+    ).toThrow();
     expect(SAFETY.taxiIncidentPerAircraft).toBe(before);
     expect(() => withTuning({ 'NOPE.x': 1 }, () => 0)).toThrow(/Unknown tuning path/);
   });

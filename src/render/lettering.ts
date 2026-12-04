@@ -23,7 +23,14 @@ function spacedWidth(g: CanvasRenderingContext2D, text: string, size: number, sp
 }
 
 /** Paints `text` centred on a W × H canvas, as large as fits (92% of the width at most). */
-export function paintName(g: CanvasRenderingContext2D, text: string, W: number, H: number, colour: string, o: NameStyle = {}): void {
+export function paintName(
+  g: CanvasRenderingContext2D,
+  text: string,
+  W: number,
+  H: number,
+  colour: string,
+  o: NameStyle = {},
+): void {
   const spacing = o.spacing ?? 0.16;
   let size = H * (o.fill ?? 0.7);
   g.font = fontOf(size, o);

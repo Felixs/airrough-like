@@ -4,7 +4,12 @@ import { reduceMotion, type Options } from '../sim/save';
 /** The Options fields (speed, pop-ups, music, background, motion), shared by the Main Menu and the in-game dialog. */
 export function optionFields(options: Options): string {
   return `
-          <label>Look <select data-opt="theme">${[['dark', 'Dark (night shift)'], ['light', 'Light (tower by day)']].map(([v, l]) => `<option value="${v}"${(options.theme ?? 'dark') === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+          <label>Look <select data-opt="theme">${[
+            ['dark', 'Dark (night shift)'],
+            ['light', 'Light (tower by day)'],
+          ]
+            .map(([v, l]) => `<option value="${v}"${(options.theme ?? 'dark') === v ? ' selected' : ''}>${l}</option>`)
+            .join('')}</select></label>
           <label>Starting speed <select data-opt="defaultSpeed">${[1, 2, 4, 8].map((v) => `<option value="${v}"${options.defaultSpeed === v ? ' selected' : ''}>${v}×</option>`).join('')}</select></label>
           <label class="check"><input type="checkbox" data-opt="autoSlow" ${options.autoSlow ? 'checked' : ''}> Auto-slow: 1× while aircraft land or take off</label>
           <label class="check"><input type="checkbox" data-opt="highlights" ${options.highlights !== false ? 'checked' : ''}> Highlights: at 2× and faster, slow down for a moment and show what is happening (Crashes, Incidents, jams, Stands full, Holding stack)</label>
@@ -29,12 +34,16 @@ export function wireOptionFields(el: HTMLElement, current: () => Options, onChan
     const key = input.dataset.opt as keyof Options | undefined;
     if (!key) return;
     const options = current();
-    const next: Options = key === 'defaultSpeed'
-      ? { ...options, defaultSpeed: Number(input.value) as Options['defaultSpeed'] }
-      : key === 'music' ? { ...options, music: input.value }
-      : key === 'theme' ? { ...options, theme: input.value === 'light' ? 'light' as const : 'dark' as const }
-      : key === 'musicVolume' ? { ...options, musicVolume: Number(input.value) }
-      : { ...options, [key]: (input as HTMLInputElement).checked };
+    const next: Options =
+      key === 'defaultSpeed'
+        ? { ...options, defaultSpeed: Number(input.value) as Options['defaultSpeed'] }
+        : key === 'music'
+          ? { ...options, music: input.value }
+          : key === 'theme'
+            ? { ...options, theme: input.value === 'light' ? ('light' as const) : ('dark' as const) }
+            : key === 'musicVolume'
+              ? { ...options, musicVolume: Number(input.value) }
+              : { ...options, [key]: (input as HTMLInputElement).checked };
     if (key === 'musicVolume') input.setAttribute('aria-valuetext', `${input.value}%`);
     applyTheme(next);
     onChange(next);
@@ -49,7 +58,12 @@ export function wireOptionFields(el: HTMLElement, current: () => Options, onChan
  * The Options as a dialog over the game (from Plan Mode or a Live Day): the same fields as the Main Menu's Options.
  * Esc or Close shuts it; `onClose` runs after.
  */
-export function showOptionsDialog(root: HTMLElement, options: Options, onChange: (next: Options) => void, onClose: () => void): void {
+export function showOptionsDialog(
+  root: HTMLElement,
+  options: Options,
+  onChange: (next: Options) => void,
+  onClose: () => void,
+): void {
   let current = options;
   const el = document.createElement('div');
   el.className = 'overlay options-dialog';
@@ -59,10 +73,14 @@ export function showOptionsDialog(root: HTMLElement, options: Options, onChange:
   el.innerHTML = `<div class="card"><h2>Options</h2><div class="options">${optionFields(current)}</div>
     <p class="lead">Reset progress is in the Main Menu's Options.</p>
     <button type="button" class="primary" data-close>Close <kbd>Esc</kbd></button></div>`;
-  wireOptionFields(el, () => current, (next) => {
-    current = next;
-    onChange(next);
-  });
+  wireOptionFields(
+    el,
+    () => current,
+    (next) => {
+      current = next;
+      onChange(next);
+    },
+  );
   const close = () => {
     window.removeEventListener('keydown', onKey, true);
     el.remove();
