@@ -289,19 +289,19 @@ function profile(m: AircraftModel, t: number): { rw: number; top: number; bot: n
   if (t < m.n0) {
     const s = t / m.n0;
     const e = m.nose === 'pointed' ? 0.62 : m.nose === 'blunt' ? 0.32 : 0.5;
-    const f = Math.pow(Math.max(0, 1 - (1 - s) ** 2), e);
+    const f = Math.max(0, 1 - (1 - s) ** 2) ** e;
     rw = R * f;
     top = R * f;
     bot = R * f;
-    y = -R * (m.nose === 'pointed' ? 0.3 : m.nose === 'blunt' ? 0.05 : 0.2) * Math.pow(1 - s, 1.6);
+    y = -R * (m.nose === 'pointed' ? 0.3 : m.nose === 'blunt' ? 0.05 : 0.2) * (1 - s) ** 1.6;
   }
   if (t > m.tc) {
     const s = (t - m.tc) / (1 - m.tc);
-    rw = R * (1 - 0.86 * Math.pow(s, 1.15));
-    const h = R * (1 - 0.84 * Math.pow(s, 0.95));
+    rw = R * (1 - 0.86 * s ** 1.15);
+    const h = R * (1 - 0.84 * s ** 0.95);
     top = h;
     bot = h;
-    y = R * 0.62 * Math.pow(s, 1.35);
+    y = R * 0.62 * s ** 1.35;
     if (m.cone === 'blade') rw *= 1 - 0.45 * s * s;
   }
   if (m.hump) top += R * 0.6 * smooth(0, 0.1, t) * (1 - smooth(0.3, 0.42, t));

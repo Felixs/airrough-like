@@ -90,7 +90,7 @@ export function loadRun(store: KeyValueStore): LoadResult<RunState> {
   const r = readSave(store, KEYS.run);
   if (r.kind !== 'ok') return r;
   const raw = r.data as RunState | undefined;
-  if (!raw || !raw.layout || !Array.isArray(raw.layout.structures)) {
+  if (!raw?.layout || !Array.isArray(raw.layout.structures)) {
     clearRun(store);
     return { kind: 'discarded', reason: 'The saved game was damaged and was discarded.' };
   }

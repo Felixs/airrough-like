@@ -31,7 +31,7 @@ export function patchHtml(container: Element, html: string): void {
   template.innerHTML = html;
   const next = [...template.content.children];
   const old = new Map<string, Element>();
-  [...container.children].forEach((el, i) => old.set(keyOf(el, i), el));
+  for (const [i, el] of [...container.children].entries()) old.set(keyOf(el, i), el);
   const kept: Element[] = next.map((fresh, i) => {
     const el = old.get(keyOf(fresh, i));
     if (!el) return fresh;

@@ -61,7 +61,7 @@ export function useAction(prev: Simulation, id: ActionId, targetId?: string): Si
     const target = targetId
       ? flights.find((f) => f.id === targetId)
       : (mostUrgentHolding(sim) as Mutable<Flight> | undefined);
-    if (!target || target.phase !== 'holding') throw new Error('No Holding aircraft to target');
+    if (target?.phase !== 'holding') throw new Error('No Holding aircraft to target');
     return flights.find((f) => f.id === target.id)!;
   };
   switch (id) {
@@ -99,7 +99,7 @@ function freeFittingStandAmong(flight: Flight, stands: readonly Stand[]): boolea
 /** Emergency Alert: the Player intervenes and gets a second roll to avoid the Crash. */
 export function resolveEmergency(prev: Simulation): Simulation {
   const alert = prev.pendingAlert;
-  if (!alert || alert.kind !== 'emergency') return prev;
+  if (alert?.kind !== 'emergency') return prev;
   const rng = createRandom(mixSeed(prev.seed, Math.round(prev.clock.minute / STEP_MINUTES), 0xe1));
   const saved = rng.next() < secondRollChance(prev.controllerTrainingLevel);
   return {
@@ -120,7 +120,7 @@ export function resolveEmergency(prev: Simulation): Simulation {
  */
 export function resolveFuel(prev: Simulation, choice: 'divert' | 'mayday'): Simulation {
   const alert = prev.pendingAlert;
-  if (!alert || alert.kind !== 'fuel') return prev;
+  if (alert?.kind !== 'fuel') return prev;
   const sim = {
     ...prev,
     pendingAlert: null,
@@ -130,7 +130,7 @@ export function resolveFuel(prev: Simulation, choice: 'divert' | 'mayday'): Simu
     bayOccupant: { ...prev.bayOccupant },
   } as unknown as MutableSim;
   const f = sim.flights.find((x) => x.id === alert.flightId) as Mutable<Flight> | undefined;
-  if (!f || f.phase !== 'holding') return { ...prev, pendingAlert: null };
+  if (f?.phase !== 'holding') return { ...prev, pendingAlert: null };
   if (choice === 'divert') divert(sim, f, prev.clock.minute, 'lowFuel');
   else {
     sim.mayday = [...sim.mayday, f.id];

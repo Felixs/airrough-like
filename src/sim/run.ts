@@ -485,7 +485,7 @@ export function endDay(run: RunState, sim: Simulation, analysis?: DayAnalysis): 
     },
     // only the newest Day keeps its analysis
     history: [...run.history.map(({ analysis: _dropped, ...older }) => older), report],
-    contractOffer: offer && offer.length ? offer : null,
+    contractOffer: offer?.length ? offer : null,
     contractRerolls: 0,
   };
 }

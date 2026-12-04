@@ -11,6 +11,14 @@
       "arrowParentheses": "always"
     }
   },
-  "linter": { "enabled": true, "rules": { "preset": "recommended", "style": { "noNonNullAssertion": "off" } } },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "style": { "noNonNullAssertion": "off" },
+      "suspicious": { "noAssignInExpressions": "off" },
+      "complexity": { "noCommaOperator": "off" }
+    }
+  },
   "assist": { "actions": { "source": { "organizeImports": "off" } } }
 }

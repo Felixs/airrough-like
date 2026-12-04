@@ -152,7 +152,7 @@ export function upgradeOffers(run: RunState): UpgradeOffer[] {
 
 export function buyUpgrade(run: RunState, id: UpgradeId): RunState {
   const offer = upgradeOffers(run).find((o) => o.id === id);
-  if (!offer || !offer.available) throw new Error(offer?.reason ?? 'Unknown upgrade');
+  if (!offer?.available) throw new Error(offer?.reason ?? 'Unknown upgrade');
   const after = applyUpgrade(run, id);
   return {
     ...after,

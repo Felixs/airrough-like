@@ -244,7 +244,7 @@ export class AirportView {
     this.radar = mode === 'live' ? new RadarLayer(scene, (m) => this.glow.addIncludedOnlyMesh(m)) : null;
     const asked = TIERS.findIndex((t) => t.name === new URLSearchParams(location.search).get('quality'));
     if (asked >= 0) this.lockedTier = asked;
-    this.setTier(asked >= 0 ? asked : 0);
+    this.setTier(Math.max(asked, 0));
     this.setTime(null);
     this.perf = new URLSearchParams(location.search).has('perf') ? new PerfOverlay(host, scene) : null;
     let last = performance.now();
@@ -508,7 +508,7 @@ export class AirportView {
       this.skyHeights = new Float32Array(n);
       for (let i = 0; i < n; i++) {
         const y = pos[i * 3 + 1]! / 3500;
-        this.skyHeights[i] = y >= 0 ? Math.pow(Math.min(y, 1), 0.45) : -0.45 * clamp(-y / 0.3, 0, 1);
+        this.skyHeights[i] = y >= 0 ? Math.min(y, 1) ** 0.45 : -0.45 * clamp(-y / 0.3, 0, 1);
       }
       this.skyColours = new Float32Array(n * 4);
     }

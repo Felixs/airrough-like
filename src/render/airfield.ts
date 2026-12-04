@@ -9,7 +9,7 @@ import {
   Matrix,
   Mesh,
   MeshBuilder,
-  PBRMaterial,
+  type PBRMaterial,
   Quaternion,
   StandardMaterial,
   TransformNode,
@@ -808,7 +808,7 @@ function paintRunway(scene: Scene, name: string, len: number, wid: number, n: Ru
         g.textBaseline = 'middle';
         g.fillStyle = colour;
         const lines = text.length > 2 ? [text.slice(0, 2), text.slice(2)] : [text];
-        lines.forEach((l, i) => g.fillText(l, 0, (i - (lines.length - 1) / 2) * size * 1.05));
+        for (const [i, l] of lines.entries()) g.fillText(l, 0, (i - (lines.length - 1) / 2) * size * 1.05);
         g.restore();
       };
       if (grass) {

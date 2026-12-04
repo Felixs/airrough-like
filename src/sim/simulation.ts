@@ -601,7 +601,7 @@ function stepFlight(sim: MutableSim, f: Mutable<Flight>, now: number, closed: Cl
       enter('holding');
       burnFuel(sim, f, now);
       break;
-    case 'holding':
+    case 'holding': {
       const nightfall = isDark(now) && !nightRunwayFor(sim, f);
       if (nightfall || (f.fuelMinutes <= ATC.minimumFuelMinutes && !runwayUsableFor(sim, f, now))) {
         divert(sim, f, now, nightfall ? 'dark' : 'noRunway');
@@ -613,6 +613,7 @@ function stepFlight(sim: MutableSim, f: Mutable<Flight>, now: number, closed: Cl
       }
       burnFuel(sim, f, now);
       break;
+    }
     case 'landing': {
       if (now < f.phaseStart + separationOf(sim).landing) break;
       const outcome = f.pendingOutcome;

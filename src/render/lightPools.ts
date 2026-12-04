@@ -8,7 +8,7 @@ import {
   Color3,
   Engine,
   Material,
-  Mesh,
+  type Mesh,
   MeshBuilder,
   StandardMaterial,
   type Scene,
