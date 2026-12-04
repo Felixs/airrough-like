@@ -2,7 +2,18 @@
  * Balance lab: plays one Run with a scripted player and records what happened, Day by Day.
  */
 import { BOOSTS, emptyMeta, UNLOCKABLES, type MetaState } from '../meta';
-import { dayPlan, dayTwists, endDay, estimateDay, signContract, skipContracts, startLiveDay, startRun, WEEKS_TO_WIN, type RunState } from '../run';
+import {
+  dayPlan,
+  dayTwists,
+  endDay,
+  estimateDay,
+  signContract,
+  skipContracts,
+  startLiveDay,
+  startRun,
+  WEEKS_TO_WIN,
+  type RunState,
+} from '../run';
 import { acknowledgeAlert, daySettled, finishDay, resolveFuel, stepSimulation } from '../simulation';
 import { daysAhead, type Player, type Purchase } from './players';
 import { withTuning, type Overrides } from './tuning';
@@ -90,12 +101,20 @@ export function playLiveDay(run: RunState): RunState {
 }
 
 /** Meta-progression to start a Run with: none, everything, or a chosen set (one Unlockable or Boost to price it). */
-export type MetaSpec = 'none' | 'full' | { readonly unlocks?: readonly string[]; readonly boosts?: Readonly<Record<string, number>> };
+export type MetaSpec =
+  | 'none'
+  | 'full'
+  | { readonly unlocks?: readonly string[]; readonly boosts?: Readonly<Record<string, number>> };
 
 /** Meta-progression for an experiment: none, every Unlockable and every Boost at its top level, or a chosen set. */
 export function metaFor(kind: MetaSpec): MetaState {
   if (kind === 'none') return emptyMeta();
-  if (typeof kind === 'object') return { ...emptyMeta(), unlocks: [...(kind.unlocks ?? [])] as MetaState['unlocks'], boosts: { ...(kind.boosts ?? {}) } as MetaState['boosts'] };
+  if (typeof kind === 'object')
+    return {
+      ...emptyMeta(),
+      unlocks: [...(kind.unlocks ?? [])] as MetaState['unlocks'],
+      boosts: { ...(kind.boosts ?? {}) } as MetaState['boosts'],
+    };
   return {
     ...emptyMeta(),
     unlocks: UNLOCKABLES.map((u) => u.id),
@@ -116,7 +135,11 @@ export function lossCause(d: DayResult): LossCause {
 }
 
 /** Plays a Run of up to `WEEKS_TO_WIN` Weeks with the player's Plan Mode, under the tuning overrides. */
-export function playRun(player: Player, seed: number, opts: { overrides?: Overrides; meta?: MetaSpec; variant?: string; contracts?: ContractPolicy } = {}): RunResult {
+export function playRun(
+  player: Player,
+  seed: number,
+  opts: { overrides?: Overrides; meta?: MetaSpec; variant?: string; contracts?: ContractPolicy } = {},
+): RunResult {
   return withTuning(opts.overrides ?? {}, () => {
     let run: RunState = startRun(seed, metaFor(opts.meta ?? 'none'));
     const days: DayResult[] = [];
@@ -130,18 +153,36 @@ export function playRun(player: Player, seed: number, opts: { overrides?: Overri
       run = playLiveDay(run);
       const r = run.history[run.history.length - 1]!;
       days.push({
-        day: days.length, week: r.week, weekday: r.weekday, quota: r.quota, movements: r.movements, margin: r.movements / Math.max(1, r.quota),
-        moneyAfter: r.moneyAfter, turnedAway: forecast.turnedAway.total, maxMovements: forecast.maxMovements,
-        diversions: r.diversionsByReason, crashes: r.crashes, incidents: r.highlights.filter((h) => h.kind !== 'crash').length, twists,
+        day: days.length,
+        week: r.week,
+        weekday: r.weekday,
+        quota: r.quota,
+        movements: r.movements,
+        margin: r.movements / Math.max(1, r.quota),
+        moneyAfter: r.moneyAfter,
+        turnedAway: forecast.turnedAway.total,
+        maxMovements: forecast.maxMovements,
+        diversions: r.diversionsByReason,
+        crashes: r.crashes,
+        incidents: r.highlights.filter((h) => h.kind !== 'crash').length,
+        twists,
       });
     }
     const won = run.status === 'won';
     const last = days[days.length - 1];
     return {
-      player: player.id, variant: opts.variant ?? 'current', seed, won, daysSurvived: run.stats.daysSurvived,
+      player: player.id,
+      variant: opts.variant ?? 'current',
+      seed,
+      won,
+      daysSurvived: run.stats.daysSurvived,
       lostOn: run.status === 'lost' && last ? last.day : null,
       lossCause: run.status === 'lost' && last ? lossCause(last) : null,
-      days, purchases, finalMoney: run.money, stands: run.layout.stands.length, runways: run.layout.runways.length,
+      days,
+      purchases,
+      finalMoney: run.money,
+      stands: run.layout.stands.length,
+      runways: run.layout.runways.length,
       contracts: (run.contracts ?? []).map((c) => c.id),
     };
   });

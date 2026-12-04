@@ -6,7 +6,16 @@
 import { AIRCRAFT_TYPES } from './aircraft';
 import { DAY_START_MINUTE, hhmm, STEP_MINUTES } from './clock';
 import { runwayNames, SIZE_CLASSES, SIZE_NAME, TILE_SIZE, type SizeClass } from './layout';
-import { HOURS, runwayBusy, waitsOf, type Flight, type SimEvent, type Simulation, type WaitCause, type WaitSample } from './simulation';
+import {
+  HOURS,
+  runwayBusy,
+  waitsOf,
+  type Flight,
+  type SimEvent,
+  type Simulation,
+  type WaitCause,
+  type WaitSample,
+} from './simulation';
 import type { Tile } from './taxi';
 
 /** Tuning for the analysis and the Highlights. */
@@ -36,7 +45,16 @@ export const WAIT_CAUSES: readonly WaitCause[] = ['stands', 'runway', 'closed', 
 /** Something worth seeing while the Day plays fast: the Highlights slow down for it and point the camera at it. */
 export interface Moment {
   readonly minute: number;
-  readonly kind: 'crash' | 'incident' | 'taxiIncident' | 'goAround' | 'mayday' | 'diversion' | 'jam' | 'holding' | 'stands';
+  readonly kind:
+    | 'crash'
+    | 'incident'
+    | 'taxiIncident'
+    | 'goAround'
+    | 'mayday'
+    | 'diversion'
+    | 'jam'
+    | 'holding'
+    | 'stands';
   /** One line, e.g. "Taxiway jam: 4 aircraft stuck". */
   readonly text: string;
   readonly severity: 'info' | 'warn' | 'danger';
@@ -92,9 +110,21 @@ const add = <K>(map: Map<K, number[]>, key: K, bucket: number, minutes: number) 
 
 export function createTally(sim: Simulation): DayTally {
   return {
-    buckets: [], holdingPeak: [], movements: [], standGroups: new Map(), runwayWait: new Map(), closedWait: new Map(), tiles: [], flights: new Map(),
-    runwayBusy: sim.layout.runways.map(() => 0), operatingMinutes: 0, heat: new Map(), now: { holding: 0, samples: [] },
-    moments: [], calledOut: new Map(), holdingStep: 0,
+    buckets: [],
+    holdingPeak: [],
+    movements: [],
+    standGroups: new Map(),
+    runwayWait: new Map(),
+    closedWait: new Map(),
+    tiles: [],
+    flights: new Map(),
+    runwayBusy: sim.layout.runways.map(() => 0),
+    operatingMinutes: 0,
+    heat: new Map(),
+    now: { holding: 0, samples: [] },
+    moments: [],
+    calledOut: new Map(),
+    holdingStep: 0,
   };
 }
 
@@ -149,9 +179,16 @@ const MOMENT_EVENTS: Partial<Record<SimEvent['kind'], [Moment['kind'], Moment['s
   goAround: ['goAround', 'info', 'Go-Around'],
 };
 
-const tileOfPosition = (f: Flight | undefined) => (f?.position ? { x: f.position.x / TILE_SIZE, y: f.position.y / TILE_SIZE } : null);
+const tileOfPosition = (f: Flight | undefined) =>
+  f?.position ? { x: f.position.x / TILE_SIZE, y: f.position.y / TILE_SIZE } : null;
 
-function findMoments(t: DayTally, prev: Simulation, next: Simulation, samples: readonly WaitSample[], holding: number): void {
+function findMoments(
+  t: DayTally,
+  prev: Simulation,
+  next: Simulation,
+  samples: readonly WaitSample[],
+  holding: number,
+): void {
   const now = next.clock.minute;
   const byId = new Map(next.flights.map((f) => [f.id, f]));
   const before = new Map(prev.flights.map((f) => [f.id, f]));
@@ -161,20 +198,43 @@ function findMoments(t: DayTally, prev: Simulation, next: Simulation, samples: r
     const f = byId.get(e.flightId)?.position ? byId.get(e.flightId) : before.get(e.flightId);
     if (e.kind === 'diversion') {
       if (e.reason === 'manual' || e.reason === 'lowFuel') continue; // the Player chose it
-      t.moments.push({ minute: e.minute, kind: 'diversion', severity: 'warn', focus: null, flightId: e.flightId, text: `${callsign(e.flightId)} diverted${e.reason === 'dark' ? ': no Lit Runway' : e.reason === 'curfew' ? ' at the Curfew' : ': nowhere to land'}` });
+      t.moments.push({
+        minute: e.minute,
+        kind: 'diversion',
+        severity: 'warn',
+        focus: null,
+        flightId: e.flightId,
+        text: `${callsign(e.flightId)} diverted${e.reason === 'dark' ? ': no Lit Runway' : e.reason === 'curfew' ? ' at the Curfew' : ': nowhere to land'}`,
+      });
       continue;
     }
     const known = MOMENT_EVENTS[e.kind];
     if (!known) continue;
     const [kind, severity, name] = known;
-    const until = e.blockedUntil !== undefined ? `, ${kind === 'taxiIncident' ? 'Taxiway' : 'Runway'} closed for ${Math.round(e.blockedUntil - e.minute)} min` : '';
-    t.moments.push({ minute: e.minute, kind, severity, focus: tileOfPosition(f), flightId: e.flightId, text: `${name}: ${callsign(e.flightId)}${until}` });
+    const until =
+      e.blockedUntil !== undefined
+        ? `, ${kind === 'taxiIncident' ? 'Taxiway' : 'Runway'} closed for ${Math.round(e.blockedUntil - e.minute)} min`
+        : '';
+    t.moments.push({
+      minute: e.minute,
+      kind,
+      severity,
+      focus: tileOfPosition(f),
+      flightId: e.flightId,
+      text: `${name}: ${callsign(e.flightId)}${until}`,
+    });
   }
   // Holding stack: called out each time it reaches the next step
   const steps = ANALYSIS.holdingSteps;
   const reached = steps.filter((s) => holding >= s).length;
   if (reached > t.holdingStep) {
-    t.moments.push({ minute: now, kind: 'holding', severity: holding >= 8 ? 'danger' : 'warn', focus: null, text: `Holding stack: ${holding} aircraft circling` });
+    t.moments.push({
+      minute: now,
+      kind: 'holding',
+      severity: holding >= 8 ? 'danger' : 'warn',
+      focus: null,
+      text: `Holding stack: ${holding} aircraft circling`,
+    });
   }
   if (holding < (steps[0] ?? 0)) t.holdingStep = 0;
   else t.holdingStep = Math.max(t.holdingStep, reached);
@@ -185,19 +245,32 @@ function findMoments(t: DayTally, prev: Simulation, next: Simulation, samples: r
   for (const [group, n] of groups) {
     if (n < ANALYSIS.standsWaiting || !due(`stands:${group}`)) continue;
     t.calledOut.set(`stands:${group}`, now);
-    t.moments.push({ minute: now, kind: 'stands', severity: 'warn', focus: standsCentre(next, group), text: `${n} aircraft waiting for ${groupName(group)}` });
+    t.moments.push({
+      minute: now,
+      kind: 'stands',
+      severity: 'warn',
+      focus: standsCentre(next, group),
+      text: `${n} aircraft waiting for ${groupName(group)}`,
+    });
   }
   // Taxiway jam: aircraft standing still close together
-  const still = samples.filter((s) => s.tile && (s.cause === 'taxiway' || s.cause === 'incident' || s.cause === 'runway'));
+  const still = samples.filter(
+    (s) => s.tile && (s.cause === 'taxiway' || s.cause === 'incident' || s.cause === 'runway'),
+  );
   for (const s of still) {
-    const near = still.filter((o) => Math.abs(o.tile!.x - s.tile!.x) + Math.abs(o.tile!.y - s.tile!.y) <= ANALYSIS.jamRadiusTiles);
+    const near = still.filter(
+      (o) => Math.abs(o.tile!.x - s.tile!.x) + Math.abs(o.tile!.y - s.tile!.y) <= ANALYSIS.jamRadiusTiles,
+    );
     if (near.length < ANALYSIS.jamAircraft) continue;
     const area = `jam:${Math.floor(s.tile!.x / 12)},${Math.floor(s.tile!.y / 12)}`;
     if (!due(area)) continue;
     t.calledOut.set(area, now);
     const queue = near.every((o) => o.cause === 'runway');
     t.moments.push({
-      minute: now, kind: 'jam', severity: 'warn', focus: { x: s.tile!.x + 0.5, y: s.tile!.y + 0.5 },
+      minute: now,
+      kind: 'jam',
+      severity: 'warn',
+      focus: { x: s.tile!.x + 0.5, y: s.tile!.y + 0.5 },
       text: queue ? `Departure queue: ${near.length} aircraft lined up` : `Taxiway jam: ${near.length} aircraft stuck`,
     });
     break;
@@ -214,11 +287,16 @@ export function groupName(group: string): string {
 
 function standsCentre(sim: Simulation, group: string): { x: number; y: number } | null {
   const [serves, size] = group.split(':') as ['terminal' | 'cargoHub', SizeClass];
-  const fitting = sim.layout.stands.filter((s) => s.serves === serves && SIZE_CLASSES.indexOf(s.size) >= SIZE_CLASSES.indexOf(size));
+  const fitting = sim.layout.stands.filter(
+    (s) => s.serves === serves && SIZE_CLASSES.indexOf(s.size) >= SIZE_CLASSES.indexOf(size),
+  );
   const exact = fitting.filter((s) => s.size === size);
   const list = exact.length ? exact : fitting;
   if (!list.length) return null;
-  return { x: list.reduce((n, s) => n + s.x + s.w / 2, 0) / list.length, y: list.reduce((n, s) => n + s.y + s.h / 2, 0) / list.length };
+  return {
+    x: list.reduce((n, s) => n + s.x + s.w / 2, 0) / list.length,
+    y: list.reduce((n, s) => n + s.y + s.h / 2, 0) / list.length,
+  };
 }
 
 const runwayCentre = (sim: Simulation, i: number) => {
@@ -282,7 +360,8 @@ export interface DayAnalysis {
 }
 
 const sum = (row: readonly (number | undefined)[] | undefined) => (row ?? []).reduce<number>((n, v) => n + (v ?? 0), 0);
-const worstBucket = (row: readonly (number | undefined)[]) => row.reduce<number>((best, v, i) => ((v ?? 0) > (row[best] ?? 0) ? i : best), 0);
+const worstBucket = (row: readonly (number | undefined)[]) =>
+  row.reduce<number>((best, v, i) => ((v ?? 0) > (row[best] ?? 0) ? i : best), 0);
 const window = (bucket: number, focus: ReplayWindow['focus'], label: string): ReplayWindow => {
   const from = Math.max(HOURS.operationsStart, bucketStart(bucket) - ANALYSIS.replayLeadMinutes);
   return { from, to: Math.min(HOURS.curfew, from + ANALYSIS.replayMinutes), focus, label };
@@ -319,7 +398,10 @@ export function analyseDay(t: DayTally, sim: Simulation): DayAnalysis {
     }
     if (top === 'stands') {
       const f = byId.get(e.flightId);
-      if (f) lose(`stands:${AIRCRAFT_TYPES[f.type].purpose === 'passenger' ? 'terminal' : 'cargoHub'}:${AIRCRAFT_TYPES[f.type].size}`);
+      if (f)
+        lose(
+          `stands:${AIRCRAFT_TYPES[f.type].purpose === 'passenger' ? 'terminal' : 'cargoHub'}:${AIRCRAFT_TYPES[f.type].size}`,
+        );
     } else lose(top);
   }
   const out: Bottleneck[] = [];
@@ -329,25 +411,39 @@ export function analyseDay(t: DayTally, sim: Simulation): DayAnalysis {
     const name = groupName(group);
     const [serves, size] = group.split(':') as ['terminal' | 'cargoHub', SizeClass];
     out.push({
-      kind: 'stands', title: `${name} full`,
+      kind: 'stands',
+      title: `${name} full`,
       detail: `Aircraft waited ${formatMinutes(sum(row))} for one, in Holding or a Holding Bay; worst around ${hhmm(bucketStart(b))}.`,
       fix: `Build another ${SIZE_NAME[size]} Stand at the ${serves === 'cargoHub' ? 'Cargo Hub' : 'Terminal'}.${hasBays ? '' : ' A Holding Bay lets them land and wait off the Runway meanwhile.'}`,
-      waitedMinutes: sum(row), movementsLost: lost.get(`stands:${group}`) ?? 0,
-      worst: window(b, standsCentre(sim, group), `Watch ${name}: every one is taken while aircraft circle or wait in the Holding Bays.`),
+      waitedMinutes: sum(row),
+      movementsLost: lost.get(`stands:${group}`) ?? 0,
+      worst: window(
+        b,
+        standsCentre(sim, group),
+        `Watch ${name}: every one is taken while aircraft circle or wait in the Holding Bays.`,
+      ),
     });
   }
   const runwayTotal = [...t.runwayWait.values()].reduce((n, r) => n + sum(r), 0);
   if (runwayTotal > 0) {
-    const [busiest] = [...t.runwayWait.entries()].filter(([i]) => i >= 0).sort((a, c) => sum(c[1]) - sum(a[1]))[0] ?? [0];
+    const [busiest] = [...t.runwayWait.entries()].filter(([i]) => i >= 0).sort((a, c) => sum(c[1]) - sum(a[1]))[0] ?? [
+      0,
+    ];
     const all = Array.from({ length: t.buckets.length }, (_, i) => t.buckets[i]?.runway ?? 0);
     const b = worstBucket(all);
     const use = t.operatingMinutes ? (t.runwayBusy[busiest] ?? 0) / t.operatingMinutes : 0;
     out.push({
-      kind: 'runway', title: `Runway ${runwayName(busiest)} at capacity`,
+      kind: 'runway',
+      title: `Runway ${runwayName(busiest)} at capacity`,
       detail: `Arrivals and departures queued ${formatMinutes(runwayTotal)} for a Runway; ${runwayName(busiest)} was busy ${Math.round(use * 100)}% of the Day. Worst around ${hhmm(bucketStart(b))}.`,
       fix: 'Radar and Controller Training shorten Runway Separation, so each Movement holds the Runway for less time; a second Runway adds a whole lane.',
-      waitedMinutes: runwayTotal, movementsLost: lost.get('runway') ?? 0,
-      worst: window(b, runwayCentre(sim, busiest), `Watch ${runwayName(busiest)}: aircraft land and take off back to back while others wait their turn.`),
+      waitedMinutes: runwayTotal,
+      movementsLost: lost.get('runway') ?? 0,
+      worst: window(
+        b,
+        runwayCentre(sim, busiest),
+        `Watch ${runwayName(busiest)}: aircraft land and take off back to back while others wait their turn.`,
+      ),
     });
   }
   const closedTotal = [...t.closedWait.values()].reduce((n, r) => n + sum(r), 0);
@@ -356,10 +452,12 @@ export function analyseDay(t: DayTally, sim: Simulation): DayAnalysis {
     const b = worstBucket(all);
     const [worstRunway] = [...t.closedWait.entries()].sort((a, c) => (c[1][b] ?? 0) - (a[1][b] ?? 0))[0] ?? [0];
     out.push({
-      kind: 'closed', title: 'Runway closed',
+      kind: 'closed',
+      title: 'Runway closed',
       detail: `Aircraft waited ${formatMinutes(closedTotal)} with no Runway open to them (a Crash or Incident, a Twist, a change of wind); worst around ${hhmm(bucketStart(b))}.`,
       fix: 'A Fire & Rescue Station (and its levels) clears Crashes and Incidents faster; ILS keeps landings going in bad weather; a second Runway keeps traffic moving while one is shut.',
-      waitedMinutes: closedTotal, movementsLost: lost.get('closed') ?? 0,
+      waitedMinutes: closedTotal,
+      movementsLost: lost.get('closed') ?? 0,
       worst: window(b, runwayCentre(sim, worstRunway), 'Watch the Runway: nothing can use it while it is shut.'),
     });
   }
@@ -367,48 +465,81 @@ export function analyseDay(t: DayTally, sim: Simulation): DayAnalysis {
   if (sum(taxiRow) > 0) {
     const b = worstBucket(taxiRow);
     out.push({
-      kind: 'taxiway', title: 'Taxiway jams',
+      kind: 'taxiway',
+      title: 'Taxiway jams',
       detail: `Aircraft stood still on the Taxiways for ${formatMinutes(sum(taxiRow))}, waiting for others to pass or move up; worst around ${hhmm(bucketStart(b))}.`,
-      fix: 'Give them a way round where they jam: a second link between apron and Runway, or a parallel Taxiway, so aircraft going opposite ways don\'t have to wait for each other.',
-      waitedMinutes: sum(taxiRow), movementsLost: lost.get('taxiway') ?? 0,
-      worst: window(b, hotTile(t, b, 'taxiway'), 'Watch the jam: aircraft wait for each other to pass where there is only one way through.'),
+      fix: "Give them a way round where they jam: a second link between apron and Runway, or a parallel Taxiway, so aircraft going opposite ways don't have to wait for each other.",
+      waitedMinutes: sum(taxiRow),
+      movementsLost: lost.get('taxiway') ?? 0,
+      worst: window(
+        b,
+        hotTile(t, b, 'taxiway'),
+        'Watch the jam: aircraft wait for each other to pass where there is only one way through.',
+      ),
     });
   }
   const incidentRow = Array.from({ length: t.buckets.length }, (_, i) => t.buckets[i]?.incident ?? 0);
   if (sum(incidentRow) > 0) {
     const b = worstBucket(incidentRow);
     out.push({
-      kind: 'incident', title: 'Taxiway Incidents',
+      kind: 'incident',
+      title: 'Taxiway Incidents',
       detail: `Taxiway Incidents stopped aircraft, and the ones behind them, for ${formatMinutes(sum(incidentRow))}; worst around ${hhmm(bucketStart(b))}.`,
       fix: 'Ground Radar makes Taxiway Incidents rarer and Fire & Rescue clears them faster; a way round lets the others pass.',
-      waitedMinutes: sum(incidentRow), movementsLost: lost.get('incident') ?? 0,
-      worst: window(b, hotTile(t, b, 'incident'), 'Watch the Incident: the Taxiway round it is closed and aircraft queue behind it.'),
+      waitedMinutes: sum(incidentRow),
+      movementsLost: lost.get('incident') ?? 0,
+      worst: window(
+        b,
+        hotTile(t, b, 'incident'),
+        'Watch the Incident: the Taxiway round it is closed and aircraft queue behind it.',
+      ),
     });
   }
   const dark = lost.get('lights') ?? 0;
   if (dark > 0) {
     out.push({
-      kind: 'lights', title: 'No Lit Runway after dusk',
+      kind: 'lights',
+      title: 'No Lit Runway after dusk',
       detail: `${dark / 2} evening arrival${dark === 2 ? '' : 's'} diverted at 20:00: only Lit or ILS Runways work after dusk.`,
       fix: 'Upgrade the Runway Surface to Lit in Plan Mode.',
-      waitedMinutes: 0, movementsLost: dark,
-      worst: window(bucketOf(HOURS.dusk) - 1, runwayCentre(sim, 0), 'Watch dusk fall: the Runway goes dark and the arrivals still in the air turn away.'),
+      waitedMinutes: 0,
+      movementsLost: dark,
+      worst: window(
+        bucketOf(HOURS.dusk) - 1,
+        runwayCentre(sim, 0),
+        'Watch dusk fall: the Runway goes dark and the arrivals still in the air turn away.',
+      ),
     });
   }
   const weight = (b: Bottleneck) => b.waitedMinutes + b.movementsLost * 30;
-  const bottlenecks = out.filter((b) => b.waitedMinutes >= ANALYSIS.minListedMinutes || b.movementsLost > 0).sort((a, b) => weight(b) - weight(a));
+  const bottlenecks = out
+    .filter((b) => b.waitedMinutes >= ANALYSIS.minListedMinutes || b.movementsLost > 0)
+    .sort((a, b) => weight(b) - weight(a));
   const slices = Math.max(t.buckets.length, t.movements.length);
   const timeline = Array.from({ length: slices }, (_, i) => t.buckets[i] ?? zero());
   const callsign = (id: string) => byId.get(id)?.callsign ?? id;
-  const NAMES = { crash: 'Crash', incident: 'Runway Incident', taxiIncident: 'Taxiway Incident', mayday: 'Mayday', diversion: 'Diverted' } as const;
+  const NAMES = {
+    crash: 'Crash',
+    incident: 'Runway Incident',
+    taxiIncident: 'Taxiway Incident',
+    mayday: 'Mayday',
+    diversion: 'Diverted',
+  } as const;
   const markers: TimelineMarker[] = [];
   const closed: Array<{ from: number; to: number }> = [];
   for (const e of sim.events) {
     if (e.kind === 'diversion' && (e.reason === 'manual' || e.reason === 'lowFuel')) continue;
-    if (e.kind === 'crash' || e.kind === 'incident' || e.kind === 'taxiIncident' || e.kind === 'mayday' || e.kind === 'diversion') {
+    if (
+      e.kind === 'crash' ||
+      e.kind === 'incident' ||
+      e.kind === 'taxiIncident' ||
+      e.kind === 'mayday' ||
+      e.kind === 'diversion'
+    ) {
       markers.push({ minute: e.minute, kind: e.kind, text: `${NAMES[e.kind]}: ${callsign(e.flightId)}` });
     }
-    if ((e.kind === 'crash' || e.kind === 'incident') && e.blockedUntil !== undefined) closed.push({ from: e.minute, to: e.blockedUntil });
+    if ((e.kind === 'crash' || e.kind === 'incident') && e.blockedUntil !== undefined)
+      closed.push({ from: e.minute, to: e.blockedUntil });
   }
   closed.sort((a, b) => a.from - b.from);
   const closures: Array<{ from: number; to: number }> = [];

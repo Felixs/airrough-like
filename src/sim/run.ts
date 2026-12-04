@@ -2,15 +2,43 @@
  * The Run loop: Days chain into Weeks, Upkeep is paid at 24:00, the Daily Quota is checked
  * (one miss loses the Run, ADR 0002) and the Score is kept. RunState is a plain, serializable object.
  */
-import { createLayout, startingAirport, type AirportLayout, type SizeClass, type Structure, type SupportRole } from './layout';
+import {
+  createLayout,
+  startingAirport,
+  type AirportLayout,
+  type SizeClass,
+  type Structure,
+  type SupportRole,
+} from './layout';
 import { mixSeed } from './random';
 import { WEEKDAY_NAMES, planDay, type DayPlan } from './schedule';
 import { FAMILIES, describeTwist, simulationEffects, twistsFor, type Twist } from './twists';
 import { createRandom } from './random';
 import { emptyMeta, modifiersFrom, type MetaState, type RunModifiers } from './meta';
 import { AIRCRAFT_TYPES, runwayServes } from './aircraft';
-import { CONTRACT_RULES, contractDef, contractEffects, feeBonus, offerContracts, rerollPrice, turnaroundBonus, type ContractRef } from './contracts';
-import { HOURS, TIMINGS, acknowledgeAlert, type DiversionReason, carryOver, createSimulation, daySettled, finishDay, stepSimulation, type ScheduledFlight, type Simulation } from './simulation';
+import {
+  CONTRACT_RULES,
+  contractDef,
+  contractEffects,
+  feeBonus,
+  offerContracts,
+  rerollPrice,
+  turnaroundBonus,
+  type ContractRef,
+} from './contracts';
+import {
+  HOURS,
+  TIMINGS,
+  acknowledgeAlert,
+  type DiversionReason,
+  carryOver,
+  createSimulation,
+  daySettled,
+  finishDay,
+  stepSimulation,
+  type ScheduledFlight,
+  type Simulation,
+} from './simulation';
 import type { DayAnalysis } from './analysis';
 
 export interface LandPlot {
@@ -148,10 +176,10 @@ export function startRun(seed: number, meta: MetaState = emptyMeta()): RunState 
   const run = baseRun(seed);
   const layout = lvl('startingHoldingBay')
     ? createLayout(run.layout.width, run.layout.height, [
-      ...run.layout.structures,
-      { kind: 'holdingBay', id: 'B3', x: 38, y: 8, w: 3, h: 3, size: 'medium' },
-      { kind: 'taxiway', x: 38, y: 11, w: 3, h: 3 },
-    ])
+        ...run.layout.structures,
+        { kind: 'holdingBay', id: 'B3', x: 38, y: 8, w: 3, h: 3, size: 'medium' },
+        { kind: 'taxiway', x: 38, y: 11, w: 3, h: 3 },
+      ])
     : run.layout;
   return {
     ...run,
@@ -216,7 +244,9 @@ function taxiwayTiles(run: RunState): number {
 
 export function upkeep(run: RunState): number {
   const modules = Object.values(run.towerModules).reduce((n, level) => n + Math.max(0, level - 1), 0);
-  const total = run.layout.structures.reduce((n, s) => n + structureUpkeep(s), 0) + taxiwayTiles(run) * UPKEEP.taxiwayPerTile +
+  const total =
+    run.layout.structures.reduce((n, s) => n + structureUpkeep(s), 0) +
+    taxiwayTiles(run) * UPKEEP.taxiwayPerTile +
     modules * UPKEEP.towerModuleLevel +
     run.fireRescueLevel * UPKEEP.fireRescueLevel;
   return Math.round(total * (run.modifiers?.upkeepFactor ?? 1));
@@ -242,11 +272,17 @@ export function setBonusTwist(run: RunState, on: boolean): RunState {
 }
 
 /** Whether a Support Building of this kind is placed. */
-export const hasBuilding = (run: RunState, role: SupportRole) => run.layout.structures.some((s) => s.kind === 'supportBuilding' && s.role === role);
+export const hasBuilding = (run: RunState, role: SupportRole) =>
+  run.layout.structures.some((s) => s.kind === 'supportBuilding' && s.role === role);
 
 export function dayPlan(run: RunState): DayPlan {
   return planDay({
-    layout: run.layout, week: run.week, weekday: run.weekday, seed: run.seed, includeOvernight: run.dayIndex === 0, twist: dayTwists(run),
+    layout: run.layout,
+    week: run.week,
+    weekday: run.weekday,
+    seed: run.seed,
+    includeOvernight: run.dayIndex === 0,
+    twist: dayTwists(run),
     contracts: contractEffects(run.contracts),
   });
 }
@@ -285,17 +321,26 @@ export interface DayEstimate {
 export function estimateDay(run: RunState): DayEstimate {
   const plan = dayPlan(run);
   const flights = withContractBonuses(run, [...run.overnight, ...plan.schedule]);
-  const effects = simulationEffects(dayTwists(run), mixSeed(run.seed, run.dayIndex), run.towerModules.weatherStation, hasBuilding(run, 'deIcingPad'));
-  const nightRunway = (s: SizeClass) => !effects.noLights &&
+  const effects = simulationEffects(
+    dayTwists(run),
+    mixSeed(run.seed, run.dayIndex),
+    run.towerModules.weatherStation,
+    hasBuilding(run, 'deIcingPad'),
+  );
+  const nightRunway = (s: SizeClass) =>
+    !effects.noLights &&
     run.layout.runways.some((r) => (r.surface === 'lit' || r.surface === 'ils') && runwayServes(r, s));
-  const fee = (f: ScheduledFlight) => Math.round(AIRCRAFT_TYPES[f.type].fee * run.modifiers.feeFactor * (f.feeBonus ?? 1));
+  const fee = (f: ScheduledFlight) =>
+    Math.round(AIRCRAFT_TYPES[f.type].fee * run.modifiers.feeFactor * (f.feeBonus ?? 1));
   let arrivalFees = 0;
   let departureFees = 0;
   for (const f of flights) {
     const type = AIRCRAFT_TYPES[f.type];
     if (!f.overnight && f.arrivalMinute >= HOURS.dusk && !nightRunway(type.size)) continue; // diverts at dusk: no fees
     if (!(f.overnight && f.arrivalFeePaid !== false)) arrivalFees += fee(f);
-    const ready = (f.overnight ? HOURS.operationsStart : f.arrivalMinute) + TIMINGS.turnaroundMinutes[type.size] * run.modifiers.turnaroundFactor * (f.turnaroundBonus ?? 1);
+    const ready =
+      (f.overnight ? HOURS.operationsStart : f.arrivalMinute) +
+      TIMINGS.turnaroundMinutes[type.size] * run.modifiers.turnaroundFactor * (f.turnaroundBonus ?? 1);
     if (ready < HOURS.dusk || nightRunway(type.size)) departureFees += fee(f);
   }
   const fees = arrivalFees + departureFees;
@@ -308,7 +353,12 @@ export function startLiveDay(run: RunState): Simulation {
   const plan = dayPlan(run);
   // On the first Day the Schedule's overnight aircraft stand in for "last night"; afterwards the real ones carry over.
   const today = plan.schedule.map((f) => ({ ...f, id: `D${run.dayIndex + 1}-${f.id}` }));
-  const effects = simulationEffects(dayTwists(run), mixSeed(run.seed, run.dayIndex), run.towerModules.weatherStation, hasBuilding(run, 'deIcingPad'));
+  const effects = simulationEffects(
+    dayTwists(run),
+    mixSeed(run.seed, run.dayIndex),
+    run.towerModules.weatherStation,
+    hasBuilding(run, 'deIcingPad'),
+  );
   return createSimulation({
     wind: { seed: mixSeed(run.seed, run.dayIndex, 0x3171d), shifts: effects.windShifts },
     riskMultiplier: effects.riskMultiplier,
@@ -343,30 +393,64 @@ export function endDay(run: RunState, sim: Simulation, analysis?: DayAnalysis): 
   const penalties = sim.events.reduce((n, e) => n + e.cost, 0);
   const money = sim.money - cost;
   const byId = new Map(sim.flights.map((f) => [f.id, f]));
-  const diversionsByReason: Record<DiversionReason, number> = { curfew: 0, dark: 0, noRunway: 0, manual: 0, lowFuel: 0 };
+  const diversionsByReason: Record<DiversionReason, number> = {
+    curfew: 0,
+    dark: 0,
+    noRunway: 0,
+    manual: 0,
+    lowFuel: 0,
+  };
   for (const e of sim.events) if (e.kind === 'diversion') diversionsByReason[e.reason ?? 'noRunway']++;
   const landed = { passenger: 0, cargo: 0 };
   for (const f of sim.flights) {
-    if (f.landedSeq > 0 && !['holding', 'landing', 'crashed', 'diverted'].includes(f.phase)) landed[AIRCRAFT_TYPES[f.type].purpose]++;
+    if (f.landedSeq > 0 && !['holding', 'landing', 'crashed', 'diverted'].includes(f.phase))
+      landed[AIRCRAFT_TYPES[f.type].purpose]++;
   }
   const highlights: DayHighlight[] = sim.events
-    .filter((e): e is typeof e & { kind: DayHighlight['kind'] } => e.kind === 'crash' || e.kind === 'incident' || e.kind === 'taxiIncident')
-    .map((e) => ({ minute: e.minute, kind: e.kind, callsign: byId.get(e.flightId)?.callsign ?? e.flightId, aircraft: byId.get(e.flightId)?.type ?? '', cost: e.cost, ...(e.story ? { story: e.story } : {}) }));
+    .filter(
+      (e): e is typeof e & { kind: DayHighlight['kind'] } =>
+        e.kind === 'crash' || e.kind === 'incident' || e.kind === 'taxiIncident',
+    )
+    .map((e) => ({
+      minute: e.minute,
+      kind: e.kind,
+      callsign: byId.get(e.flightId)?.callsign ?? e.flightId,
+      aircraft: byId.get(e.flightId)?.type ?? '',
+      cost: e.cost,
+      ...(e.story ? { story: e.story } : {}),
+    }));
   const report: DayReport = {
-    week: run.week, weekday: run.weekday, quota, movements: sim.movements, fees: sim.fees, upkeep: cost, penalties,
-    crashes: sim.crashes, diversions: sim.diversions, quotaMet, moneyAfter: money, net: sim.fees - cost - penalties,
-    landed, diversionsByReason, busiestHour: sim.movementsByHour.indexOf(Math.max(...sim.movementsByHour)), highlights,
+    week: run.week,
+    weekday: run.weekday,
+    quota,
+    movements: sim.movements,
+    fees: sim.fees,
+    upkeep: cost,
+    penalties,
+    crashes: sim.crashes,
+    diversions: sim.diversions,
+    quotaMet,
+    moneyAfter: money,
+    net: sim.fees - cost - penalties,
+    landed,
+    diversionsByReason,
+    busiestHour: sim.movementsByHour.indexOf(Math.max(...sim.movementsByHour)),
+    highlights,
     ...(sim.contractFees ? { contractFees: sim.contractFees } : {}),
     ...(analysis ? { analysis } : {}),
   };
   const won = quotaMet && !run.endless && endOfWeek && run.week === WEEKS_TO_WIN;
   // A won Week (but not the last of the four) earns a pick of Airline Contracts
-  const offer = quotaMet && endOfWeek && !won && (run.endless || run.week <= CONTRACT_RULES.lastRegularWeek)
-    ? offerContracts({
-      seed: run.seed, week: run.week, signed: run.contracts ?? [], unlocks: run.modifiers.unlocks,
-      hasLitRunway: run.layout.runways.some((r) => r.surface === 'lit' || r.surface === 'ils'),
-    })
-    : null;
+  const offer =
+    quotaMet && endOfWeek && !won && (run.endless || run.week <= CONTRACT_RULES.lastRegularWeek)
+      ? offerContracts({
+          seed: run.seed,
+          week: run.week,
+          signed: run.contracts ?? [],
+          unlocks: run.modifiers.unlocks,
+          hasLitRunway: run.layout.runways.some((r) => r.surface === 'lit' || r.surface === 'ils'),
+        })
+      : null;
   return {
     ...run,
     bonusTwist: false,
@@ -382,12 +466,22 @@ export function endDay(run: RunState, sim: Simulation, analysis?: DayAnalysis): 
       daysSurvived: run.stats.daysSurvived + (quotaMet ? 1 : 0),
       movements: run.stats.movements + sim.movements,
       fees: run.stats.fees + sim.fees,
-      bonusScore: (run.stats.bonusScore ?? 0) + (run.bonusTwist && quotaMet ? BONUS_TWIST_SCORE_PER_WEEK * run.week : 0),
+      bonusScore:
+        (run.stats.bonusScore ?? 0) + (run.bonusTwist && quotaMet ? BONUS_TWIST_SCORE_PER_WEEK * run.week : 0),
       spending: run.stats.spending + cost + penalties,
       crashes: run.stats.crashes + sim.crashes,
       diversions: run.stats.diversions + sim.diversions,
-      largeLandings: run.stats.largeLandings + sim.flights.filter((f) =>
-        AIRCRAFT_TYPES[f.type].size === 'large' && f.landedSeq > 0 && f.phase !== 'holding' && f.phase !== 'landing' && f.phase !== 'crashed' && f.phase !== 'diverted').length,
+      largeLandings:
+        run.stats.largeLandings +
+        sim.flights.filter(
+          (f) =>
+            AIRCRAFT_TYPES[f.type].size === 'large' &&
+            f.landedSeq > 0 &&
+            f.phase !== 'holding' &&
+            f.phase !== 'landing' &&
+            f.phase !== 'crashed' &&
+            f.phase !== 'diverted',
+        ).length,
     },
     // only the newest Day keeps its analysis
     history: [...run.history.map(({ analysis: _dropped, ...older }) => older), report],
@@ -411,10 +505,21 @@ export function rerollContracts(run: RunState): RunState {
   if (run.money < price) throw new Error('Not enough money to reroll');
   const rerolls = (run.contractRerolls ?? 0) + 1;
   const offer = offerContracts({
-    seed: run.seed, week: offerWeek(run), reroll: rerolls, exclude: run.contractOffer ?? [], signed: run.contracts ?? [],
-    unlocks: run.modifiers.unlocks, hasLitRunway: run.layout.runways.some((r) => r.surface === 'lit' || r.surface === 'ils'),
+    seed: run.seed,
+    week: offerWeek(run),
+    reroll: rerolls,
+    exclude: run.contractOffer ?? [],
+    signed: run.contracts ?? [],
+    unlocks: run.modifiers.unlocks,
+    hasLitRunway: run.layout.runways.some((r) => r.surface === 'lit' || r.surface === 'ils'),
   });
-  return { ...run, money: run.money - price, contractOffer: offer, contractRerolls: rerolls, stats: { ...run.stats, spending: run.stats.spending + price } };
+  return {
+    ...run,
+    money: run.money - price,
+    contractOffer: offer,
+    contractRerolls: rerolls,
+    stats: { ...run.stats, spending: run.stats.spending + price },
+  };
 }
 
 /** Signs one of the Contracts on offer: its one-off money or free Land Plot now, its traffic and fees from the next Day. */
@@ -424,7 +529,11 @@ export function signContract(run: RunState, index: number): RunState {
   const def = contractDef(ref.id);
   const money = run.money + (def.money?.(ref.tier) ?? 0);
   return {
-    ...run, money, inDebt: money < 0, contractOffer: null, contracts: [...(run.contracts ?? []), ref],
+    ...run,
+    money,
+    inDebt: money < 0,
+    contractOffer: null,
+    contracts: [...(run.contracts ?? []), ref],
     freePlots: (run.freePlots ?? 0) + (def.freePlots ?? 0),
   };
 }
@@ -445,12 +554,18 @@ export function continueEndless(run: RunState): RunState {
 /** Plays the current Day to the end without any Player input (tests, autoplay). */
 export function playDay(run: RunState): RunState {
   let sim = startLiveDay(run);
-  while (sim.clock.minute < 24 * 60) sim = sim.pendingAlert ? acknowledgeAlert(sim) : daySettled(sim) ? finishDay(sim) : stepSimulation(sim);
+  while (sim.clock.minute < 24 * 60)
+    sim = sim.pendingAlert ? acknowledgeAlert(sim) : daySettled(sim) ? finishDay(sim) : stepSimulation(sim);
   return endDay(run, sim);
 }
 
 export function runScore(run: RunState): number {
-  return run.stats.daysSurvived * SCORE.perDay + run.stats.movements * SCORE.perMovement + run.stats.fees + (run.stats.bonusScore ?? 0);
+  return (
+    run.stats.daysSurvived * SCORE.perDay +
+    run.stats.movements * SCORE.perMovement +
+    run.stats.fees +
+    (run.stats.bonusScore ?? 0)
+  );
 }
 
 export function airMiles(run: RunState): number {
@@ -460,7 +575,10 @@ export function airMiles(run: RunState): number {
 function bonusTwistFor(seed: number, week: number, weekday: number, existing: readonly Twist[]): Twist {
   const rng = createRandom(mixSeed(seed, week, weekday, 0xb0b));
   const families = FAMILIES.filter((f) => !existing.some((t) => t.family === f));
-  return describeTwist({ family: rng.pick(families.length ? families : FAMILIES), severity: Math.min(3, week + 1) }, false);
+  return describeTwist(
+    { family: rng.pick(families.length ? families : FAMILIES), severity: Math.min(3, week + 1) },
+    false,
+  );
 }
 
 /** One line that pins down where a Run is, for bug reports: replay with the same seed (`?seed=` or the Main Menu). */

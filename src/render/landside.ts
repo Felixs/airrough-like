@@ -6,7 +6,15 @@
  * structures and Runway end zones) and is skipped where there is no room; it is rebuilt with the airfield.
  */
 import { Color3, MeshBuilder, type Mesh, type PBRMaterial, type Scene } from '@babylonjs/core';
-import { runwayEndZones, TILE_SIZE, WORLD, type AirportLayout, type Facing, type Structure, type TileRect } from '../sim/layout';
+import {
+  runwayEndZones,
+  TILE_SIZE,
+  WORLD,
+  type AirportLayout,
+  type Facing,
+  type Structure,
+  type TileRect,
+} from '../sim/layout';
 import { TAXIWAY_INSET } from '../sim/markings';
 import { pbr } from './aircraftModels';
 import { groundLines, groundQuads, thinInstances, type Place } from './geometry';
@@ -38,20 +46,28 @@ interface Side {
 
 const tileAt = (f: Side, u: number, k: number): [number, number] => {
   switch (f.side) {
-    case 'north': return [u, f.edge - 1 - k];
-    case 'south': return [u, f.edge + k];
-    case 'west': return [f.edge - 1 - k, u];
-    default: return [f.edge + k, u];
+    case 'north':
+      return [u, f.edge - 1 - k];
+    case 'south':
+      return [u, f.edge + k];
+    case 'west':
+      return [f.edge - 1 - k, u];
+    default:
+      return [f.edge + k, u];
   }
 };
 /** World (x, z) of the point `a` world units along the side and `d` away from it. */
 const pointAt = (f: Side, a: number, d: number): [number, number] => {
   const e = f.edge * T;
   switch (f.side) {
-    case 'north': return [a, -(e - d)];
-    case 'south': return [a, -(e + d)];
-    case 'west': return [e - d, -a];
-    default: return [e + d, -a];
+    case 'north':
+      return [a, -(e - d)];
+    case 'south':
+      return [a, -(e + d)];
+    case 'west':
+      return [e - d, -a];
+    default:
+      return [e + d, -a];
   }
 };
 const areaAt = (f: Side, a0: number, a1: number, d0: number, d1: number): Area => {
@@ -67,7 +83,8 @@ const boxAt = (f: Side, a: number, d: number, y: number, across: number, height:
   const ns = f.side === 'north' || f.side === 'south';
   return [x, y + height / 2, z, ns ? across : length, height, ns ? length : across];
 };
-const spanOf = (s: TileRect, side: Facing): [number, number] => (side === 'north' || side === 'south' ? [s.x, s.x + s.w] : [s.y, s.y + s.h]);
+const spanOf = (s: TileRect, side: Facing): [number, number] =>
+  side === 'north' || side === 'south' ? [s.x, s.x + s.w] : [s.y, s.y + s.h];
 const depthOf = (s: TileRect, side: Facing) => (side === 'north' || side === 'south' ? s.h : s.w);
 const edgeOf = (s: TileRect, side: Facing) => ({ north: s.y, south: s.y + s.h, west: s.x, east: s.x + s.w })[side];
 
@@ -81,23 +98,33 @@ interface Strip {
   inner: Array<[number, number]>;
 }
 
-export function buildLandside(scene: Scene, caster: (m: Mesh) => void, layout: AirportLayout, airsideOf: (s: TileRect) => Facing, concrete: PBRMaterial, ground: Area): Landside {
+export function buildLandside(
+  scene: Scene,
+  caster: (m: Mesh) => void,
+  layout: AirportLayout,
+  airsideOf: (s: TileRect) => Facing,
+  concrete: PBRMaterial,
+  ground: Area,
+): Landside {
   const r = rng(29);
   const key = (x: number, y: number) => `${x},${y}`;
   const taken = new Set<string>();
   const apron = new Map<string, Structure['kind']>();
   const mark = (t: TileRect, pad = 0) => {
-    for (let x = t.x - pad; x < t.x + t.w + pad; x++) for (let y = t.y - pad; y < t.y + t.h + pad; y++) taken.add(key(x, y));
+    for (let x = t.x - pad; x < t.x + t.w + pad; x++)
+      for (let y = t.y - pad; y < t.y + t.h + pad; y++) taken.add(key(x, y));
   };
   for (const s of layout.structures) {
     mark(s);
-    if (s.kind === 'taxiway' || s.kind === 'stand' || s.kind === 'holdingBay') for (let x = s.x; x < s.x + s.w; x++) for (let y = s.y; y < s.y + s.h; y++) apron.set(key(x, y), s.kind);
+    if (s.kind === 'taxiway' || s.kind === 'stand' || s.kind === 'holdingBay')
+      for (let x = s.x; x < s.x + s.w; x++) for (let y = s.y; y < s.y + s.h; y++) apron.set(key(x, y), s.kind);
   }
   for (const rw of layout.runways) {
     mark(rw, 1);
     for (const z of runwayEndZones(rw)) mark(z, 1);
   }
-  const inWorld = (x: number, y: number) => x >= WORLD.x0 && x < WORLD.x0 + WORLD.width && y >= WORLD.y0 && y < WORLD.y0 + WORLD.height;
+  const inWorld = (x: number, y: number) =>
+    x >= WORLD.x0 && x < WORLD.x0 + WORLD.width && y >= WORLD.y0 && y < WORLD.y0 + WORLD.height;
   const freeAt = (f: Side, u: number, k: number) => {
     const [x, y] = tileAt(f, u, k);
     return inWorld(x, y) && !taken.has(key(x, y));
@@ -122,7 +149,14 @@ export function buildLandside(scene: Scene, caster: (m: Mesh) => void, layout: A
     .map((s) => {
       const side = OPPOSITE[airsideOf(s)];
       const [u0, u1] = spanOf(s, side);
-      return { s, cargo: s.kind === 'cargoHub', f: { side, edge: edgeOf(s, side) } as Side, u0, u1, depth: depthOf(s, side) };
+      return {
+        s,
+        cargo: s.kind === 'cargoHub',
+        f: { side, edge: edgeOf(s, side) } as Side,
+        u0,
+        u1,
+        depth: depthOf(s, side),
+      };
     });
 
   // access roads: two tiles deep along the landside, a little past the building's ends where there is room
@@ -150,12 +184,15 @@ export function buildLandside(scene: Scene, caster: (m: Mesh) => void, layout: A
     strips.splice(i + 1, 1);
     i--;
   }
-  const stripAt = (f: Side, u: number) => strips.find((s) => s.f.side === f.side && s.f.edge === f.edge && u >= s.u0 && u < s.u1);
+  const stripAt = (f: Side, u: number) =>
+    strips.find((s) => s.f.side === f.side && s.f.edge === f.edge && u >= s.u0 && u < s.u1);
 
   // car parks (lorry yards at Cargo Hubs) behind the access road, in front of the building
   const parks: Array<{ f: Side; u0: number; u1: number; cargo: boolean; strip: Strip }> = [];
   for (const b of buildings) {
-    const strip = stripAt(b.f, Math.max(b.u0, Math.min(b.u1 - 1, (b.u0 + b.u1) >> 1))) ?? strips.find((s) => s.f.side === b.f.side && s.f.edge === b.f.edge && s.u1 > b.u0 && s.u0 < b.u1);
+    const strip =
+      stripAt(b.f, Math.max(b.u0, Math.min(b.u1 - 1, (b.u0 + b.u1) >> 1))) ??
+      strips.find((s) => s.f.side === b.f.side && s.f.edge === b.f.edge && s.u1 > b.u0 && s.u0 < b.u1);
     if (!strip) continue;
     const deep = b.cargo ? 2 : 3;
     const okPark = (u: number) => {
@@ -172,7 +209,7 @@ export function buildLandside(scene: Scene, caster: (m: Mesh) => void, layout: A
   // one road off the map from an end of each access road
   const edgeDepth = (f: Side) => {
     const e = f.edge * T;
-    return ({ north: ground.z1 + -e, south: -e - ground.z0, west: e - ground.x0, east: ground.x1 - e })[f.side] - 4;
+    return { north: ground.z1 + -e, south: -e - ground.z0, west: e - ground.x0, east: ground.x1 - e }[f.side] - 4;
   };
   const roads: Area[] = [];
   for (const s of strips) {
@@ -213,8 +250,19 @@ export function buildLandside(scene: Scene, caster: (m: Mesh) => void, layout: A
   };
   const white = paint('road-white', '#e9e9e4');
   const red = paint('equipment-red', '#b8352a');
-  const quads = { park: [] as Area[], road: [] as Area[], walk: [] as Area[], service: [] as Area[], lane: [] as Area[] };
-  const lines = { park: [] as Array<Array<[number, number]>>, road: [] as Array<Array<[number, number]>>, lane: [] as Array<Array<[number, number]>>, red: [] as Array<Array<[number, number]>> };
+  const quads = {
+    park: [] as Area[],
+    road: [] as Area[],
+    walk: [] as Area[],
+    service: [] as Area[],
+    lane: [] as Area[],
+  };
+  const lines = {
+    park: [] as Array<Array<[number, number]>>,
+    road: [] as Array<Array<[number, number]>>,
+    lane: [] as Array<Array<[number, number]>>,
+    red: [] as Array<Array<[number, number]>>,
+  };
   const kerbs: Place[] = [];
   const poles: Place[] = [];
   const arms: Place[] = [];
@@ -234,13 +282,39 @@ export function buildLandside(scene: Scene, caster: (m: Mesh) => void, layout: A
   /** Segments of [a0, a1] outside the gaps. */
   const cut = (a0: number, a1: number, gaps: ReadonlyArray<[number, number]>) => {
     let segs: Array<[number, number]> = [[a0, a1]];
-    for (const [g0, g1] of gaps) segs = segs.flatMap(([s0, s1]) => (g1 <= s0 || g0 >= s1 ? [[s0, s1]] : ([[s0, g0], [g1, s1]] as Array<[number, number]>).filter(([p, q]) => q - p > 0.3)));
+    for (const [g0, g1] of gaps)
+      segs = segs.flatMap(([s0, s1]) =>
+        g1 <= s0 || g0 >= s1
+          ? [[s0, s1]]
+          : (
+              [
+                [s0, g0],
+                [g1, s1],
+              ] as Array<[number, number]>
+            ).filter(([p, q]) => q - p > 0.3),
+      );
     return segs;
   };
-  const dashes = (f: Side, a0: number, a1: number, d: number, on: number, off: number, into: Array<Array<[number, number]>>) => {
+  const dashes = (
+    f: Side,
+    a0: number,
+    a1: number,
+    d: number,
+    on: number,
+    off: number,
+    into: Array<Array<[number, number]>>,
+  ) => {
     for (let a = a0 + off / 2; a + on <= a1; a += on + off) into.push(lineAt(f, a, d, a + on, d));
   };
-  const dashesAway = (f: Side, a: number, d0: number, d1: number, on: number, off: number, into: Array<Array<[number, number]>>) => {
+  const dashesAway = (
+    f: Side,
+    a: number,
+    d0: number,
+    d1: number,
+    on: number,
+    off: number,
+    into: Array<Array<[number, number]>>,
+  ) => {
     for (let d = d0 + off / 2; d + on <= d1; d += on + off) into.push(lineAt(f, a, d, a, d + on));
   };
 
@@ -286,9 +360,14 @@ export function buildLandside(scene: Scene, caster: (m: Mesh) => void, layout: A
       const top = dFace - 4.6;
       const bottom = dEnd + 0.8;
       if (top - bottom < 3) continue;
-      lines.red.push(lineAt(f, e0, top, e0, bottom), lineAt(f, e1, top, e1, bottom), lineAt(f, e0, top, e1, top), lineAt(f, e0, bottom, e1, bottom));
+      lines.red.push(
+        lineAt(f, e0, top, e0, bottom),
+        lineAt(f, e1, top, e1, bottom),
+        lineAt(f, e0, top, e1, top),
+        lineAt(f, e0, bottom, e1, bottom),
+      );
       const ec = (e0 + e1) / 2;
-      for (let d = top - 0.8; d > bottom + 0.6;) {
+      for (let d = top - 0.8; d > bottom + 0.6; ) {
         const pick = r();
         if (pick < 0.5) {
           // a short train of container dollies
@@ -375,14 +454,30 @@ export function buildLandside(scene: Scene, caster: (m: Mesh) => void, layout: A
     }
   }
 
-  const carColours = ['#f1f1ef', '#f1f1ef', '#c4c7cb', '#9aa0a6', '#2b2d30', '#16181b', '#1f3f73', '#8d1f1f', '#2f4a3a', '#c9b79a', '#4b5a6b'];
+  const carColours = [
+    '#f1f1ef',
+    '#f1f1ef',
+    '#c4c7cb',
+    '#9aa0a6',
+    '#2b2d30',
+    '#16181b',
+    '#1f3f73',
+    '#8d1f1f',
+    '#2f4a3a',
+    '#c9b79a',
+    '#4b5a6b',
+  ];
   for (const p of parks) {
     const { f } = p;
     const a0 = p.u0 * T + 0.5;
     const a1 = p.u1 * T - 0.5;
     areas.push(areaAt(f, a0, a1, 2 * T, (p.cargo ? 4 : 5) * T));
     // entries from the access road at both ends
-    for (const [g0, g1] of [[a0, a0 + 4], [a1 - 4, a1]] as const) quads.park.push(areaAt(f, g0, g1, 9.5, 2 * T + 1));
+    for (const [g0, g1] of [
+      [a0, a0 + 4],
+      [a1 - 4, a1],
+    ] as const)
+      quads.park.push(areaAt(f, g0, g1, 9.5, 2 * T + 1));
     if (p.cargo) {
       // a lorry yard: concrete, articulated lorries parked side by side, trailers towards the road
       const d0 = 2 * T + 1;
@@ -400,16 +495,32 @@ export function buildLandside(scene: Scene, caster: (m: Mesh) => void, layout: A
       }
       for (let a = a0 + 1; a < a1 - 1; a += 2.6) {
         const [x, z] = pointAt(f, a, d1 + 2);
-        trees.push({ x, z, species: 'bush', size: 0.7 + r() * 0.2, stretch: 1.4, yaw: f.side === 'north' || f.side === 'south' ? Math.PI / 2 : 0 });
+        trees.push({
+          x,
+          z,
+          species: 'bush',
+          size: 0.7 + r() * 0.2,
+          stretch: 1.4,
+          yaw: f.side === 'north' || f.side === 'south' ? Math.PI / 2 : 0,
+        });
       }
       continue;
     }
     // car park: four rows of bays (two back to back in the middle) with two aisles
-    const rows: Array<[number, number]> = [[17, 19.5], [23.5, 26], [26, 28.5], [32.5, 35]];
+    const rows: Array<[number, number]> = [
+      [17, 19.5],
+      [23.5, 26],
+      [26, 28.5],
+      [32.5, 35],
+    ];
     quads.park.push(areaAt(f, a0, a1, 16.5, 35.5));
     const b0 = a0 + 4.5;
     const n = Math.floor((a1 - 4.5 - b0) / 1.3);
-    for (const [d0, d1] of [[17, 19.5], [23.5, 28.5], [32.5, 35]] as const) {
+    for (const [d0, d1] of [
+      [17, 19.5],
+      [23.5, 28.5],
+      [32.5, 35],
+    ] as const) {
       for (let i = 0; i <= n; i++) lines.park.push(lineAt(f, b0 + i * 1.3, d0, b0 + i * 1.3, d1));
     }
     lines.park.push(lineAt(f, b0, 26, b0 + n * 1.3, 26));
@@ -427,14 +538,33 @@ export function buildLandside(scene: Scene, caster: (m: Mesh) => void, layout: A
     // a hedge with a few trees along the back
     for (let a = a0 + 1; a < a1 - 1; a += 2.4) {
       const [x, z] = pointAt(f, a, 37.5);
-      trees.push({ x, z, species: 'bush', size: 0.75 + r() * 0.2, stretch: 1.4, yaw: f.side === 'north' || f.side === 'south' ? Math.PI / 2 : 0 });
-      if (r() < 0.18) trees.push({ x: x + (r() - 0.5), z: z + (r() - 0.5), species: r() < 0.5 ? 'lime' : 'oak', size: 0.7 + r() * 0.25 });
+      trees.push({
+        x,
+        z,
+        species: 'bush',
+        size: 0.75 + r() * 0.2,
+        stretch: 1.4,
+        yaw: f.side === 'north' || f.side === 'south' ? Math.PI / 2 : 0,
+      });
+      if (r() < 0.18)
+        trees.push({
+          x: x + (r() - 0.5),
+          z: z + (r() - 0.5),
+          species: r() < 0.5 ? 'lime' : 'oak',
+          size: 0.7 + r() * 0.25,
+        });
     }
   }
 
   const surface = (name: string, list: Area[], y: number, mat: PBRMaterial) => {
     if (!list.length) return;
-    const m = groundQuads(scene, name, list.map((a) => [a.x0, a.z0, a.x1, a.z1] as const), y, 16);
+    const m = groundQuads(
+      scene,
+      name,
+      list.map((a) => [a.x0, a.z0, a.x1, a.z1] as const),
+      y,
+      16,
+    );
     m.material = mat;
     m.receiveShadows = true;
     m.isPickable = false;
@@ -444,7 +574,13 @@ export function buildLandside(scene: Scene, caster: (m: Mesh) => void, layout: A
   surface('footpaths', quads.walk, Y.walk, concrete);
   surface('service-paving', quads.service, Y.service, concrete);
   surface('service-roads', quads.lane, Y.lane, serviceAsphalt);
-  const paintLines = (name: string, list: Array<Array<[number, number]>>, width: number, y: number, mat: PBRMaterial) => {
+  const paintLines = (
+    name: string,
+    list: Array<Array<[number, number]>>,
+    width: number,
+    y: number,
+    mat: PBRMaterial,
+  ) => {
     if (!list.length) return;
     const m = groundLines(scene, name, list, width, y);
     m.material = mat;
@@ -470,7 +606,11 @@ export function buildLandside(scene: Scene, caster: (m: Mesh) => void, layout: A
   boxes('chassis', chassis, pbr(scene, 'chassis', '#26282b', 0.7));
   boxes('lamp-arms', arms, pbr(scene, 'lamp-steel', '#8d9298', 0.5, 0.2));
   if (poles.length) {
-    const pole = MeshBuilder.CreateCylinder('lamp-poles', { height: 1, diameterTop: 0.12, diameterBottom: 0.22, tessellation: 8 }, scene);
+    const pole = MeshBuilder.CreateCylinder(
+      'lamp-poles',
+      { height: 1, diameterTop: 0.12, diameterBottom: 0.22, tessellation: 8 },
+      scene,
+    );
     pole.material = pbr(scene, 'lamp-pole', '#8d9298', 0.5, 0.2);
     pole.isPickable = false;
     caster(thinInstances(pole, poles));

@@ -8,7 +8,11 @@ import { advanceReplay, replayAt, type DayRecording, type ReplayCursor } from '.
 import type { Simulation } from '../sim/simulation';
 
 /** Replay speeds: the label on the button and game minutes per real second. */
-export const REPLAY_SPEEDS = [{ label: 'Slow', perSecond: 0.5 }, { label: 'Normal', perSecond: 1.5 }, { label: 'Fast', perSecond: 4 }] as const;
+export const REPLAY_SPEEDS = [
+  { label: 'Slow', perSecond: 0.5 },
+  { label: 'Normal', perSecond: 1.5 },
+  { label: 'Fast', perSecond: 4 },
+] as const;
 /** A first replay plays at Normal. */
 const DEFAULT_SPEED = 1;
 
@@ -36,7 +40,15 @@ export class ReplayPlayer {
   /** Plays the stretch from its start (keeping the speed of a replay already open). */
   start(recording: DayRecording, window: ReplayWindow, reopen: () => void): Replay {
     const cursor = replayAt(recording, window.from);
-    this.replay = { window, cursor, minute: cursor.sim.clock.minute, playing: true, speed: this.replay?.speed ?? DEFAULT_SPEED, tally: createTally(cursor.sim), reopen };
+    this.replay = {
+      window,
+      cursor,
+      minute: cursor.sim.clock.minute,
+      playing: true,
+      speed: this.replay?.speed ?? DEFAULT_SPEED,
+      tally: createTally(cursor.sim),
+      reopen,
+    };
     return this.replay;
   }
 

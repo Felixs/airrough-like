@@ -5,7 +5,11 @@ import { runUntil } from './testHelpers';
 
 const withRunway = (surface: RunwaySurface, length: 'short' | 'medium' | 'long' = 'medium') => {
   const base = startingAirport();
-  return createLayout(base.width, base.height, base.structures.map((s): Structure => (s.kind === 'runway' ? { ...s, surface, length } : s)));
+  return createLayout(
+    base.width,
+    base.height,
+    base.structures.map((s): Structure => (s.kind === 'runway' ? { ...s, surface, length } : s)),
+  );
 };
 const flight = (s: Simulation, id: string) => s.flights.find((f) => f.id === id)!;
 const run = (surface: RunwaySurface, schedule: ScheduledFlight[], until = 24 * 60) =>
@@ -13,7 +17,11 @@ const run = (surface: RunwaySurface, schedule: ScheduledFlight[], until = 24 * 6
 
 describe('Operating hours', () => {
   it('holds overnight departures until operations start at 06:00', () => {
-    const s = createSimulation({ layout: withRunway('asphalt'), schedule: [{ id: 'N', type: 'C208', arrivalMinute: 0, overnight: true }], seed: 1 });
+    const s = createSimulation({
+      layout: withRunway('asphalt'),
+      schedule: [{ id: 'N', type: 'C208', arrivalMinute: 0, overnight: true }],
+      seed: 1,
+    });
     expect(flight(runUntil(s, 359.75), 'N').phase).toBe('holdShort');
     expect(flight(runUntil(s, 360.25), 'N').phase).toBe('takeoff');
   });
@@ -21,7 +29,10 @@ describe('Operating hours', () => {
 
 describe('Dusk', () => {
   it('diverts Holding aircraft at 20:00 when no Lit or ILS Runway can take them', () => {
-    const late: ScheduledFlight[] = [{ id: 'A', type: 'A320', arrivalMinute: 1199 }, { id: 'B', type: 'A320', arrivalMinute: 1199 }];
+    const late: ScheduledFlight[] = [
+      { id: 'A', type: 'A320', arrivalMinute: 1199 },
+      { id: 'B', type: 'A320', arrivalMinute: 1199 },
+    ];
     const end = run('asphalt', late);
     expect(flight(end, 'A').phase).not.toBe('diverted'); // first in the queue lands before dusk
     expect(flight(end, 'B').phase).toBe('diverted');
@@ -43,7 +54,10 @@ describe('Dusk', () => {
 
 describe('Grass Runways', () => {
   it('take Small aircraft only', () => {
-    const end = run('grass', [{ id: 'S', type: 'C208', arrivalMinute: 360 }, { id: 'M', type: 'A320', arrivalMinute: 360 }]);
+    const end = run('grass', [
+      { id: 'S', type: 'C208', arrivalMinute: 360 },
+      { id: 'M', type: 'A320', arrivalMinute: 360 },
+    ]);
     expect(flight(end, 'S').phase).toBe('departed');
     expect(flight(end, 'M').phase).toBe('diverted');
   });
@@ -58,7 +72,12 @@ describe('Curfew', () => {
 
   it('diverts anything still airborne at 24:00', () => {
     // Runway closed: the aircraft has fuel to spare but the Day ends
-    const s = createSimulation({ layout: withRunway('lit'), schedule: [{ id: 'H', type: 'A320', arrivalMinute: 21 * 60 + 50, fuelMinutes: 500 }], seed: 1, runwayBlockedUntil: 24 * 60 });
+    const s = createSimulation({
+      layout: withRunway('lit'),
+      schedule: [{ id: 'H', type: 'A320', arrivalMinute: 21 * 60 + 50, fuelMinutes: 500 }],
+      seed: 1,
+      runwayBlockedUntil: 24 * 60,
+    });
     const end = runUntil(s, 24 * 60);
     expect(flight(end, 'H').phase).toBe('diverted');
     expect(end.diversions).toBe(1);
@@ -67,7 +86,10 @@ describe('Curfew', () => {
 
 describe('Overnight carry-over', () => {
   it('turns aircraft left on Stands into the next Day’s overnight aircraft', () => {
-    const end = run('asphalt', [{ id: 'S', type: 'A320', arrivalMinute: 19 * 60 + 30 }, { id: 'D', type: 'C208', arrivalMinute: 360 }]);
+    const end = run('asphalt', [
+      { id: 'S', type: 'A320', arrivalMinute: 19 * 60 + 30 },
+      { id: 'D', type: 'C208', arrivalMinute: 360 },
+    ]);
     const next = carryOver(end);
     expect(next).toEqual([{ id: 'S', type: 'A320', arrivalMinute: 0, overnight: true, arrivalFeePaid: true }]);
     const tomorrow = createSimulation({ layout: withRunway('asphalt'), schedule: next, seed: 2 });
@@ -90,7 +112,11 @@ describe('Overnight carry-over', () => {
 describe('Ending the Day early', () => {
   it('is possible once the last departure has gone', async () => {
     const { daySettled } = await import('./simulation');
-    let s = createSimulation({ layout: withRunway('lit'), schedule: [{ id: 'A', type: 'C208', arrivalMinute: 360 }], seed: 1 });
+    let s = createSimulation({
+      layout: withRunway('lit'),
+      schedule: [{ id: 'A', type: 'C208', arrivalMinute: 360 }],
+      seed: 1,
+    });
     expect(daySettled(s)).toBe(false);
     while (s.flights[0]!.phase !== 'departed') s = stepSimulation(s);
     expect(daySettled(s)).toBe(true);

@@ -68,10 +68,16 @@ export function mountLiveInsight(map: HTMLElement, handlers: LiveInsightHandlers
         const h = tally.now.holding;
         const level = h >= 8 ? 'bad' : h >= 4 ? 'warn' : '';
         const dots = '◎'.repeat(Math.min(h, 12)) + (h > 12 ? '+' : '');
-        const waiting = (Object.keys(counts) as WaitCause[]).filter((c) => counts[c] > 0)
-          .map((c) => `<span class="c-${c}" title="${esc(CAUSE[c].name)}"><i aria-hidden="true">${CAUSE[c].icon}</i> ${counts[c]}</span>`).join('');
-        html = `<div class="holding-stack ${level}" title="Aircraft circling in Holding"><b>${h}</b> in Holding <span class="dots" aria-hidden="true">${dots}</span></div>`
-          + `<div class="waiting">${waiting ? `Waiting: ${waiting}` : '<span class="ok">Nothing waiting</span>'}</div>`;
+        const waiting = (Object.keys(counts) as WaitCause[])
+          .filter((c) => counts[c] > 0)
+          .map(
+            (c) =>
+              `<span class="c-${c}" title="${esc(CAUSE[c].name)}"><i aria-hidden="true">${CAUSE[c].icon}</i> ${counts[c]}</span>`,
+          )
+          .join('');
+        html =
+          `<div class="holding-stack ${level}" title="Aircraft circling in Holding"><b>${h}</b> in Holding <span class="dots" aria-hidden="true">${dots}</span></div>` +
+          `<div class="waiting">${waiting ? `Waiting: ${waiting}` : '<span class="ok">Nothing waiting</span>'}</div>`;
       }
       if (html === lastNow) return;
       lastNow = html;

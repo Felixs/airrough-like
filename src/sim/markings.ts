@@ -24,10 +24,14 @@ export function holdShortLines(layout: AirportLayout): HoldShortLine[] {
       if (t.kind !== 'taxiway') continue;
       const alongX = t.x >= r.x && t.x + t.w <= r.x + r.w;
       const alongY = t.y >= r.y && t.y + t.h <= r.y + r.h;
-      if (alongX && t.y + t.h === r.y) out.push({ x: t.x, y: r.y - 1, w: t.w, h: 1, side: 'north', sign: runwaySign(r) });
-      else if (alongX && t.y === r.y + r.h) out.push({ x: t.x, y: r.y + r.h, w: t.w, h: 1, side: 'south', sign: runwaySign(r) });
-      else if (alongY && t.x + t.w === r.x) out.push({ x: r.x - 1, y: t.y, w: 1, h: t.h, side: 'west', sign: runwaySign(r) });
-      else if (alongY && t.x === r.x + r.w) out.push({ x: r.x + r.w, y: t.y, w: 1, h: t.h, side: 'east', sign: runwaySign(r) });
+      if (alongX && t.y + t.h === r.y)
+        out.push({ x: t.x, y: r.y - 1, w: t.w, h: 1, side: 'north', sign: runwaySign(r) });
+      else if (alongX && t.y === r.y + r.h)
+        out.push({ x: t.x, y: r.y + r.h, w: t.w, h: 1, side: 'south', sign: runwaySign(r) });
+      else if (alongY && t.x + t.w === r.x)
+        out.push({ x: r.x - 1, y: t.y, w: 1, h: t.h, side: 'west', sign: runwaySign(r) });
+      else if (alongY && t.x === r.x + r.w)
+        out.push({ x: r.x + r.w, y: t.y, w: 1, h: t.h, side: 'east', sign: runwaySign(r) });
     }
   }
   return out.sort((a, b) => a.x - b.x || a.y - b.y);

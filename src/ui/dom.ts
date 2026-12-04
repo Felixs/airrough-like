@@ -16,7 +16,8 @@ const keyOf = (el: Element, index: number) => {
 
 function syncAttributes(target: Element, source: Element): void {
   for (const { name } of [...target.attributes]) if (!source.hasAttribute(name)) target.removeAttribute(name);
-  for (const { name, value } of [...source.attributes]) if (target.getAttribute(name) !== value) target.setAttribute(name, value);
+  for (const { name, value } of [...source.attributes])
+    if (target.getAttribute(name) !== value) target.setAttribute(name, value);
 }
 
 /**

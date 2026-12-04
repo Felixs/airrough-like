@@ -3,7 +3,10 @@ import { advanceAlong, TIMINGS } from './simulation';
 
 const straight = Array.from({ length: 10 }, (_, x) => ({ x, y: 0 }));
 // east 4 tiles, then turns south at x 4
-const corner = [...Array.from({ length: 5 }, (_, x) => ({ x, y: 0 })), ...Array.from({ length: 4 }, (_, y) => ({ x: 4, y: y + 1 }))];
+const corner = [
+  ...Array.from({ length: 5 }, (_, x) => ({ x, y: 0 })),
+  ...Array.from({ length: 4 }, (_, y) => ({ x: 4, y: y + 1 })),
+];
 
 describe('Taxi speed', () => {
   it('goes one tile per tile of budget on a straight line', () => {

@@ -1,12 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { createLayout, startingAirport } from './layout';
-import { createSimulation, runwaySeparation, stepSimulation, type FlightPhase, type ScheduledFlight, type Simulation } from './simulation';
+import {
+  createSimulation,
+  runwaySeparation,
+  stepSimulation,
+  type FlightPhase,
+  type ScheduledFlight,
+  type Simulation,
+} from './simulation';
 import { runUntil } from './testHelpers';
 
 const base = startingAirport();
 /** Starting Airport with a second Medium Holding Bay. */
 /** The starting airport with only its Medium Terminal Stand (3), and its Small and Medium Holding Bays. */
-const oneStand = createLayout(base.width, base.height, base.structures.filter((s) => !(s.kind === 'stand' && (s.id === '1' || s.id === '2'))));
+const oneStand = createLayout(
+  base.width,
+  base.height,
+  base.structures.filter((s) => !(s.kind === 'stand' && (s.id === '1' || s.id === '2'))),
+);
 const flight = (s: Simulation, id: string) => s.flights.find((f) => f.id === id)!;
 /** Every (minute, phase) a flight goes through. */
 const history = (start: Simulation, id: string) => {
@@ -16,15 +27,24 @@ const history = (start: Simulation, id: string) => {
     s = stepSimulation(s);
     const f = flight(s, id);
     const last = out[out.length - 1];
-    if (!last || last.phase !== f.phase || last.standId !== f.standId) out.push({ minute: f.phaseStart, phase: f.phase, standId: f.standId });
+    if (!last || last.phase !== f.phase || last.standId !== f.standId)
+      out.push({ minute: f.phaseStart, phase: f.phase, standId: f.standId });
   }
   return out;
 };
-const arrival = (id: string, type: ScheduledFlight['type'], arrivalMinute: number): ScheduledFlight => ({ id, type, arrivalMinute, fuelMinutes: 200 });
+const arrival = (id: string, type: ScheduledFlight['type'], arrivalMinute: number): ScheduledFlight => ({
+  id,
+  type,
+  arrivalMinute,
+  fuelMinutes: 200,
+});
 
 describe('Stands and Holding Bays', () => {
   it('a Stand fits aircraft of its Size Class or smaller and of its Purpose', () => {
-    const s = runUntil(createSimulation({ layout: base, seed: 1, schedule: [arrival('P', 'C208', 360), arrival('C', 'B738F', 360)] }), 385);
+    const s = runUntil(
+      createSimulation({ layout: base, seed: 1, schedule: [arrival('P', 'C208', 360), arrival('C', 'B738F', 360)] }),
+      385,
+    );
     expect(['1', '2']).toContain(flight(s, 'P').standId); // a Small Terminal Stand
     expect(flight(s, 'C').standId).toBe('C1'); // the only Medium Cargo Stand
   });
@@ -32,7 +52,19 @@ describe('Stands and Holding Bays', () => {
   it('sends landed aircraft to a Holding Bay when every fitting Stand is taken', () => {
     const schedule = [arrival('1', 'A320', 360), arrival('X', 'A320', 361)]; // one Medium Terminal Stand
     const h = history(createSimulation({ layout: base, seed: 1, schedule }), 'X');
-    expect(h.map((e) => e.phase)).toEqual(['scheduled', 'holding', 'landing', 'taxiIn', 'inBay', 'taxiIn', 'onStand', 'taxiOut', 'holdShort', 'takeoff', 'departed']);
+    expect(h.map((e) => e.phase)).toEqual([
+      'scheduled',
+      'holding',
+      'landing',
+      'taxiIn',
+      'inBay',
+      'taxiIn',
+      'onStand',
+      'taxiOut',
+      'holdShort',
+      'takeoff',
+      'departed',
+    ]);
   });
 
   it('releases aircraft from Holding Bays to Stands strictly in landing order', () => {
@@ -55,9 +87,14 @@ describe('Runway Separation', () => {
   });
 
   it('lets an upgraded Tower land more aircraft per Runway', () => {
-    const schedule = ['C208', 'C208', 'C208', 'C208', 'C208F', 'C208F', 'Q400'].map((t, i) => arrival(`F${i}`, t as ScheduledFlight['type'], 360));
+    const schedule = ['C208', 'C208', 'C208', 'C208', 'C208F', 'C208F', 'Q400'].map((t, i) =>
+      arrival(`F${i}`, t as ScheduledFlight['type'], 360),
+    );
     const landedBy = (radarLevel: number, controllerTrainingLevel: number, minute: number) =>
-      runUntil(createSimulation({ layout: base, seed: 1, schedule, radarLevel, controllerTrainingLevel }), minute).flights.filter((f) => f.phase !== 'holding').length;
+      runUntil(
+        createSimulation({ layout: base, seed: 1, schedule, radarLevel, controllerTrainingLevel }),
+        minute,
+      ).flights.filter((f) => f.phase !== 'holding').length;
     expect(landedBy(1, 1, 372)).toBe(3);
     expect(landedBy(5, 5, 372)).toBe(6);
   });

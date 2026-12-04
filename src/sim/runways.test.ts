@@ -32,15 +32,26 @@ describe('Several Runways', () => {
   });
 
   it('land aircraft in parallel, doubling Runway throughput', () => {
-    const schedule = ['C208', 'C208', 'C208', 'C208', 'C208F', 'C208F', 'Q400'].map((type, i): ScheduledFlight => ({ id: `F${i}`, type: type as ScheduledFlight['type'], arrivalMinute: 400, fuelMinutes: 200 }));
-    const landed = (layout: typeof base) => runUntil(createSimulation({ layout, schedule, seed: 1 }), 408).flights.filter((f) => f.phase !== 'holding').length;
+    const schedule = ['C208', 'C208', 'C208', 'C208', 'C208F', 'C208F', 'Q400'].map(
+      (type, i): ScheduledFlight => ({
+        id: `F${i}`,
+        type: type as ScheduledFlight['type'],
+        arrivalMinute: 400,
+        fuelMinutes: 200,
+      }),
+    );
+    const landed = (layout: typeof base) =>
+      runUntil(createSimulation({ layout, schedule, seed: 1 }), 408).flights.filter((f) => f.phase !== 'holding')
+        .length;
     expect(landed(base)).toBe(2);
     expect(landed(twoRunways)).toBe(4);
   });
 
   it('send departures to a Runway and every aircraft completes its Day', () => {
     // two A320s (one Medium Stand and one Medium Holding Bay) and two Caravans (Small Stands)
-    const schedule = ['A320', 'A320', 'C208', 'C208'].map((type, i): ScheduledFlight => ({ id: `F${i}`, type: type as ScheduledFlight['type'], arrivalMinute: 400 }));
+    const schedule = ['A320', 'A320', 'C208', 'C208'].map(
+      (type, i): ScheduledFlight => ({ id: `F${i}`, type: type as ScheduledFlight['type'], arrivalMinute: 400 }),
+    );
     const end = runUntil(createSimulation({ layout: twoRunways, schedule, seed: 1 }), 24 * 60);
     expect(end.flights.every((f) => f.phase === 'departed')).toBe(true);
     expect(end.movements).toBe(8);
@@ -55,8 +66,15 @@ describe('Several Runways', () => {
 describe('Vertical Runways', () => {
   it('connect on their long sides and handle a whole flight', () => {
     const network = buildTaxiNetwork(vertical);
-    expect(network.runways[0]).toMatchObject({ vertical: true, holdPoint: { x: 45, y: 12 }, runwayExit: { x: 45, y: 19 } });
-    const end = runUntil(createSimulation({ layout: vertical, schedule: [{ id: 'A', type: 'A320', arrivalMinute: 400 }], seed: 1 }), 24 * 60);
+    expect(network.runways[0]).toMatchObject({
+      vertical: true,
+      holdPoint: { x: 45, y: 12 },
+      runwayExit: { x: 45, y: 19 },
+    });
+    const end = runUntil(
+      createSimulation({ layout: vertical, schedule: [{ id: 'A', type: 'A320', arrivalMinute: 400 }], seed: 1 }),
+      24 * 60,
+    );
     expect(end.flights[0]!.phase).toBe('departed');
     expect(end.movements).toBe(2);
   });
@@ -64,7 +82,10 @@ describe('Vertical Runways', () => {
 
 describe('Unconnected Runways', () => {
   it('are left out of the network instead of breaking it', () => {
-    const extra = createLayout(base.width, base.height, [...base.structures, { kind: 'runway', x: 6, y: 33, w: 36, h: 4, length: 'long', surface: 'asphalt' } satisfies Structure]);
+    const extra = createLayout(base.width, base.height, [
+      ...base.structures,
+      { kind: 'runway', x: 6, y: 33, w: 36, h: 4, length: 'long', surface: 'asphalt' } satisfies Structure,
+    ]);
     expect(buildTaxiNetwork(extra).runways.map((a) => a.index)).toEqual([0]);
   });
 });
@@ -78,7 +99,14 @@ describe('Cut-off Stands', () => {
       { kind: 'stand', id: 'R1', x: 21, y: 30, w: 3, h: 3, size: 'medium', serves: 'terminal' },
     ] satisfies Structure[]);
     expect(buildTaxiNetwork(island).reachableSpots.has('R1')).toBe(false);
-    const end = runUntil(createSimulation({ layout: island, schedule: [{ id: 'A', type: 'A320', arrivalMinute: 400, fuelMinutes: 30 }], seed: 1 }), 24 * 60);
+    const end = runUntil(
+      createSimulation({
+        layout: island,
+        schedule: [{ id: 'A', type: 'A320', arrivalMinute: 400, fuelMinutes: 30 }],
+        seed: 1,
+      }),
+      24 * 60,
+    );
     expect(end.flights[0]!.phase).not.toBe('onStand');
   });
 });
@@ -97,7 +125,12 @@ describe('Wind and Active Direction', () => {
 
   it('turns the Runway round into the wind: land westbound, exit and hold at the other ends', () => {
     const seed = westerly(base);
-    const s0 = createSimulation({ layout: base, schedule: [{ id: 'A', type: 'A320', arrivalMinute: 400 }], seed: 1, wind: { seed } });
+    const s0 = createSimulation({
+      layout: base,
+      schedule: [{ id: 'A', type: 'A320', arrivalMinute: 400 }],
+      seed: 1,
+      wind: { seed },
+    });
     const s = runUntil(s0, 403);
     expect(s.runwayReverse[0]).toBe(true);
     expect(s.events.some((e) => e.kind === 'runwayChange')).toBe(true);
@@ -114,7 +147,10 @@ describe('Wind and Active Direction', () => {
 
   it('lets small aircraft vacate at a middle exit that medium ones roll past', async () => {
     const { exitFor } = await import('./taxi');
-    const middle = createLayout(base.width, base.height, [...base.structures, { kind: 'taxiway', x: 22, y: 21, w: 3, h: 3 } satisfies Structure]);
+    const middle = createLayout(base.width, base.height, [
+      ...base.structures,
+      { kind: 'taxiway', x: 22, y: 21, w: 3, h: 3 } satisfies Structure,
+    ]);
     const a = buildTaxiNetwork(middle).runways[0]!;
     expect(exitFor(a, false, 'small')).toEqual({ x: 23, y: 23 }); // 17.5 tiles in
     expect(exitFor(a, false, 'medium')).toEqual({ x: 40, y: 23 }); // needs 30

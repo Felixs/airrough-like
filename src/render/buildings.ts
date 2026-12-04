@@ -5,7 +5,17 @@
  * local −z, and everything stays inside its footprint except a 2 m roof edge on the airside. The frame is turned to the
  * airside, scaled to world units and placed on the footprint; static parts are then merged per material.
  */
-import { Color3, Matrix, Mesh, MeshBuilder, PBRMaterial, StandardMaterial, TransformNode, Vector3, type Scene } from '@babylonjs/core';
+import {
+  Color3,
+  Matrix,
+  Mesh,
+  MeshBuilder,
+  PBRMaterial,
+  StandardMaterial,
+  TransformNode,
+  Vector3,
+  type Scene,
+} from '@babylonjs/core';
 import { TILE_SIZE, type Facing, type TileRect } from '../sim/layout';
 import { pbr } from './aircraftModels';
 import { nameAspect, paintName } from './lettering';
@@ -29,7 +39,16 @@ export interface BuildingKit {
   /** Where two buildings meet: no flood mast there. */
   readonly noFloods: Vector3[];
   /** A building name painted flat at `height` (world units) over sim point (x, y), turned by `yaw` (radians). */
-  readonly label: (text: string, x: number, y: number, w: number, h: number, height: number, colour: string, yaw?: number) => void;
+  readonly label: (
+    text: string,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    height: number,
+    colour: string,
+    yaw?: number,
+  ) => void;
 }
 
 /** Materials shared by every building of one airfield. */
@@ -57,7 +76,15 @@ interface Mats {
 }
 
 const cache = new WeakMap<BuildingKit, Mats>();
-const textured = (scene: Scene, name: string, paint: (g: CanvasRenderingContext2D, W: number, H: number) => void, rough: number, metal: number, u = 1, v = 1) => {
+const textured = (
+  scene: Scene,
+  name: string,
+  paint: (g: CanvasRenderingContext2D, W: number, H: number) => void,
+  rough: number,
+  metal: number,
+  u = 1,
+  v = 1,
+) => {
   const m = pbr(scene, name, '#ffffff', rough, metal);
   m.albedoTexture = canvasTexture(scene, name, 256, 256, paint, { u, v });
   return m;
@@ -80,54 +107,76 @@ function mats(kit: BuildingKit): Mats {
     speckle(g, W, H, 1500, 0.05, 2, 3);
   };
   const m: Mats = {
-    stone: textured(scene, 'bld-stone', (g, W, H) => {
-      g.fillStyle = '#d9d2c3';
-      g.fillRect(0, 0, W, H);
-      speckle(g, W, H, 5000, 0.08, 2, 9);
-      g.strokeStyle = 'rgba(0,0,0,0.12)';
-      g.lineWidth = 1.5;
-      for (let y = 0; y <= H; y += 64) {
-        g.beginPath();
-        g.moveTo(0, y);
-        g.lineTo(W, y);
-        g.stroke();
-        for (let x = ((y / 64) % 2) * 64; x <= W; x += 128) {
+    stone: textured(
+      scene,
+      'bld-stone',
+      (g, W, H) => {
+        g.fillStyle = '#d9d2c3';
+        g.fillRect(0, 0, W, H);
+        speckle(g, W, H, 5000, 0.08, 2, 9);
+        g.strokeStyle = 'rgba(0,0,0,0.12)';
+        g.lineWidth = 1.5;
+        for (let y = 0; y <= H; y += 64) {
           g.beginPath();
-          g.moveTo(x, y);
-          g.lineTo(x, y + 64);
+          g.moveTo(0, y);
+          g.lineTo(W, y);
           g.stroke();
+          for (let x = ((y / 64) % 2) * 64; x <= W; x += 128) {
+            g.beginPath();
+            g.moveTo(x, y);
+            g.lineTo(x, y + 64);
+            g.stroke();
+          }
         }
-      }
-    }, 0.75, 0),
+      },
+      0.75,
+      0,
+    ),
     darkSteel: pbr(scene, 'bld-dark-steel', '#3a3f45', 0.6, 0.2),
     steel: pbr(scene, 'bld-steel', '#b4b9be', 0.45, 0.3),
     fascia: pbr(scene, 'bld-fascia', '#dfe2e2', 0.4, 0.15),
-    roof: textured(scene, 'bld-roof', (g, W, H) => {
-      g.fillStyle = '#b9bcbc';
-      g.fillRect(0, 0, W, H);
-      speckle(g, W, H, 6000, 0.08, 2, 11);
-      g.strokeStyle = 'rgba(0,0,0,0.08)';
-      for (let x = 0; x <= W; x += 32) {
-        g.beginPath();
-        g.moveTo(x, 0);
-        g.lineTo(x, H);
-        g.stroke();
-      }
-    }, 0.8, 0, 8, 3),
+    roof: textured(
+      scene,
+      'bld-roof',
+      (g, W, H) => {
+        g.fillStyle = '#b9bcbc';
+        g.fillRect(0, 0, W, H);
+        speckle(g, W, H, 6000, 0.08, 2, 11);
+        g.strokeStyle = 'rgba(0,0,0,0.08)';
+        for (let x = 0; x <= W; x += 32) {
+          g.beginPath();
+          g.moveTo(x, 0);
+          g.lineTo(x, H);
+          g.stroke();
+        }
+      },
+      0.8,
+      0,
+      8,
+      3,
+    ),
     white: pbr(scene, 'bld-white', '#e9eaea', 0.55),
     offWhite: pbr(scene, 'bld-off-white', '#d8d6d0', 0.7),
     hvac: pbr(scene, 'bld-hvac', '#9aa0a4', 0.5, 0.4),
     cladSilver: textured(scene, 'bld-clad-silver', ribsH('#b9bec4'), 0.45, 0.55, 12, 3),
-    cladBlue: textured(scene, 'bld-clad-blue', (g, W, H) => {
-      g.fillStyle = '#3e4c5e';
-      g.fillRect(0, 0, W, H);
-      for (let x = 0; x < W; x += 12) {
-        g.fillStyle = 'rgba(255,255,255,0.09)';
-        g.fillRect(x, 0, 3, H);
-        g.fillStyle = 'rgba(0,0,0,0.18)';
-        g.fillRect(x + 7, 0, 3, H);
-      }
-    }, 0.5, 0.45, 8, 3),
+    cladBlue: textured(
+      scene,
+      'bld-clad-blue',
+      (g, W, H) => {
+        g.fillStyle = '#3e4c5e';
+        g.fillRect(0, 0, W, H);
+        for (let x = 0; x < W; x += 12) {
+          g.fillStyle = 'rgba(255,255,255,0.09)';
+          g.fillRect(x, 0, 3, H);
+          g.fillStyle = 'rgba(0,0,0,0.18)';
+          g.fillRect(x + 7, 0, 3, H);
+        }
+      },
+      0.5,
+      0.45,
+      8,
+      3,
+    ),
     accent: pbr(scene, 'bld-accent', '#1f8a8a', 0.5, 0.2),
     yellow: pbr(scene, 'bld-yellow', '#f2c230', 0.6),
     red: pbr(scene, 'bld-red', '#b3261e', 0.4, 0.1, true),
@@ -175,60 +224,82 @@ function glass(kit: BuildingKit, name: string, w: number, o: GlassSpec): PBRMate
   };
   const slabs = (g: CanvasRenderingContext2D, W: number, H: number, colour: string) => {
     g.fillStyle = colour;
-    for (const f of o.floors ?? []) g.fillRect(0, H - Math.round(f * PX) - Math.round(0.9 * PX), W, Math.round(0.9 * PX));
+    for (const f of o.floors ?? [])
+      g.fillRect(0, H - Math.round(f * PX) - Math.round(0.9 * PX), W, Math.round(0.9 * PX));
   };
   // the panes are a tinted mirror (metallic, smooth: they show the sky, and nothing of the sun's diffuse light);
   // bars and floor slabs are matt paint. A metallic/roughness map tells them apart (green: roughness, blue: metal).
   const m = pbr(kit.scene, `glass-${name}`, '#ffffff', 1, 1);
-  m.albedoTexture = canvasTexture(kit.scene, `glass-${name}`, bw, bh, (g, W, H) => {
-    const grd = g.createLinearGradient(0, 0, 0, H);
-    // as a mirror's tint the glazing colours are lightened (a dark tint would hide the sky it reflects)
-    grd.addColorStop(0, mirrorTint(o.top ?? '#5a7389', 0.65));
-    grd.addColorStop(1, mirrorTint(o.bottom ?? '#2a3a48', 0.5));
-    g.fillStyle = grd;
-    g.fillRect(0, 0, W, H);
-    bars(g, W, H, '#2b3138');
-    slabs(g, W, H, o.slab ?? '#c9c4b8');
-  }, { u: w / o.bay });
-  m.metallicTexture = canvasTexture(kit.scene, `glass-${name}-mr`, bw, bh, (g, W, H) => {
-    g.fillStyle = 'rgb(0,14,235)';
-    g.fillRect(0, 0, W, H);
-    bars(g, W, H, 'rgb(0,120,140)');
-    slabs(g, W, H, 'rgb(0,200,0)');
-  }, { u: w / o.bay });
+  m.albedoTexture = canvasTexture(
+    kit.scene,
+    `glass-${name}`,
+    bw,
+    bh,
+    (g, W, H) => {
+      const grd = g.createLinearGradient(0, 0, 0, H);
+      // as a mirror's tint the glazing colours are lightened (a dark tint would hide the sky it reflects)
+      grd.addColorStop(0, mirrorTint(o.top ?? '#5a7389', 0.65));
+      grd.addColorStop(1, mirrorTint(o.bottom ?? '#2a3a48', 0.5));
+      g.fillStyle = grd;
+      g.fillRect(0, 0, W, H);
+      bars(g, W, H, '#2b3138');
+      slabs(g, W, H, o.slab ?? '#c9c4b8');
+    },
+    { u: w / o.bay },
+  );
+  m.metallicTexture = canvasTexture(
+    kit.scene,
+    `glass-${name}-mr`,
+    bw,
+    bh,
+    (g, W, H) => {
+      g.fillStyle = 'rgb(0,14,235)';
+      g.fillRect(0, 0, W, H);
+      bars(g, W, H, 'rgb(0,120,140)');
+      slabs(g, W, H, 'rgb(0,200,0)');
+    },
+    { u: w / o.bay },
+  );
   m.useRoughnessFromMetallicTextureGreen = true;
   m.useMetallnessFromMetallicTextureBlue = true;
   m.useRoughnessFromMetallicTextureAlpha = false;
   const r = rng(o.seed ?? 7);
   const [wr, wg, wb] = o.warm ?? [255, 214, 160];
-  m.emissiveTexture = canvasTexture(kit.scene, `glass-${name}-lit`, bw, bh, (g, W, H) => {
-    g.fillStyle = '#000';
-    g.fillRect(0, 0, W, H);
-    const levels = [0, ...(o.floors ?? [])];
-    for (let i = 0; i < levels.length; i++) {
-      const y0 = levels[i]!;
-      const y1 = (levels[i + 1] ?? o.h) - (i < levels.length - 1 ? 0.9 : 0);
-      const k = 0.45 + 0.35 * r();
-      const grd = g.createLinearGradient(0, H - y1 * PX, 0, H - y0 * PX);
-      grd.addColorStop(0, `rgba(${wr},${wg},${wb},${0.95 * k})`);
-      grd.addColorStop(0.5, `rgba(${wr},${wg},${wb},${0.55 * k})`);
-      grd.addColorStop(1, `rgba(${wr * 0.8},${wg * 0.7},${wb * 0.6},${0.7 * k})`);
-      g.fillStyle = grd;
-      g.fillRect(0, H - y1 * PX, W, (y1 - y0) * PX);
-      g.fillStyle = `rgba(255,240,215,${0.8 * k})`;
-      g.fillRect(0, H - y1 * PX + 2, W, 2);
-      // people, shops and seats as darker shapes
-      for (let s = 0; s < o.bay / 3; s++) {
-        if (r() < 0.5) continue;
-        const sx = r() * W;
-        const sh = (1 + r() * (y1 - y0) * 0.35) * PX;
-        g.fillStyle = `rgba(0,0,0,${0.25 + r() * 0.35})`;
-        g.fillRect(sx, H - y0 * PX - sh, (0.4 + r() * 2.2) * PX, sh);
+  m.emissiveTexture = canvasTexture(
+    kit.scene,
+    `glass-${name}-lit`,
+    bw,
+    bh,
+    (g, W, H) => {
+      g.fillStyle = '#000';
+      g.fillRect(0, 0, W, H);
+      const levels = [0, ...(o.floors ?? [])];
+      for (let i = 0; i < levels.length; i++) {
+        const y0 = levels[i]!;
+        const y1 = (levels[i + 1] ?? o.h) - (i < levels.length - 1 ? 0.9 : 0);
+        const k = 0.45 + 0.35 * r();
+        const grd = g.createLinearGradient(0, H - y1 * PX, 0, H - y0 * PX);
+        grd.addColorStop(0, `rgba(${wr},${wg},${wb},${0.95 * k})`);
+        grd.addColorStop(0.5, `rgba(${wr},${wg},${wb},${0.55 * k})`);
+        grd.addColorStop(1, `rgba(${wr * 0.8},${wg * 0.7},${wb * 0.6},${0.7 * k})`);
+        g.fillStyle = grd;
+        g.fillRect(0, H - y1 * PX, W, (y1 - y0) * PX);
+        g.fillStyle = `rgba(255,240,215,${0.8 * k})`;
+        g.fillRect(0, H - y1 * PX + 2, W, 2);
+        // people, shops and seats as darker shapes
+        for (let s = 0; s < o.bay / 3; s++) {
+          if (r() < 0.5) continue;
+          const sx = r() * W;
+          const sh = (1 + r() * (y1 - y0) * 0.35) * PX;
+          g.fillStyle = `rgba(0,0,0,${0.25 + r() * 0.35})`;
+          g.fillRect(sx, H - y0 * PX - sh, (0.4 + r() * 2.2) * PX, sh);
+        }
       }
-    }
-    bars(g, W, H, '#000');
-    slabs(g, W, H, '#000');
-  }, { u: w / o.bay });
+      bars(g, W, H, '#000');
+      slabs(g, W, H, '#000');
+    },
+    { u: w / o.bay },
+  );
   m.emissiveColor = Color3.Black();
   kit.litGlass.push(m);
   return m;
@@ -282,14 +353,35 @@ class Frame {
     this.parts.push(m);
     return m;
   }
-  box(w: number, h: number, d: number, x: number, y: number, z: number, mat: PBRMaterial | StandardMaterial, ry = 0): Mesh {
+  box(
+    w: number,
+    h: number,
+    d: number,
+    x: number,
+    y: number,
+    z: number,
+    mat: PBRMaterial | StandardMaterial,
+    ry = 0,
+  ): Mesh {
     const m = MeshBuilder.CreateBox('part', { width: w, height: h, depth: d }, this.kit.scene);
     m.position.set(x, y + h / 2, z);
     m.rotation.y = ry;
     return this.add(m, mat);
   }
-  cyl(d: number, h: number, x: number, y: number, z: number, mat: PBRMaterial | StandardMaterial, o: { top?: number; bottom?: number; tess?: number; lying?: boolean } = {}): Mesh {
-    const m = MeshBuilder.CreateCylinder('part', { diameter: d, diameterTop: o.top, diameterBottom: o.bottom, height: h, tessellation: o.tess ?? 16 }, this.kit.scene);
+  cyl(
+    d: number,
+    h: number,
+    x: number,
+    y: number,
+    z: number,
+    mat: PBRMaterial | StandardMaterial,
+    o: { top?: number; bottom?: number; tess?: number; lying?: boolean } = {},
+  ): Mesh {
+    const m = MeshBuilder.CreateCylinder(
+      'part',
+      { diameter: d, diameterTop: o.top, diameterBottom: o.bottom, height: h, tessellation: o.tess ?? 16 },
+      this.kit.scene,
+    );
     if (o.lying) {
       m.rotation.z = Math.PI / 2;
       m.position.set(x, y, z);
@@ -297,14 +389,28 @@ class Frame {
     return this.add(m, mat);
   }
   /** A facade plane w × h with its bottom centre at (x, y, z), facing s (airside), n, e or w. */
-  face(w: number, h: number, x: number, y: number, z: number, dir: keyof typeof FACE, mat: PBRMaterial | StandardMaterial): Mesh {
+  face(
+    w: number,
+    h: number,
+    x: number,
+    y: number,
+    z: number,
+    dir: keyof typeof FACE,
+    mat: PBRMaterial | StandardMaterial,
+  ): Mesh {
     const m = MeshBuilder.CreatePlane('face', { width: w, height: h }, this.kit.scene);
     m.position.set(x, y + h / 2, z);
     m.rotation.y = FACE[dir];
     return this.add(m, mat);
   }
   /** Many copies of a small mesh (columns, fins, lamps): one draw call, kept apart from the merge. */
-  copies(mesh: Mesh, mat: PBRMaterial | StandardMaterial, at: ReadonlyArray<readonly [number, number, number]>, cast = true, glowing = false): void {
+  copies(
+    mesh: Mesh,
+    mat: PBRMaterial | StandardMaterial,
+    at: ReadonlyArray<readonly [number, number, number]>,
+    cast = true,
+    glowing = false,
+  ): void {
     mesh.material = mat;
     mesh.parent = this.root;
     mesh.isPickable = false;
@@ -317,7 +423,13 @@ class Frame {
     if (glowing) this.kit.glow(mesh);
   }
   lamps(mat: StandardMaterial, at: ReadonlyArray<readonly [number, number, number]>, size: number): void {
-    this.copies(MeshBuilder.CreateBox('lamp', { width: size, height: size * 0.3, depth: size }, this.kit.scene), mat, at, false, false);
+    this.copies(
+      MeshBuilder.CreateBox('lamp', { width: size, height: size * 0.3, depth: size }, this.kit.scene),
+      mat,
+      at,
+      false,
+      false,
+    );
   }
   /** A world point (world units) from a local one (metres). */
   world(x: number, y: number, z: number): Vector3 {
@@ -361,7 +473,9 @@ class Frame {
     };
     const mat = pbr(this.kit.scene, name, '#ffffff', 0.35, 0.1);
     mat.albedoTexture = canvasTexture(this.kit.scene, name, W, H, draw('#22272d', '#f4f5f2'), { clamp: true });
-    mat.emissiveTexture = canvasTexture(this.kit.scene, `${name}-lit`, W, H, draw('#000000', '#fff6e4'), { clamp: true });
+    mat.emissiveTexture = canvasTexture(this.kit.scene, `${name}-lit`, W, H, draw('#000000', '#fff6e4'), {
+      clamp: true,
+    });
     mat.emissiveColor = Color3.Black();
     this.kit.litGlass.push(mat);
     const lift = 0.7;
@@ -426,10 +540,14 @@ export function buildTerminal(kit: BuildingKit, s: TileRect, airside: Facing): v
   f.face(inner, 19, 0, 0, zl + 0.02, 'n', g('land', inner));
   // stone end walls with tall slot windows
   const slot = g('slot', 1.6);
-  for (const [ex, dir] of [[-inner / 2, 'w'], [inner / 2, 'e']] as const) {
+  for (const [ex, dir] of [
+    [-inner / 2, 'w'],
+    [inner / 2, 'e'],
+  ] as const) {
     f.box(1.2, ry, zl - zg, ex + (dir === 'w' ? 0.6 : -0.6), 0, (zg + zl) / 2, M.stone);
     const n = Math.max(1, Math.floor((zl - zg - 8) / 9));
-    for (let k = 0; k < n; k++) f.face(1.6, 15, ex + (dir === 'w' ? -0.05 : 0.05), 2.5, zg + 4 + ((k + 0.5) * (zl - zg - 8)) / n, dir, slot);
+    for (let k = 0; k < n; k++)
+      f.face(1.6, 15, ex + (dir === 'w' ? -0.05 : 0.05), 2.5, zg + 4 + ((k + 0.5) * (zl - zg - 8)) / n, dir, slot);
   }
   // the roof deck: 1.8 m slab from 2 m past the airside edge to the landside edge, membrane and skylights on top
   const d0 = zS - 2;
@@ -440,7 +558,11 @@ export function buildTerminal(kit: BuildingKit, s: TileRect, airside: Facing): v
   // colonnades under the deck, landside and airside
   const cols: Array<[number, number, number]> = [];
   for (let x = -L / 2 + 4; x <= L / 2 - 3; x += 13) cols.push([x, ry / 2, zN - 1.5], [x, ry / 2, zS + 1.5]);
-  f.copies(MeshBuilder.CreateCylinder('column', { diameter: 0.9, height: ry, tessellation: 10 }, kit.scene), M.steel, cols);
+  f.copies(
+    MeshBuilder.CreateCylinder('column', { diameter: 0.9, height: ry, tessellation: 10 }, kit.scene),
+    M.steel,
+    cols,
+  );
   // downlights in the deck's underside
   const dl: Array<[number, number, number]> = [];
   for (let x = -L / 2 + 3; x < L / 2 - 2; x += 6.5) {
@@ -485,17 +607,31 @@ export function buildCargoHub(kit: BuildingKit, s: TileRect, airside: Facing): v
   f.box(office, 13.2, zN - zf, ox, 0, (zf + zN) / 2, M.white);
   const og = { bay: office, h: 13, hstep: 4.3, vstep: 1.8, floors: [4.3, 8.6], slab: '#e8e6e0', seed: 21 };
   f.face(office, 13, ox, 0, zf - 0.03, 's', glass(kit, `cargo-office-${s.x}-${s.y}`, office, og));
-  f.face(zN - zf, 13, L / 2 + 0.03, 0, (zf + zN) / 2, 'e', glass(kit, `cargo-office-end-${s.x}-${s.y}`, zN - zf, { ...og, bay: zN - zf, seed: 22 }));
+  f.face(
+    zN - zf,
+    13,
+    L / 2 + 0.03,
+    0,
+    (zf + zN) / 2,
+    'e',
+    glass(kit, `cargo-office-end-${s.x}-${s.y}`, zN - zf, { ...og, bay: zN - zf, seed: 22 }),
+  );
   // roller doors: open ones lit inside, closed ones ribbed steel; yellow lintels and bollards
   const open = glowing(kit, `cargo-door-${s.x}-${s.y}`, '#2a2622', '#c98a48');
-  const shut = textured(kit.scene, `cargo-door-shut-${s.x}-${s.y}`, (g, W, H) => {
-    g.fillStyle = '#9aa3ab';
-    g.fillRect(0, 0, W, H);
-    for (let y = 0; y < H; y += 10) {
-      g.fillStyle = 'rgba(0,0,0,0.18)';
-      g.fillRect(0, y, W, 3);
-    }
-  }, 0.5, 0.5);
+  const shut = textured(
+    kit.scene,
+    `cargo-door-shut-${s.x}-${s.y}`,
+    (g, W, H) => {
+      g.fillStyle = '#9aa3ab';
+      g.fillRect(0, 0, W, H);
+      for (let y = 0; y < H; y += 10) {
+        g.fillStyle = 'rgba(0,0,0,0.18)';
+        g.fillRect(0, y, W, 3);
+      }
+    },
+    0.5,
+    0.5,
+  );
   const n = Math.max(1, Math.floor((hallL - 4) / 15.5));
   for (let k = 0; k < n; k++) {
     const dx = -L / 2 + 2 + (k + 0.5) * ((hallL - 4) / n);
@@ -510,7 +646,8 @@ export function buildCargoHub(kit: BuildingKit, s: TileRect, airside: Facing): v
   const wp: Array<[number, number, number]> = [];
   for (let x = -L / 2 + 4; x < -L / 2 + hallL - 2; x += 8) wp.push([x, 12.5, zf - 0.4]);
   f.lamps(M.sodium, wp, 0.8);
-  if (hallL > 30) for (const z of [zf + 12, (zf + zN) / 2 + 4, zN - 8]) f.box(hallL - 14, 0.4, 2.4, hx - 3, hh, z, M.skylight);
+  if (hallL > 30)
+    for (const z of [zf + 12, (zf + zN) / 2 + 4, zN - 8]) f.box(hallL - 14, 0.4, 2.4, hx - 3, hh, z, M.skylight);
   for (let k = 0; k < Math.floor(hallL / 30); k++) f.box(4, 1.6, 3, -L / 2 + 12 + k * 30, hh, zN - 4, M.hvac);
   if (L >= 80) {
     // the roof name between the first two skylight bands (clear of the high-bay), and a sign on the airside roof edge
@@ -535,7 +672,23 @@ export function buildTower(kit: BuildingKit, s: TileRect, front: Facing): void {
   const bd = 22;
   const bz = zS + 4 + bd / 2;
   f.box(bw, 8.4, bd, 0, 0, bz, M.white);
-  f.face(bw, 7, 0, 0.6, bz - bd / 2 - 0.03, 's', glass(kit, `tower-base-${s.x}-${s.y}`, bw, { bay: 12, h: 7, hstep: 3.5, vstep: 2, floors: [3.5], slab: '#e9eaea', seed: 31 }));
+  f.face(
+    bw,
+    7,
+    0,
+    0.6,
+    bz - bd / 2 - 0.03,
+    's',
+    glass(kit, `tower-base-${s.x}-${s.y}`, bw, {
+      bay: 12,
+      h: 7,
+      hstep: 3.5,
+      vstep: 2,
+      floors: [3.5],
+      slab: '#e9eaea',
+      seed: 31,
+    }),
+  );
   f.box(bw + 0.6, 0.6, bd + 0.6, 0, 8.4, bz, M.fascia);
   const sx = L / 6;
   const sz = Math.min(zN - 10, bz + bd / 2 + 6);
@@ -570,14 +723,39 @@ export function buildTower(kit: BuildingKit, s: TileRect, front: Facing): void {
   dome.parent = f.root;
   dome.material = M.white;
   kit.caster(dome);
-  for (const [dx, dz, h] of [[5, 2, 6], [-5, -2, 8], [3, -6, 5]] as const) f.cyl(0.3, h, sx + dx, H + 14.3, sz + dz, M.steel, { tess: 6 });
-  f.lamps(kit.lamp(`tower-red-${s.x}-${s.y}`, '#ff2a1a', 0.5), [[sx + 5, H + 20.6, sz + 2], [sx - 5, H + 22.6, sz - 2]], 1);
+  for (const [dx, dz, h] of [
+    [5, 2, 6],
+    [-5, -2, 8],
+    [3, -6, 5],
+  ] as const)
+    f.cyl(0.3, h, sx + dx, H + 14.3, sz + dz, M.steel, { tess: 6 });
+  f.lamps(
+    kit.lamp(`tower-red-${s.x}-${s.y}`, '#ff2a1a', 0.5),
+    [
+      [sx + 5, H + 20.6, sz + 2],
+      [sx - 5, H + 22.6, sz - 2],
+    ],
+    1,
+  );
   f.label('TWR', -L / 4, 0.12, zS + 2, 10, 4, '#cfd8d4');
   f.finish();
 }
 
-type SupportRole = 'rampAgentStation' | 'adminOffice' | 'airlineOffice' | 'fireRescueStation' | 'fuelFarm' | 'deIcingPad';
-const NAMES: Record<SupportRole, string> = { rampAgentStation: 'RAMP AGENT STATION', adminOffice: 'ADMIN OFFICE', airlineOffice: 'AIRLINE OFFICE', fireRescueStation: 'FIRE & RESCUE', fuelFarm: 'FUEL FARM', deIcingPad: 'DE-ICING PAD' };
+type SupportRole =
+  | 'rampAgentStation'
+  | 'adminOffice'
+  | 'airlineOffice'
+  | 'fireRescueStation'
+  | 'fuelFarm'
+  | 'deIcingPad';
+const NAMES: Record<SupportRole, string> = {
+  rampAgentStation: 'RAMP AGENT STATION',
+  adminOffice: 'ADMIN OFFICE',
+  airlineOffice: 'AIRLINE OFFICE',
+  fireRescueStation: 'FIRE & RESCUE',
+  fuelFarm: 'FUEL FARM',
+  deIcingPad: 'DE-ICING PAD',
+};
 
 /** A Support Building, by role; each has its name painted on the ground in front. */
 export function buildSupport(kit: BuildingKit, s: TileRect, role: SupportRole, front: Facing): void {
@@ -594,7 +772,17 @@ export function buildSupport(kit: BuildingKit, s: TileRect, role: SupportRole, f
     const cz = (zS + zN) / 2 + 1;
     f.box(W, H, d, 0, 0, cz, M.darkSteel);
     const fl = Array.from({ length: floors - 1 }, (_, k) => (k + 1) * 4.2);
-    const spec = { bay: 9, h: H, hstep: 4.2, vstep: 1.8, floors: fl, slab: admin ? '#e6e2da' : '#7a644d', seed: admin ? 51 : 52, top: '#4d6377', bottom: '#25313c' };
+    const spec = {
+      bay: 9,
+      h: H,
+      hstep: 4.2,
+      vstep: 1.8,
+      floors: fl,
+      slab: admin ? '#e6e2da' : '#7a644d',
+      seed: admin ? 51 : 52,
+      top: '#4d6377',
+      bottom: '#25313c',
+    };
     const sn = glass(kit, `office-${id}`, W, spec);
     const ew = glass(kit, `office-end-${id}`, d, spec);
     f.face(W, H, 0, 0, cz - d / 2 - 0.03, 's', sn);
@@ -603,7 +791,8 @@ export function buildSupport(kit: BuildingKit, s: TileRect, role: SupportRole, f
     f.face(d, H, W / 2 + 0.03, 0, cz, 'e', ew);
     if (admin) {
       const at: Array<[number, number, number]> = [];
-      for (let x = -W / 2 + 0.9; x <= W / 2 - 0.9; x += 1.8) at.push([x, H / 2, cz - d / 2 - 0.5], [x, H / 2, cz + d / 2 + 0.5]);
+      for (let x = -W / 2 + 0.9; x <= W / 2 - 0.9; x += 1.8)
+        at.push([x, H / 2, cz - d / 2 - 0.5], [x, H / 2, cz + d / 2 + 0.5]);
       f.copies(MeshBuilder.CreateBox('fin', { width: 0.3, height: H, depth: 0.9 }, kit.scene), M.stone, at);
     }
     f.box(W + 1.2, 0.8, d + 1.2, 0, H, cz, admin ? M.fascia : M.bronze);
@@ -612,13 +801,29 @@ export function buildSupport(kit: BuildingKit, s: TileRect, role: SupportRole, f
     const bw = Math.min(20, L * 0.42);
     const bx = -L / 2 + 2 + bw / 2;
     f.box(bw, 5, 14, bx, 0, zS + 6 + 7, M.offWhite);
-    f.face(bw, 3.6, bx, 0.6, zS + 6 - 0.03, 's', glass(kit, `ramp-${id}`, bw, { bay: bw, h: 3.6, hstep: 3.6, vstep: 2, seed: 61 }));
+    f.face(
+      bw,
+      3.6,
+      bx,
+      0.6,
+      zS + 6 - 0.03,
+      's',
+      glass(kit, `ramp-${id}`, bw, { bay: bw, h: 3.6, hstep: 3.6, vstep: 2, seed: 61 }),
+    );
     f.box(bw + 0.6, 0.5, 14.6, bx, 5, zS + 13, M.orange);
     // the vehicle shed
     const x0 = bx + bw / 2 + 4;
     const x1 = L / 2 - 2;
     for (const x of [x0, x1]) for (const z of [zS + 4, zN - 4]) f.cyl(0.5, 6, x, 0, z, M.steel, { tess: 8 });
-    f.box(x1 - x0 + 2, 0.4, zN - zS - 6, (x0 + x1) / 2, 6, (zS + zN) / 2, pbr(kit.scene, `shed-roof-${id}`, '#cfd6da', 0.3, 0.5));
+    f.box(
+      x1 - x0 + 2,
+      0.4,
+      zN - zS - 6,
+      (x0 + x1) / 2,
+      6,
+      (zS + zN) / 2,
+      pbr(kit.scene, `shed-roof-${id}`, '#cfd6da', 0.3, 0.5),
+    );
     const tug = pbr(kit.scene, `tug-${id}`, '#e0a21c', 0.5, 0.2, true);
     const cart = pbr(kit.scene, `cart-${id}`, '#5d6a78', 0.6, 0.3);
     for (let k = 0; k < Math.floor((x1 - x0) / 6); k++) {
@@ -632,7 +837,16 @@ export function buildSupport(kit: BuildingKit, s: TileRect, role: SupportRole, f
     f.box(bw, 9, zN - 2 - zf, bx, 0, (zf + zN - 2) / 2, M.offWhite);
     f.box(bw + 0.4, 1.4, zN - 2 - zf + 0.4, bx, 9, (zf + zN - 2) / 2, M.red);
     f.box(bw - 0.6, 0.15, zN - 2 - zf - 0.6, bx, 10.4, (zf + zN - 2) / 2, M.roof);
-    const bay = glass(kit, `fire-bay-${id}`, 7, { bay: 7, h: 7, hstep: 0.9, vstep: 7, seed: 41, top: '#56606a', bottom: '#2a3038', warm: [235, 240, 255] });
+    const bay = glass(kit, `fire-bay-${id}`, 7, {
+      bay: 7,
+      h: 7,
+      hstep: 0.9,
+      vstep: 7,
+      seed: 41,
+      top: '#56606a',
+      bottom: '#2a3038',
+      warm: [235, 240, 255],
+    });
     const n = Math.max(1, Math.floor(bw / 8.2));
     for (let k = 0; k < n; k++) {
       const dx = bx - bw / 2 + (k + 0.5) * (bw / n);
@@ -653,13 +867,20 @@ export function buildSupport(kit: BuildingKit, s: TileRect, role: SupportRole, f
       f.box(4, 3.6, 12, x, 0.9, z, truck);
       f.box(4.1, 0.5, 12.1, x, 2.2, z, M.white);
       f.box(3.6, 2.2, 2.6, x, 1.4, z - 6.4, truck);
-      for (const wz of [-4, -0.5, 3.5]) for (const sxx of [-2, 2]) f.cyl(1.4, 0.8, x + sxx, 0.7, z + wz, M.rubber, { lying: true, tess: 12 });
+      for (const wz of [-4, -0.5, 3.5])
+        for (const sxx of [-2, 2]) f.cyl(1.4, 0.8, x + sxx, 0.7, z + wz, M.rubber, { lying: true, tess: 12 });
     }
     f.lamps(kit.lamp(`fire-blue-${id}`, '#2a6bff', 0.3), [[bx - bw / 2 + 0.5 * (bw / n), 4.6, zS + 11.2 - 5.2]], 0.6); // on the first tender's cab end
   } else if (role === 'fuelFarm') {
     // the bund wall, behind the name
     const zb = zS + 3.6;
-    for (const [w, d, x, z] of [[L - 4, 0.6, 0, zN - 2], [L - 4, 0.6, 0, zb], [0.6, zN - 2 - zb, -L / 2 + 2, (zb + zN - 2) / 2], [0.6, zN - 2 - zb, L / 2 - 2, (zb + zN - 2) / 2]] as const) f.box(w, 1.4, d, x, 0, z, M.offWhite);
+    for (const [w, d, x, z] of [
+      [L - 4, 0.6, 0, zN - 2],
+      [L - 4, 0.6, 0, zb],
+      [0.6, zN - 2 - zb, -L / 2 + 2, (zb + zN - 2) / 2],
+      [0.6, zN - 2 - zb, L / 2 - 2, (zb + zN - 2) / 2],
+    ] as const)
+      f.box(w, 1.4, d, x, 0, z, M.offWhite);
     const tank = pbr(kit.scene, `tank-${id}`, '#e8e9e8', 0.45, 0.3);
     const band = pbr(kit.scene, `tank-band-${id}`, '#2f6f8f', 0.5, 0.3);
     const n = Math.max(1, Math.floor((L - 6) / 14));
@@ -671,10 +892,18 @@ export function buildSupport(kit: BuildingKit, s: TileRect, role: SupportRole, f
       f.cyl(dia + 0.1, 1, x, 7, z, band, { tess: 32 });
       f.cyl(1, 1.6, x, 9.5, z, M.offWhite, { top: 2, bottom: dia, tess: 32 });
     }
-    for (let k = 0; k < 3; k++) f.cyl(0.6, L - 8, 0, 1.6 + k * 0.8, zS + 5, k === 1 ? M.hvac : M.yellow, { lying: true, tess: 10 });
+    for (let k = 0; k < 3; k++)
+      f.cyl(0.6, L - 8, 0, 1.6 + k * 0.8, zS + 5, k === 1 ? M.hvac : M.yellow, { lying: true, tess: 10 });
     f.box(8, 4, 6, L / 2 - 8, 0, zS + 7, M.white);
     for (const x of [-L / 2 + 3, L / 2 - 3]) f.cyl(0.3, 6, x, 0, zS + 4.5, M.steel, { tess: 6 });
-    f.lamps(M.whiteLamp, [[-L / 2 + 3, 6.1, zS + 4.5], [L / 2 - 3, 6.1, zS + 4.5]], 0.7);
+    f.lamps(
+      M.whiteLamp,
+      [
+        [-L / 2 + 3, 6.1, zS + 4.5],
+        [L / 2 - 3, 6.1, zS + 4.5],
+      ],
+      0.7,
+    );
   } else {
     // de-icing pad: concrete with blue lines, two boom trucks, glycol tanks
     const pad = MeshBuilder.CreateGround('de-icing', { width: L - 2, height: D - 2 }, kit.scene);
@@ -684,9 +913,18 @@ export function buildSupport(kit: BuildingKit, s: TileRect, role: SupportRole, f
     pad.receiveShadows = true;
     const blue = pbr(kit.scene, `de-icing-blue-${id}`, '#7fc4ff', 0.6);
     const zb = zS + 4.6; // the front line, behind the name
-    for (const [w, d, x, z] of [[L - 4, 0.5, 0, zN - 2], [L - 4, 0.5, 0, zb], [0.5, zN - 2 - zb, -L / 2 + 2, (zb + zN - 2) / 2], [0.5, zN - 2 - zb, L / 2 - 2, (zb + zN - 2) / 2]] as const) f.box(w, 0.06, d, x, 0.3, z, blue);
+    for (const [w, d, x, z] of [
+      [L - 4, 0.5, 0, zN - 2],
+      [L - 4, 0.5, 0, zb],
+      [0.5, zN - 2 - zb, -L / 2 + 2, (zb + zN - 2) / 2],
+      [0.5, zN - 2 - zb, L / 2 - 2, (zb + zN - 2) / 2],
+    ] as const)
+      f.box(w, 0.06, d, x, 0.3, z, blue);
     const body = pbr(kit.scene, `de-ice-truck-${id}`, '#e9a320', 0.45, 0.2, true);
-    for (const [x, ry] of [[-L / 4, 0.4], [L / 4 - 4, -0.5]] as const) {
+    for (const [x, ry] of [
+      [-L / 4, 0.4],
+      [L / 4 - 4, -0.5],
+    ] as const) {
       const r = new TransformNode('de-ice-truck', kit.scene);
       r.parent = f.root;
       r.position.set(x, 0, 0);
@@ -706,7 +944,11 @@ export function buildSupport(kit: BuildingKit, s: TileRect, role: SupportRole, f
       // six wheels down to the pad (which is raised 0.3 m)
       for (const wz of [-2.6, 0, 4.9])
         for (const wx of [-1.15, 1.15]) {
-          const w = MeshBuilder.CreateCylinder('de-ice-wheel', { diameter: 0.9, height: 0.45, tessellation: 12 }, kit.scene);
+          const w = MeshBuilder.CreateCylinder(
+            'de-ice-wheel',
+            { diameter: 0.9, height: 0.45, tessellation: 12 },
+            kit.scene,
+          );
           w.parent = r;
           w.rotation.z = Math.PI / 2;
           w.position.set(wx, 0.75, wz);

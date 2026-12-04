@@ -33,12 +33,21 @@ describe('A Taxiway closed by an Incident', () => {
     const lane = taxiRoute(network, { x: 30, y: 19 }, { x: 7, y: 23 }); // the Runway connector is a dead end
     const blockedAt = lane.findIndex((t) => t.x === 7 && t.y === 21);
     const base = createSimulation({
-      layout, seed: 4, groundRadarLevel: 5,
+      layout,
+      seed: 4,
+      groundRadarLevel: 5,
       schedule: ['A', 'B', 'C'].map((id) => ({ id, type: 'A320' as const, arrivalMinute: 1200 })),
     });
     const now = base.clock.minute;
     const at = (progress: number, stoppedUntil = 0): Partial<Flight> => ({
-      phase: 'taxiIn', route: lane, routeProgress: progress, stoppedUntil, standId: null, bayId: 'B1', position: { x: 0, y: 0 }, runway: 0,
+      phase: 'taxiIn',
+      route: lane,
+      routeProgress: progress,
+      stoppedUntil,
+      standId: null,
+      bayId: 'B1',
+      position: { x: 0, y: 0 },
+      runway: 0,
     });
     const crafted: Partial<Record<string, Partial<Flight>>> = { A: at(blockedAt, now + 10), B: at(3), C: at(0) };
     let sim: Simulation = { ...base, flights: base.flights.map((f) => ({ ...f, ...crafted[f.id] }) as Flight) };
@@ -70,7 +79,11 @@ describe('Taxi routes', () => {
 
 describe('In-trail spacing', () => {
   it('lines departures up behind the hold point instead of stacking them, all through a busy Day', () => {
-    const schedule = Array.from({ length: 24 }, (_, k) => ({ id: `F${k}`, type: (k % 3 ? 'A320' : 'Q400') as 'A320' | 'Q400', arrivalMinute: 6 * 60 + k * 6 }));
+    const schedule = Array.from({ length: 24 }, (_, k) => ({
+      id: `F${k}`,
+      type: (k % 3 ? 'A320' : 'Q400') as 'A320' | 'Q400',
+      arrivalMinute: 6 * 60 + k * 6,
+    }));
     let sim: Simulation = createSimulation({ layout, schedule, seed: 3 });
     let worstHolding = 0;
     let stacked = 0;
@@ -79,9 +92,10 @@ describe('In-trail spacing', () => {
       if (sim.pendingAlert) sim = { ...sim, pendingAlert: null };
       worstHolding = Math.max(worstHolding, sim.flights.filter((f) => f.phase === 'holdShort').length);
       const still = sim.flights.filter((f) => f.position && (f.phase === 'holdShort' || f.waitingSince !== undefined));
-      for (const a of still) for (const b of still) {
-        if (a.id < b.id && Math.hypot(a.position!.x - b.position!.x, a.position!.y - b.position!.y) < 8) stacked++;
-      }
+      for (const a of still)
+        for (const b of still) {
+          if (a.id < b.id && Math.hypot(a.position!.x - b.position!.x, a.position!.y - b.position!.y) < 8) stacked++;
+        }
     }
     expect(sim.flights.filter((f) => f.phase === 'departed').length).toBeGreaterThan(10);
     expect(worstHolding).toBeLessThanOrEqual(1); // one at the hold point, the rest queue behind it
@@ -93,8 +107,21 @@ describe('Oncoming traffic', () => {
   it('never passes on the same Taxiway: one of the two takes another or waits', () => {
     const east = taxiRoute(network, { x: 16, y: 12 }, { x: 34, y: 12 });
     const west = taxiRoute(network, { x: 34, y: 12 }, { x: 16, y: 12 });
-    const base = createSimulation({ layout, seed: 4, schedule: ['A', 'B'].map((id) => ({ id, type: 'A320' as const, arrivalMinute: 1200 })) });
-    const go = (route: Tile[]): Partial<Flight> => ({ phase: 'taxiIn', route, routeProgress: 0, stoppedUntil: 0, standId: null, bayId: 'B1', position: { x: 0, y: 0 }, runway: 0 });
+    const base = createSimulation({
+      layout,
+      seed: 4,
+      schedule: ['A', 'B'].map((id) => ({ id, type: 'A320' as const, arrivalMinute: 1200 })),
+    });
+    const go = (route: Tile[]): Partial<Flight> => ({
+      phase: 'taxiIn',
+      route,
+      routeProgress: 0,
+      stoppedUntil: 0,
+      standId: null,
+      bayId: 'B1',
+      position: { x: 0, y: 0 },
+      runway: 0,
+    });
     const crafted: Partial<Record<string, Partial<Flight>>> = { A: go(east), B: go(west) };
     let sim: Simulation = { ...base, flights: base.flights.map((f) => ({ ...f, ...crafted[f.id] }) as Flight) };
     let closest = Infinity;
@@ -106,7 +133,8 @@ describe('Oncoming traffic', () => {
       const [a, b] = ['A', 'B'].map((id) => sim.flights.find((f) => f.id === id)!);
       tookOther ||= [a!, b!].some((f) => f.route.some((t) => t.y >= 18));
       waited ||= [a!, b!].some((f) => f.waitingSince !== undefined);
-      if (a!.phase === 'taxiIn' && b!.phase === 'taxiIn') closest = Math.min(closest, Math.hypot(a!.position!.x - b!.position!.x, a!.position!.y - b!.position!.y));
+      if (a!.phase === 'taxiIn' && b!.phase === 'taxiIn')
+        closest = Math.min(closest, Math.hypot(a!.position!.x - b!.position!.x, a!.position!.y - b!.position!.y));
     }
     expect(closest).toBeGreaterThanOrEqual(16);
     // one of them went round by the parallel Taxiway, or (the way round being long) waited for the other to pass
@@ -120,15 +148,35 @@ describe('A blocked Runway exit', () => {
     const access = network.runways[0]!;
     const exit = exitFor(access, false, 'medium');
     const hold = network.holdPoint;
-    let sim: Simulation = createSimulation({ layout, seed: 4, schedule: ['X', 'H', 'D'].map((id) => ({ id, type: 'A320' as const, arrivalMinute: 1200 })) });
+    let sim: Simulation = createSimulation({
+      layout,
+      seed: 4,
+      schedule: ['X', 'H', 'D'].map((id) => ({ id, type: 'A320' as const, arrivalMinute: 1200 })),
+    });
     while (sim.clock.minute < 6 * 60 + 5) sim = stepSimulation(sim);
     const now = sim.clock.minute;
     const lane = taxiRoute(network, exit, { x: 34, y: 12 });
     const crafted: Partial<Record<string, Partial<Flight>>> = {
       // stopped by an Incident right at the exit
-      X: { phase: 'taxiIn', route: lane, routeProgress: 1, stoppedUntil: now + 30, standId: null, bayId: 'B1', position: { x: 0, y: 0 }, runway: 0 },
+      X: {
+        phase: 'taxiIn',
+        route: lane,
+        routeProgress: 1,
+        stoppedUntil: now + 30,
+        standId: null,
+        bayId: 'B1',
+        position: { x: 0, y: 0 },
+        runway: 0,
+      },
       H: { phase: 'holding', phaseStart: now - 1, fuelMinutes: 40 },
-      D: { phase: 'holdShort', phaseStart: now - 1, runway: 0, route: [hold], routeProgress: 0, position: { x: 0, y: 0 } },
+      D: {
+        phase: 'holdShort',
+        phaseStart: now - 1,
+        runway: 0,
+        route: [hold],
+        routeProgress: 0,
+        position: { x: 0, y: 0 },
+      },
     };
     sim = { ...sim, flights: sim.flights.map((f) => ({ ...f, ...crafted[f.id] }) as Flight) };
     const phases: string[] = [];
@@ -151,12 +199,32 @@ describe('Departures at dusk', () => {
   it('turn round from an unlit Runway to a free Stand and stay there for the night', async () => {
     const { carryOver } = await import('./simulation');
     const hold = network.holdPoint;
-    let sim: Simulation = createSimulation({ layout, seed: 4, schedule: ['D', 'E'].map((id) => ({ id, type: 'A320' as const, arrivalMinute: 1300 })) });
+    let sim: Simulation = createSimulation({
+      layout,
+      seed: 4,
+      schedule: ['D', 'E'].map((id) => ({ id, type: 'A320' as const, arrivalMinute: 1300 })),
+    });
     sim = { ...sim, clock: { minute: 20 * 60, pendingRealMs: 0 } };
     const lane = taxiRoute(network, { x: 30, y: 19 }, hold);
     const crafted: Partial<Record<string, Partial<Flight>>> = {
-      D: { phase: 'holdShort', phaseStart: sim.clock.minute, runway: 0, route: [hold], routeProgress: 0, position: { x: 0, y: 0 }, unloaded: true },
-      E: { phase: 'taxiOut', phaseStart: sim.clock.minute, runway: 0, route: lane, routeProgress: 2, position: { x: 0, y: 0 }, unloaded: true },
+      D: {
+        phase: 'holdShort',
+        phaseStart: sim.clock.minute,
+        runway: 0,
+        route: [hold],
+        routeProgress: 0,
+        position: { x: 0, y: 0 },
+        unloaded: true,
+      },
+      E: {
+        phase: 'taxiOut',
+        phaseStart: sim.clock.minute,
+        runway: 0,
+        route: lane,
+        routeProgress: 2,
+        position: { x: 0, y: 0 },
+        unloaded: true,
+      },
     };
     sim = { ...sim, flights: sim.flights.map((f) => ({ ...f, ...crafted[f.id] }) as Flight) };
     while (sim.clock.minute < 20 * 60 + 30) {
@@ -168,7 +236,11 @@ describe('Departures at dusk', () => {
     expect(back.map((f) => f.phase).sort()).toEqual(['inBay', 'onStand']);
     expect(back.map((f) => f.standId ?? f.bayId).sort()).toEqual(['3', 'B2']);
     expect(sim.events.some((e) => e.kind === 'crash' || e.kind === 'diversion')).toBe(false);
-    expect(carryOver(sim).map((f) => f.id).sort()).toEqual(['D', 'E']); // they leave next morning
+    expect(
+      carryOver(sim)
+        .map((f) => f.id)
+        .sort(),
+    ).toEqual(['D', 'E']); // they leave next morning
   });
 });
 
@@ -176,7 +248,11 @@ describe('Stand choice', () => {
   it('puts an aircraft on the smallest free Stand that fits, and on a bigger one only when no smaller one is free', async () => {
     // the Terminal has Small Stands 1 and 2 and Medium Stand 3
     const land = (ids: string[]) => {
-      let sim: Simulation = createSimulation({ layout, seed: 5, schedule: ids.map((id, k) => ({ id, type: 'C208' as const, arrivalMinute: 6 * 60 + k * 5 })) });
+      let sim: Simulation = createSimulation({
+        layout,
+        seed: 5,
+        schedule: ids.map((id, k) => ({ id, type: 'C208' as const, arrivalMinute: 6 * 60 + k * 5 })),
+      });
       const got = new Map<string, string>();
       while (sim.clock.minute < 7 * 60) {
         sim = stepSimulation(sim);
@@ -196,9 +272,17 @@ describe('A Runway lengthened to the west', () => {
     const { createLayout } = await import('./layout');
     const { lengthened } = await import('./build');
     const r = layout.runways[0]!;
-    const longer = createLayout(layout.width, layout.height, layout.structures.map((s) => (s === r ? lengthened(r, 'start')! : s)));
+    const longer = createLayout(
+      layout.width,
+      layout.height,
+      layout.structures.map((s) => (s === r ? lengthened(r, 'start')! : s)),
+    );
     // traffic the starting airport can take (its Stands are mostly Small)
-    const schedule = Array.from({ length: 10 }, (_, k) => ({ id: `F${k}`, type: 'C208' as const, arrivalMinute: 6 * 60 + k * 8 }));
+    const schedule = Array.from({ length: 10 }, (_, k) => ({
+      id: `F${k}`,
+      type: 'C208' as const,
+      arrivalMinute: 6 * 60 + k * 8,
+    }));
     for (const seed of [1, 2, 3]) {
       // no random ATC/Pilot errors: this is about the exit logic, not luck
       let sim: Simulation = createSimulation({ layout: longer, schedule, seed, wind: { seed }, riskMultiplier: 0 });

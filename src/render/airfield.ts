@@ -4,8 +4,30 @@
  * them the landside dressing (landside.ts), grass, trees and fence (scenery.ts).
  * Everything is built in code from the tile rectangles (1 tile = 16 m).
  */
-import { Color3, Matrix, Mesh, MeshBuilder, PBRMaterial, Quaternion, StandardMaterial, TransformNode, Vector3, type Scene, type Texture } from '@babylonjs/core';
-import { runwayNames, sharesEdge, TILE_SIZE, WORLD, type AirportLayout, type Facing, type RunwayName, type Structure, type TileRect } from '../sim/layout';
+import {
+  Color3,
+  Matrix,
+  Mesh,
+  MeshBuilder,
+  PBRMaterial,
+  Quaternion,
+  StandardMaterial,
+  TransformNode,
+  Vector3,
+  type Scene,
+  type Texture,
+} from '@babylonjs/core';
+import {
+  runwayNames,
+  sharesEdge,
+  TILE_SIZE,
+  WORLD,
+  type AirportLayout,
+  type Facing,
+  type RunwayName,
+  type Structure,
+  type TileRect,
+} from '../sim/layout';
 import { holdShortLines, TAXIWAY_INSET, taxiwayEdgeLights } from '../sim/markings';
 import { pbr } from './aircraftModels';
 import { buildCargoHub, buildSupport, buildTerminal, buildTower, type BuildingKit } from './buildings';
@@ -50,7 +72,16 @@ export interface AirfieldContext {
 }
 
 /** World-space rectangle of a tile rectangle on the ground: x0…x1 east, z0…z1 (z = −y). */
-const box3 = (r: TileRect) => ({ x0: r.x * T, x1: (r.x + r.w) * T, z0: -(r.y + r.h) * T, z1: -r.y * T, cx: (r.x + r.w / 2) * T, cz: -(r.y + r.h / 2) * T, w: r.w * T, d: r.h * T });
+const box3 = (r: TileRect) => ({
+  x0: r.x * T,
+  x1: (r.x + r.w) * T,
+  z0: -(r.y + r.h) * T,
+  z1: -r.y * T,
+  cx: (r.x + r.w / 2) * T,
+  cz: -(r.y + r.h / 2) * T,
+  w: r.w * T,
+  d: r.h * T,
+});
 
 export function buildAirfield(ctx: AirfieldContext, layout: AirportLayout): Airfield {
   const { scene } = ctx;
@@ -112,11 +143,16 @@ export function buildAirfield(ctx: AirfieldContext, layout: AirportLayout): Airf
     ground.position.set(b.cx, Y.runway, b.cz);
     // the texture's length axis runs from the forward threshold (west / north) to the other end
     if (vertical) ground.rotation.y = Math.PI / 2;
-    ground.material = textured(`runway${i}`, paintRunway(scene, `runway${i}`, len, wid, name, r.surface === 'grass'), 0.82);
+    ground.material = textured(
+      `runway${i}`,
+      paintRunway(scene, `runway${i}`, len, wid, name, r.surface === 'grass'),
+      0.82,
+    );
     ground.receiveShadows = true;
     ground.isPickable = false;
     if (r.surface !== 'lit' && r.surface !== 'ils') return;
-    const along = (d: number, across: number): [number, number] => (vertical ? [b.x0 + across, b.z1 - d] : [b.x0 + d, b.z1 - across]);
+    const along = (d: number, across: number): [number, number] =>
+      vertical ? [b.x0 + across, b.z1 - d] : [b.x0 + d, b.z1 - across];
     for (let d = 4; d < len; d += 8) {
       for (const a of [-0.6, wid + 0.6]) {
         const [x, z] = along(d, a);
@@ -146,10 +182,12 @@ export function buildAirfield(ctx: AirfieldContext, layout: AirportLayout): Airf
   // ---- taxiways: one paved surface, inset half a tile from open ground, with rounded inside corners
   const taxi = layout.structures.filter((s) => s.kind === 'taxiway');
   const paved = new Set<string>();
-  for (const s of taxi) for (let x = s.x; x < s.x + s.w; x++) for (let y = s.y; y < s.y + s.h; y++) paved.add(`${x},${y}`);
+  for (const s of taxi)
+    for (let x = s.x; x < s.x + s.w; x++) for (let y = s.y; y < s.y + s.h; y++) paved.add(`${x},${y}`);
   const others = new Set<string>();
   for (const s of layout.structures) {
-    if (s.kind === 'runway' || s.kind === 'stand' || s.kind === 'holdingBay') for (let x = s.x; x < s.x + s.w; x++) for (let y = s.y; y < s.y + s.h; y++) others.add(`${x},${y}`);
+    if (s.kind === 'runway' || s.kind === 'stand' || s.kind === 'holdingBay')
+      for (let x = s.x; x < s.x + s.w; x++) for (let y = s.y; y < s.y + s.h; y++) others.add(`${x},${y}`);
   }
   const open = (x: number, y: number) => !paved.has(`${x},${y}`) && !others.has(`${x},${y}`);
   // Taxiways are paved in the same concrete as the aprons and Stands: per tile, inset half a tile along sides that face
@@ -201,7 +239,12 @@ export function buildAirfield(ctx: AirfieldContext, layout: AirportLayout): Airf
     const ring = pts.map(([x, y]) => vert(x, y));
     for (let i = 0; i < ring.length; i++) taxiPaving.idx.push(centre, ring[i]!, ring[(i + 1) % ring.length]!);
     // fillet in every inside corner (both neighbours paved, the diagonal open), tangent to both inset edges
-    for (const [dx, dy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
+    for (const [dx, dy] of [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ] as const) {
       if (open(tx + dx, ty) || open(tx, ty + dy) || !open(tx + dx, ty + dy)) continue;
       const cx = (dx > 0 ? (tx + 1) * T : tx * T) - dx * I;
       const cy = (dy > 0 ? (ty + 1) * T : ty * T) - dy * I;
@@ -230,7 +273,17 @@ export function buildAirfield(ctx: AirfieldContext, layout: AirportLayout): Airf
       const start = ((across ? h.x : h.y) + TAXIWAY_INSET) * T;
       for (let p = 0; p < len; p += i >= 2 ? 2.4 : len) {
         const seg = i >= 2 ? 1.4 : len;
-        holdBars.push(across ? [[start + p, -at], [start + p + seg, -at]] : [[at, -(start + p)], [at, -(start + p + seg)]]);
+        holdBars.push(
+          across
+            ? [
+                [start + p, -at],
+                [start + p + seg, -at],
+              ]
+            : [
+                [at, -(start + p)],
+                [at, -(start + p + seg)],
+              ],
+        );
       }
     });
     const sw = 1.6 + h.sign.length * 1.45;
@@ -243,26 +296,38 @@ export function buildAirfield(ctx: AirfieldContext, layout: AirportLayout): Airf
     decal(scene, h.sign, sx + sw / 2, sy + 1.7, sw, 3.4, 0.95, '#f2f2f2', null);
   }
   groundLines(scene, 'hold-short', holdBars, 0.5, Y.taxi + Y.paint).material = yellow;
-  lightBoxes('taxi-edge', '#3d7bff', taxiwayEdgeLights(layout).map((l) => [l.x * T, 0.35, -l.y * T] as Place), 0.5);
+  lightBoxes(
+    'taxi-edge',
+    '#3d7bff',
+    taxiwayEdgeLights(layout).map((l) => [l.x * T, 0.35, -l.y * T] as Place),
+    0.5,
+  );
 
   // ---- stands and holding bays
-  const concrete = textured('concrete', canvasTexture(scene, 'concrete', 512, 512, (g, W, H) => {
-    g.fillStyle = '#a2a39e';
-    g.fillRect(0, 0, W, H);
-    speckle(g, W, H, 20000, 0.12, 1.5, 9);
-    blots(g, W, H, 16, 0.06, 26, 3);
-    g.strokeStyle = 'rgba(40,40,40,0.3)';
-    for (let i = 0; i <= W; i += 128) {
-      g.beginPath();
-      g.moveTo(i, 0);
-      g.lineTo(i, H);
-      g.moveTo(0, i);
-      g.lineTo(W, i);
-      g.stroke();
-    }
-  }));
+  const concrete = textured(
+    'concrete',
+    canvasTexture(scene, 'concrete', 512, 512, (g, W, H) => {
+      g.fillStyle = '#a2a39e';
+      g.fillRect(0, 0, W, H);
+      speckle(g, W, H, 20000, 0.12, 1.5, 9);
+      blots(g, W, H, 16, 0.06, 26, 3);
+      g.strokeStyle = 'rgba(40,40,40,0.3)';
+      for (let i = 0; i <= W; i += 128) {
+        g.beginPath();
+        g.moveTo(i, 0);
+        g.lineTo(i, H);
+        g.moveTo(0, i);
+        g.lineTo(W, i);
+        g.stroke();
+      }
+    }),
+  );
   if (taxiPaving.idx.length) {
-    const taxiMesh = orient(meshFrom(scene, 'taxiways', taxiPaving.pos, taxiPaving.idx, taxiPaving.uv), (x, _y, z) => [x, Y.taxi - 1, z]);
+    const taxiMesh = orient(meshFrom(scene, 'taxiways', taxiPaving.pos, taxiPaving.idx, taxiPaving.uv), (x, _y, z) => [
+      x,
+      Y.taxi - 1,
+      z,
+    ]);
     taxiMesh.material = concrete;
     taxiMesh.receiveShadows = true;
     taxiMesh.isPickable = false;
@@ -272,7 +337,9 @@ export function buildAirfield(ctx: AirfieldContext, layout: AirportLayout): Airf
   const padUv: number[] = [];
   const yellowLines: Array<Array<[number, number]>> = [];
   const redDashes: Array<Array<[number, number]>> = [];
-  const spots = layout.structures.filter((s): s is Extract<Structure, { kind: 'stand' | 'holdingBay' }> => s.kind === 'stand' || s.kind === 'holdingBay');
+  const spots = layout.structures.filter(
+    (s): s is Extract<Structure, { kind: 'stand' | 'holdingBay' }> => s.kind === 'stand' || s.kind === 'holdingBay',
+  );
   for (const s of spots) {
     const b = box3(s);
     const i = pads.length / 3;
@@ -291,7 +358,10 @@ export function buildAirfield(ctx: AirfieldContext, layout: AirportLayout): Airf
       const e = f.p(c, lane - 6);
       for (let k = 0; k <= 8; k++) {
         const t = k / 8;
-        curve.push([(1 - t) ** 2 * a[0] + 2 * t * (1 - t) * m[0] + t * t * e[0], (1 - t) ** 2 * a[1] + 2 * t * (1 - t) * m[1] + t * t * e[1]]);
+        curve.push([
+          (1 - t) ** 2 * a[0] + 2 * t * (1 - t) * m[0] + t * t * e[0],
+          (1 - t) ** 2 * a[1] + 2 * t * (1 - t) * m[1] + t * t * e[1],
+        ]);
       }
       yellowLines.push(curve);
     }
@@ -303,7 +373,10 @@ export function buildAirfield(ctx: AirfieldContext, layout: AirportLayout): Airf
         for (let q = 0; q < len; q += 2.2) {
           const t0 = q / len;
           const t1 = Math.min(1, (q + 1.2) / len);
-          redDashes.push([f.p(u0 + (u1 - u0) * t0, v0 + (v1 - v0) * t0), f.p(u0 + (u1 - u0) * t1, v0 + (v1 - v0) * t1)]);
+          redDashes.push([
+            f.p(u0 + (u1 - u0) * t0, v0 + (v1 - v0) * t0),
+            f.p(u0 + (u1 - u0) * t1, v0 + (v1 - v0) * t1),
+          ]);
         }
       };
       dash(ou, ov, ou + ow, ov);
@@ -312,7 +385,16 @@ export function buildAirfield(ctx: AirfieldContext, layout: AirportLayout): Airf
       dash(ou, ov, ou, ov + oh);
       // jet bridge from the Terminal to Contact Stands
       if (layout.structures.some((o) => o.kind === 'terminal' && sharesEdge(o, s))) {
-        bridges.set(s.id, jetBridge(scene, s, ctx.caster, { bridge: bridgeMat, metal: metalMat, dark: darkMat, glass: bridgeGlass, bellows: bellowsMat }));
+        bridges.set(
+          s.id,
+          jetBridge(scene, s, ctx.caster, {
+            bridge: bridgeMat,
+            metal: metalMat,
+            dark: darkMat,
+            glass: bridgeGlass,
+            bellows: bellowsMat,
+          }),
+        );
       }
     } else {
       const corners = [f.p(1, 1), f.p(f.across - 1, 1), f.p(f.across - 1, f.depth - 1), f.p(1, f.depth - 1)];
@@ -340,7 +422,8 @@ export function buildAirfield(ctx: AirfieldContext, layout: AirportLayout): Airf
     lamp: lightMat,
     floods,
     noFloods: [],
-    label: (text, x, y, w, h, height, colour, yaw) => void decal(scene, text, x, y, w, h, height, colour, null, true, yaw),
+    label: (text, x, y, w, h, height, colour, yaw) =>
+      void decal(scene, text, x, y, w, h, height, colour, null, true, yaw),
   };
   for (const s of layout.structures) {
     if (s.kind === 'terminal') buildTerminal(kit, s, airsideOf(s, layout));
@@ -353,9 +436,18 @@ export function buildAirfield(ctx: AirfieldContext, layout: AirportLayout): Airf
   if (floods.length) {
     const steel = pbr(scene, 'flood-steel', '#9ea3a8', 0.55, 0.15);
     const housing = pbr(scene, 'flood-housing', '#3a3e44', 0.5, 0.1);
-    const mast = MeshBuilder.CreateCylinder('flood-mast', { height: 1, diameterTop: 0.3, diameterBottom: 0.6, tessellation: 10 }, scene);
+    const mast = MeshBuilder.CreateCylinder(
+      'flood-mast',
+      { height: 1, diameterTop: 0.3, diameterBottom: 0.6, tessellation: 10 },
+      scene,
+    );
     mast.material = steel;
-    ctx.caster(thinInstances(mast, floods.map((p) => [p.x, p.y / 2, p.z, 1, p.y, 1] as Place)));
+    ctx.caster(
+      thinInstances(
+        mast,
+        floods.map((p) => [p.x, p.y / 2, p.z, 1, p.y, 1] as Place),
+      ),
+    );
     const frames: Matrix[] = [];
     const platforms: Matrix[] = [];
     const boxesOut: Matrix[] = [];
@@ -364,18 +456,30 @@ export function buildAirfield(ctx: AirfieldContext, layout: AirportLayout): Airf
     const TILT = 0.5;
     for (const p of floods) {
       // the head faces the airside of the nearest Terminal or Cargo Hub
-      const near = halls.reduce<{ s: TileRect | null; d: number }>((best, s) => {
-        const b = box3(s);
-        const d = Math.hypot(b.cx - p.x, b.cz - p.z);
-        return d < best.d ? { s, d } : best;
-      }, { s: null, d: Infinity }).s;
+      const near = halls.reduce<{ s: TileRect | null; d: number }>(
+        (best, s) => {
+          const b = box3(s);
+          const d = Math.hypot(b.cx - p.x, b.cz - p.z);
+          return d < best.d ? { s, d } : best;
+        },
+        { s: null, d: Infinity },
+      ).s;
       const side = near ? airsideOf(near, layout) : 'south';
       const [dx, dz] = { south: [0, -1], north: [0, 1], east: [1, 0], west: [-1, 0] }[side] as [number, number];
       const yaw = Math.atan2(dx, dz);
       const at = (along: number, up: number, out: number, sx: number, sy: number, sz: number, pitch = 0) =>
-        Matrix.Compose(new Vector3(sx, sy, sz), Quaternion.RotationYawPitchRoll(yaw, pitch, 0), new Vector3(p.x + dz * along + dx * out, p.y + up, p.z - dx * along + dz * out));
+        Matrix.Compose(
+          new Vector3(sx, sy, sz),
+          Quaternion.RotationYawPitchRoll(yaw, pitch, 0),
+          new Vector3(p.x + dz * along + dx * out, p.y + up, p.z - dx * along + dz * out),
+        );
       platforms.push(at(0, -0.9, 0.2, 3.6, 0.12, 1.4));
-      frames.push(at(0, 0.3, 0.1, 3.4, 0.14, 0.14), at(0, -0.6, 0.1, 3.4, 0.14, 0.14), at(-1.65, -0.15, 0.1, 0.14, 1.0, 0.14), at(1.65, -0.15, 0.1, 0.14, 1.0, 0.14));
+      frames.push(
+        at(0, 0.3, 0.1, 3.4, 0.14, 0.14),
+        at(0, -0.6, 0.1, 3.4, 0.14, 0.14),
+        at(-1.65, -0.15, 0.1, 0.14, 1.0, 0.14),
+        at(1.65, -0.15, 0.1, 0.14, 1.0, 0.14),
+      );
       for (const row of [0.2, -0.5]) {
         for (const col of [-1.2, -0.4, 0.4, 1.2]) {
           boxesOut.push(at(col, row, 0.35, 0.7, 0.6, 0.35, TILT));
@@ -402,9 +506,10 @@ export function buildAirfield(ctx: AirfieldContext, layout: AirportLayout): Airf
   const margin = 40 * T;
   const world = box3({ x: WORLD.x0, y: WORLD.y0, w: WORLD.width, h: WORLD.height });
   const ground: Area = { x0: world.x0 - margin, x1: world.x1 + margin, z0: world.z0 - margin, z1: world.z1 + margin };
-  const land: Landside = ctx.dressing === false
-    ? { areas: [], roads: [], lamps: [], trees: [] }
-    : buildLandside(scene, ctx.caster, layout, (s) => airsideOf(s, layout), concrete, ground);
+  const land: Landside =
+    ctx.dressing === false
+      ? { areas: [], roads: [], lamps: [], trees: [] }
+      : buildLandside(scene, ctx.caster, layout, (s) => airsideOf(s, layout), concrete, ground);
   lightBoxes('street-lamp', '#ffd59a', [...land.lamps], 1, 0.05);
   const xs = layout.structures.flatMap((s) => [s.x * T, (s.x + s.w) * T]);
   const zs = layout.structures.flatMap((s) => [-s.y * T, -(s.y + s.h) * T]);
@@ -416,8 +521,11 @@ export function buildAirfield(ctx: AirfieldContext, layout: AirportLayout): Airf
   };
   const fields = fieldGrid(ground);
   buildGrass(scene, ground, fence, fields);
-  const onRoad = (x: number, z: number, pad: number) => land.roads.some((a) => x > a.x0 - pad && x < a.x1 + pad && z > a.z0 - pad && z < a.z1 + pad);
-  const clear = (x: number, z: number, rad: number) => (x > fence.x0 - rad - 4 && x < fence.x1 + rad + 4 && z > fence.z0 - rad - 4 && z < fence.z1 + rad + 4) || onRoad(x, z, rad + 2);
+  const onRoad = (x: number, z: number, pad: number) =>
+    land.roads.some((a) => x > a.x0 - pad && x < a.x1 + pad && z > a.z0 - pad && z < a.z1 + pad);
+  const clear = (x: number, z: number, rad: number) =>
+    (x > fence.x0 - rad - 4 && x < fence.x1 + rad + 4 && z > fence.z0 - rad - 4 && z < fence.z1 + rad + 4) ||
+    onRoad(x, z, rad + 2);
   const middle = [(fence.x0 + fence.x1) / 2, (fence.z0 + fence.z1) / 2] as const;
   buildTrees(scene, ctx.caster, [...plantCountryside(ground, fields, middle, clear), ...land.trees]);
   {
@@ -435,14 +543,18 @@ export function buildAirfield(ctx: AirfieldContext, layout: AirportLayout): Airf
   return { lights, litGlass, floods, bridges };
 }
 
-
 /**
  * A jet bridge on a Contact Stand: a rotunda on a column by the Terminal (on the left of an aircraft parked nose-in)
  * with a service stair down to the apron, two telescoping tunnel sections with a window strip (the outer one a little
  * larger), a drive bogie on two legs under the outer section, ribbed bellows and a cab with a canopy. At rest it points
  * out along the Stand, angled away; docked, the canopy meets the door. Sizes in world units (2 m each).
  */
-function jetBridge(scene: Scene, s: TileRect & { facing?: Facing }, caster: (m: Mesh) => void, mat: { bridge: PBRMaterial; metal: PBRMaterial; dark: PBRMaterial; glass: PBRMaterial; bellows: PBRMaterial }): JetBridge {
+function jetBridge(
+  scene: Scene,
+  s: TileRect & { facing?: Facing },
+  caster: (m: Mesh) => void,
+  mat: { bridge: PBRMaterial; metal: PBRMaterial; dark: PBRMaterial; glass: PBRMaterial; bellows: PBRMaterial },
+): JetBridge {
   // directions in sim coordinates (x east, y south): `back` from the open side to the Terminal, `left` of a parked aircraft
   const open = { south: [0, 1], north: [0, -1], east: [1, 0], west: [-1, 0] }[s.facing ?? 'south'] as [number, number];
   const back: [number, number] = [-open[0], -open[1]];
@@ -466,8 +578,10 @@ function jetBridge(scene: Scene, s: TileRect & { facing?: Facing }, caster: (m: 
     if (parent) m.parent = parent;
     return m;
   };
-  const box = (w: number, h: number, d: number, material: PBRMaterial, parent?: TransformNode | Mesh) => make(MeshBuilder.CreateBox('jet-bridge', { width: w, height: h, depth: d }, scene), material, parent);
-  const cyl = (dia: number, h: number, material: PBRMaterial, tess = 16) => make(MeshBuilder.CreateCylinder('jet-bridge', { diameter: dia, height: h, tessellation: tess }, scene), material);
+  const box = (w: number, h: number, d: number, material: PBRMaterial, parent?: TransformNode | Mesh) =>
+    make(MeshBuilder.CreateBox('jet-bridge', { width: w, height: h, depth: d }, scene), material, parent);
+  const cyl = (dia: number, h: number, material: PBRMaterial, tess = 16) =>
+    make(MeshBuilder.CreateCylinder('jet-bridge', { diameter: dia, height: h, tessellation: tess }, scene), material);
   /** Merges parts built in place into one mesh per material. */
   const merge = (parts: Mesh[], name: string) => {
     const byMat = new Map<PBRMaterial, Mesh[]>();
@@ -501,7 +615,10 @@ function jetBridge(scene: Scene, s: TileRect & { facing?: Facing }, caster: (m: 
   landing.position.set(0.45, top - 0.04, 0);
   const flight = Math.hypot(run, top);
   const tilt = -Math.atan2(top, run);
-  for (const [z, w] of [[-0.28, 0.06], [0.28, 0.06]] as const) {
+  for (const [z, w] of [
+    [-0.28, 0.06],
+    [0.28, 0.06],
+  ] as const) {
     const stringer = box(flight, 0.12, w, mat.metal, stair);
     stringer.position.set(0.9 + run / 2, top / 2, z);
     stringer.rotation.z = tilt;
@@ -561,7 +678,11 @@ function jetBridge(scene: Scene, s: TileRect & { facing?: Facing }, caster: (m: 
   const beam = box(1.4, 0.2, 0.4, mat.metal, bogie);
   beam.position.y = 0.77;
   const legs = [-0.5, 0.5].map((x) => {
-    const l = make(MeshBuilder.CreateCylinder('jet-bridge-leg', { height: 1, diameter: 0.26, tessellation: 8 }, scene), mat.metal, bogie);
+    const l = make(
+      MeshBuilder.CreateCylinder('jet-bridge-leg', { height: 1, diameter: 0.26, tessellation: 8 }, scene),
+      mat.metal,
+      bogie,
+    );
     l.position.x = x;
     return l;
   });
@@ -646,10 +767,14 @@ function frame(s: TileRect & { facing?: Facing }) {
   const depth = facing === 'south' || facing === 'north' ? h : w;
   const p = (u: number, v: number): [number, number] => {
     switch (facing) {
-      case 'north': return [x + w - u, -(y + h - v)];
-      case 'east': return [x + v, -(y + u)];
-      case 'west': return [x + w - v, -(y + u)];
-      default: return [x + u, -(y + v)];
+      case 'north':
+        return [x + w - u, -(y + h - v)];
+      case 'east':
+        return [x + v, -(y + u)];
+      case 'west':
+        return [x + w - v, -(y + u)];
+      default:
+        return [x + u, -(y + v)];
     }
   };
   return { across, depth, p };
@@ -663,99 +788,128 @@ function paintRunway(scene: Scene, name: string, len: number, wid: number, n: Ru
   const kz = H / wid;
   const PX = (d: number) => d * kx;
   const PZ = (a: number) => (1 - a / wid) * H;
-  return canvasTexture(scene, name, W, H, (g) => {
-    const bar = (d: number, a: number, l: number, w: number, colour: string) => {
-      g.fillStyle = colour;
-      g.fillRect(PX(d), PZ(a + w), l * kx, w * kz);
-    };
-    const designator = (text: string, d: number, rot: number, size: number, colour: string) => {
-      g.save();
-      g.translate(PX(d), PZ(wid / 2));
-      g.rotate(rot);
-      g.scale(kz, kx);
-      g.font = `bold ${size}px Arial`;
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.fillStyle = colour;
-      const lines = text.length > 2 ? [text.slice(0, 2), text.slice(2)] : [text];
-      lines.forEach((l, i) => g.fillText(l, 0, (i - (lines.length - 1) / 2) * size * 1.05));
-      g.restore();
-    };
-    if (grass) {
-      g.fillStyle = '#4f7f3f';
+  return canvasTexture(
+    scene,
+    name,
+    W,
+    H,
+    (g) => {
+      const bar = (d: number, a: number, l: number, w: number, colour: string) => {
+        g.fillStyle = colour;
+        g.fillRect(PX(d), PZ(a + w), l * kx, w * kz);
+      };
+      const designator = (text: string, d: number, rot: number, size: number, colour: string) => {
+        g.save();
+        g.translate(PX(d), PZ(wid / 2));
+        g.rotate(rot);
+        g.scale(kz, kx);
+        g.font = `bold ${size}px Arial`;
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillStyle = colour;
+        const lines = text.length > 2 ? [text.slice(0, 2), text.slice(2)] : [text];
+        lines.forEach((l, i) => g.fillText(l, 0, (i - (lines.length - 1) / 2) * size * 1.05));
+        g.restore();
+      };
+      if (grass) {
+        g.fillStyle = '#4f7f3f';
+        g.fillRect(0, 0, W, H);
+        for (let d = 0; d < len; d += 12) bar(d, 0, 6, wid, 'rgba(255,255,255,0.07)');
+        speckle(g, W, H, 30000, 0.15, 2, 3);
+        for (let d = 4; d < len - 2; d += 16) {
+          bar(d, 0.3, 2.4, 1, '#f2f2ea');
+          bar(d, wid - 1.3, 2.4, 1, '#f2f2ea');
+        }
+        for (let c = 2; c < wid - 1; c += 6) {
+          bar(2, c, 1.2, 2, '#f2f2ea');
+          bar(len - 3.2, c, 1.2, 2, '#f2f2ea');
+        }
+        designator(n.forward, 12, Math.PI / 2, 4, '#f2f2ea');
+        designator(n.reverse, len - 12, -Math.PI / 2, 4, '#f2f2ea');
+        return;
+      }
+      g.fillStyle = '#3a3c3f';
       g.fillRect(0, 0, W, H);
-      for (let d = 0; d < len; d += 12) bar(d, 0, 6, wid, 'rgba(255,255,255,0.07)');
-      speckle(g, W, H, 30000, 0.15, 2, 3);
-      for (let d = 4; d < len - 2; d += 16) {
-        bar(d, 0.3, 2.4, 1, '#f2f2ea');
-        bar(d, wid - 1.3, 2.4, 1, '#f2f2ea');
+      speckle(g, W, H, 50000, 0.22, 1.5, 2);
+      blots(g, W, H, 100, 0.06, 20, 4);
+      const r = rng(3);
+      for (const [a, b] of [
+        [10, 70],
+        [len - 70, len - 10],
+      ] as const) {
+        for (let i = 0; i < 700; i++) {
+          g.fillStyle = `rgba(10,10,10,${0.08 + r() * 0.12})`;
+          g.fillRect(PX(a + r() * (b - a)), PZ(wid / 2 + (r() - 0.5) * 8), (1 + r() * 6) * kx, Math.max(1, 0.25 * kz));
+        }
       }
-      for (let c = 2; c < wid - 1; c += 6) {
-        bar(2, c, 1.2, 2, '#f2f2ea');
-        bar(len - 3.2, c, 1.2, 2, '#f2f2ea');
+      const mark = '#efefea';
+      bar(0, 0.5, len, 0.4, mark);
+      bar(0, wid - 0.9, len, 0.4, mark);
+      for (let d = 22; d < len - 22; d += 13) bar(d, wid / 2 - 0.4, 7.5, 0.8, mark);
+      for (let k = 0; k < 8; k++) {
+        const a = 2 + k * ((wid - 4) / 8);
+        bar(1.5, a, 7, 1.4, mark);
+        bar(len - 8.5, a, 7, 1.4, mark);
       }
-      designator(n.forward, 12, Math.PI / 2, 4, '#f2f2ea');
-      designator(n.reverse, len - 12, -Math.PI / 2, 4, '#f2f2ea');
-      return;
-    }
-    g.fillStyle = '#3a3c3f';
-    g.fillRect(0, 0, W, H);
-    speckle(g, W, H, 50000, 0.22, 1.5, 2);
-    blots(g, W, H, 100, 0.06, 20, 4);
-    const r = rng(3);
-    for (const [a, b] of [[10, 70], [len - 70, len - 10]] as const) {
-      for (let i = 0; i < 700; i++) {
-        g.fillStyle = `rgba(10,10,10,${0.08 + r() * 0.12})`;
-        g.fillRect(PX(a + r() * (b - a)), PZ(wid / 2 + (r() - 0.5) * 8), (1 + r() * 6) * kx, Math.max(1, 0.25 * kz));
+      const aim = Math.min(48, len * 0.2);
+      for (const d of [aim, len - aim - 9]) {
+        bar(d, wid * 0.22, 9, 2.2, mark);
+        bar(d, wid * 0.78 - 2.2, 9, 2.2, mark);
       }
-    }
-    const mark = '#efefea';
-    bar(0, 0.5, len, 0.4, mark);
-    bar(0, wid - 0.9, len, 0.4, mark);
-    for (let d = 22; d < len - 22; d += 13) bar(d, wid / 2 - 0.4, 7.5, 0.8, mark);
-    for (let k = 0; k < 8; k++) {
-      const a = 2 + k * ((wid - 4) / 8);
-      bar(1.5, a, 7, 1.4, mark);
-      bar(len - 8.5, a, 7, 1.4, mark);
-    }
-    const aim = Math.min(48, len * 0.2);
-    for (const d of [aim, len - aim - 9]) {
-      bar(d, wid * 0.22, 9, 2.2, mark);
-      bar(d, wid * 0.78 - 2.2, 9, 2.2, mark);
-    }
-    designator(n.forward, 14, Math.PI / 2, 5, mark);
-    designator(n.reverse, len - 14, -Math.PI / 2, 5, mark);
-  }, { clamp: true });
+      designator(n.forward, 14, Math.PI / 2, 5, mark);
+      designator(n.reverse, len - 14, -Math.PI / 2, 5, mark);
+    },
+    { clamp: true },
+  );
 }
 
 /**
  * Text painted flat on the ground or a roof (world units), optionally on a plate; `yaw` turns it about its centre.
  * Stand numbers use the UI's monospace font; building names (`name`) spaced sans-serif capitals.
  */
-function decal(scene: Scene, text: string, x: number, y: number, w: number, h: number, height: number, colour: string, plate: string | null, name = false, yaw = 0): Mesh {
+function decal(
+  scene: Scene,
+  text: string,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  height: number,
+  colour: string,
+  plate: string | null,
+  name = false,
+  yaw = 0,
+): Mesh {
   const W = name ? 1024 : 256;
   const H = Math.max(32, Math.round((W * h) / w / 8) * 8);
-  const tex = canvasTexture(scene, `decal-${text}`, W, H, (g) => {
-    g.clearRect(0, 0, W, H);
-    if (plate) {
-      g.fillStyle = plate;
-      g.fillRect(0, 0, W, H);
-    }
-    if (name) {
-      paintName(g, text, W, H, colour);
-      return;
-    }
-    g.fillStyle = colour;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    let size = H * 0.78;
-    g.font = `700 ${size}px "JetBrains Mono", monospace`;
-    while (g.measureText(text).width > W * 0.92 && size > 6) {
-      size -= 2;
+  const tex = canvasTexture(
+    scene,
+    `decal-${text}`,
+    W,
+    H,
+    (g) => {
+      g.clearRect(0, 0, W, H);
+      if (plate) {
+        g.fillStyle = plate;
+        g.fillRect(0, 0, W, H);
+      }
+      if (name) {
+        paintName(g, text, W, H, colour);
+        return;
+      }
+      g.fillStyle = colour;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      let size = H * 0.78;
       g.font = `700 ${size}px "JetBrains Mono", monospace`;
-    }
-    g.fillText(text, W / 2, H / 2 + 1);
-  }, { clamp: true, alpha: !plate });
+      while (g.measureText(text).width > W * 0.92 && size > 6) {
+        size -= 2;
+        g.font = `700 ${size}px "JetBrains Mono", monospace`;
+      }
+      g.fillText(text, W / 2, H / 2 + 1);
+    },
+    { clamp: true, alpha: !plate },
+  );
   const mat = new StandardMaterial(`decal-${text}`, scene);
   mat.diffuseTexture = tex;
   mat.useAlphaFromDiffuseTexture = !plate;
@@ -770,9 +924,3 @@ function decal(scene: Scene, text: string, x: number, y: number, w: number, h: n
   m.isPickable = false;
   return m;
 }
-
-
-
-
-
-

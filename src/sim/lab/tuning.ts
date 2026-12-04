@@ -10,7 +10,17 @@ import { SCORE, UPKEEP } from '../run';
 import { SCHEDULE_RULES } from '../schedule';
 import { ATC, SAFETY, TIMINGS } from '../simulation';
 
-export const TABLES: Record<string, object> = { AIRCRAFT_TYPES, BUILD_COSTS, PRICES, UPKEEP, SCORE, SCHEDULE_RULES, ATC, SAFETY, TIMINGS };
+export const TABLES: Record<string, object> = {
+  AIRCRAFT_TYPES,
+  BUILD_COSTS,
+  PRICES,
+  UPKEEP,
+  SCORE,
+  SCHEDULE_RULES,
+  ATC,
+  SAFETY,
+  TIMINGS,
+};
 
 /** Path → new value. A number value on a path that holds a number replaces it. */
 export type Overrides = Readonly<Record<string, number>>;

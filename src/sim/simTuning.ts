@@ -98,7 +98,12 @@ export const ACTION_IDS = Object.keys(ACTIONS) as ActionId[];
 export const ACTION_EFFECTS = { rushTurnaroundFactor: 0.5 } as const;
 
 /** Radar levels that unlock the automatic pauses. */
-export const ALERTS = { atcEmergencyRadar: 3, pilotEmergencyRadar: 4, secondRollBase: 0.5, secondRollPerTraining: 0.1 } as const;
+export const ALERTS = {
+  atcEmergencyRadar: 3,
+  pilotEmergencyRadar: 4,
+  secondRollBase: 0.5,
+  secondRollPerTraining: 0.1,
+} as const;
 
 /** Chance the Emergency Alert's second roll avoids the Crash. */
 export function secondRollChance(controllerTrainingLevel: number): number {
@@ -106,7 +111,12 @@ export function secondRollChance(controllerTrainingLevel: number): number {
 }
 
 /** Events that pause the Day with an info pop-up when pauseOnEvents is on. */
-export const PAUSING_EVENTS: ReadonlySet<SimEvent['kind']> = new Set(['incident', 'taxiIncident', 'crash', 'diversion']);
+export const PAUSING_EVENTS: ReadonlySet<SimEvent['kind']> = new Set([
+  'incident',
+  'taxiIncident',
+  'crash',
+  'diversion',
+]);
 
 export type LandingOutcome = 'goAround' | 'incident' | 'crash';
 
@@ -121,14 +131,24 @@ export function landingOutcome(roll: number): LandingOutcome {
 /** What an error at takeoff becomes, for a uniform roll in [0, 1). */
 export function takeoffOutcome(roll: number): TakeoffOutcome {
   const o = SAFETY.takeoffOutcomes;
-  return roll < o.rejectedTakeoff ? 'rejectedTakeoff' : roll < o.rejectedTakeoff + o.incident - 1e-12 ? 'incident' : 'crash';
+  return roll < o.rejectedTakeoff
+    ? 'rejectedTakeoff'
+    : roll < o.rejectedTakeoff + o.incident - 1e-12
+      ? 'incident'
+      : 'crash';
 }
 
 /**
  * Minutes an Incident or Crash blocks its Runway or Taxiway before Fire & Rescue: by Size Class, times 0.7–1.3 from
  * the event itself (seed, flight, minute), so it draws nothing from the Day's random rolls.
  */
-export function blockageMinutes(kind: keyof typeof SAFETY.blockMinutes, size: SizeClass, seed: number, flightId: string, minute: number): number {
+export function blockageMinutes(
+  kind: keyof typeof SAFETY.blockMinutes,
+  size: SizeClass,
+  seed: number,
+  flightId: string,
+  minute: number,
+): number {
   let h = 0;
   for (let i = 0; i < flightId.length; i++) h = Math.imul(h ^ flightId.charCodeAt(i), 16777619) >>> 0;
   const u = mixSeed(seed, h, Math.round(minute * 4), kind.length) / 2 ** 32;
@@ -145,7 +165,10 @@ export function taxiIncidentChance(taxiing: number, groundRadarLevel: number): n
  * Runway Separation in minutes: how long a landing or takeoff occupies the Runway.
  * Linear in (Radar + Controller Training − 2), from Level 1 + 1 to Level 5 + 5.
  */
-export function runwaySeparation(radarLevel: number, controllerTrainingLevel: number): { landing: number; takeoff: number } {
+export function runwaySeparation(
+  radarLevel: number,
+  controllerTrainingLevel: number,
+): { landing: number; takeoff: number } {
   const span = 2 * (ATC.maxModuleLevel - 1);
   const t = Math.min(1, Math.max(0, (radarLevel + controllerTrainingLevel - 2) / span));
   const lerp = ([a, b]: readonly [number, number]) => a + (b - a) * t;

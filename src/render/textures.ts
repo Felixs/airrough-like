@@ -24,7 +24,14 @@ export interface TextureOptions {
 }
 
 /** A texture painted with the 2D canvas API. */
-export function canvasTexture(scene: Scene, name: string, width: number, height: number, paint: Paint, o: TextureOptions = {}): DynamicTexture {
+export function canvasTexture(
+  scene: Scene,
+  name: string,
+  width: number,
+  height: number,
+  paint: Paint,
+  o: TextureOptions = {},
+): DynamicTexture {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -42,7 +49,15 @@ export function canvasTexture(scene: Scene, name: string, width: number, height:
 }
 
 /** Fine dark and light grain. */
-export function speckle(g: CanvasRenderingContext2D, w: number, h: number, n: number, alpha: number, size: number, seed: number): void {
+export function speckle(
+  g: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  n: number,
+  alpha: number,
+  size: number,
+  seed: number,
+): void {
   const r = rng(seed);
   for (let i = 0; i < n; i++) {
     const dark = r() < 0.5;
@@ -53,7 +68,15 @@ export function speckle(g: CanvasRenderingContext2D, w: number, h: number, n: nu
 }
 
 /** Soft dark stains. */
-export function blots(g: CanvasRenderingContext2D, w: number, h: number, n: number, alpha: number, radius: number, seed: number): void {
+export function blots(
+  g: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  n: number,
+  alpha: number,
+  radius: number,
+  seed: number,
+): void {
   const r = rng(seed);
   for (let i = 0; i < n; i++) {
     g.fillStyle = `rgba(0,0,0,${alpha * r()})`;

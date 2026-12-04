@@ -1,7 +1,24 @@
-import { Color3, MeshBuilder, StandardMaterial, TransformNode, Vector3, type InstancedMesh, type Mesh, type Scene } from '@babylonjs/core';
+import {
+  Color3,
+  MeshBuilder,
+  StandardMaterial,
+  TransformNode,
+  Vector3,
+  type InstancedMesh,
+  type Mesh,
+  type Scene,
+} from '@babylonjs/core';
 import type { AircraftTypeId } from '../sim/aircraft';
 import type { Flight } from '../sim/simulation';
-import { aircraftMaterials, buildMaster, CARGO_LIVERY, frontDoor, MODELS, type AircraftMaterials, type Master } from './aircraftModels';
+import {
+  aircraftMaterials,
+  buildMaster,
+  CARGO_LIVERY,
+  frontDoor,
+  MODELS,
+  type AircraftMaterials,
+  type Master,
+} from './aircraftModels';
 import type { JetBridge } from './airfield';
 import { CLIMB, METRE } from './units';
 import { vehicleMasters, type VehicleKind } from './vehicles';
@@ -19,15 +36,30 @@ export function drawScale(type: AircraftTypeId): number {
 }
 
 /** Where an aircraft is at a step: sim world units, heading in degrees, and whether it is parked (Stand or Bay). */
-interface Pose { x: number; y: number; heading: number; parked: boolean }
+interface Pose {
+  x: number;
+  y: number;
+  heading: number;
+  parked: boolean;
+}
 
 const PARKED = new Set<Flight['phase']>(['onStand', 'inBay']);
-const poseOf = (f: Flight): Pose => ({ x: f.position?.x ?? 0, y: f.position?.y ?? 0, heading: f.heading, parked: PARKED.has(f.phase) });
-const headingOf = (dx: number, dy: number, fallback: number) => (dx * dx + dy * dy < 1e-9 ? fallback : (Math.atan2(dx, -dy) * 180) / Math.PI);
+const poseOf = (f: Flight): Pose => ({
+  x: f.position?.x ?? 0,
+  y: f.position?.y ?? 0,
+  heading: f.heading,
+  parked: PARKED.has(f.phase),
+});
+const headingOf = (dx: number, dy: number, fallback: number) =>
+  dx * dx + dy * dy < 1e-9 ? fallback : (Math.atan2(dx, -dy) * 180) / Math.PI;
 const turnTo = (from: number, to: number, k: number) => from + (((((to - from) % 360) + 540) % 360) - 180) * k;
 
 /** A point on the map with a heading (degrees); `between` writes into one, so the frame loop allocates nothing. */
-interface Spot { x: number; y: number; heading: number }
+interface Spot {
+  x: number;
+  y: number;
+  heading: number;
+}
 const place = (out: Spot, x: number, y: number, heading: number): Spot => {
   out.x = x;
   out.y = y;
@@ -98,7 +130,15 @@ const MOVING = new Set<Flight['phase']>(['landing', 'takeoff', 'taxiIn', 'taxiOu
 
 /** The two made-up liveries each passenger type flies in (cargo types fly the cargo livery). */
 const LIVERIES_OF: Record<AircraftTypeId, readonly number[]> = {
-  C208: [1, 2], C208F: [CARGO_LIVERY], Q400: [3, 1], A320: [0, 1], B738: [2, 3], B738F: [CARGO_LIVERY], A350: [0, 2], B77W: [1, 3], B748F: [CARGO_LIVERY],
+  C208: [1, 2],
+  C208F: [CARGO_LIVERY],
+  Q400: [3, 1],
+  A320: [0, 1],
+  B738: [2, 3],
+  B738F: [CARGO_LIVERY],
+  A350: [0, 2],
+  B77W: [1, 3],
+  B748F: [CARGO_LIVERY],
 };
 
 /** One livery per airline (by its callsign prefix), so an airline's aircraft look alike. */
@@ -147,7 +187,11 @@ export class AircraftLayer {
   /** The aircraft picked in the flight strips or alerts: drawn with a ring round it. */
   highlight: string | undefined;
 
-  constructor(private readonly scene: Scene, glow: (m: Mesh) => void, private readonly caster: (m: Mesh) => void) {
+  constructor(
+    private readonly scene: Scene,
+    glow: (m: Mesh) => void,
+    private readonly caster: (m: Mesh) => void,
+  ) {
     this.mats = aircraftMaterials(scene);
     const light = (name: string, hex: string) => {
       const mat = new StandardMaterial(name, scene);
@@ -160,13 +204,21 @@ export class AircraftLayer {
       glow(s);
       return s;
     };
-    this.lightMasters = { red: light('nav-red', '#ff2020'), green: light('nav-green', '#20ff60'), white: light('nav-white', '#ffffff') };
+    this.lightMasters = {
+      red: light('nav-red', '#ff2020'),
+      green: light('nav-green', '#20ff60'),
+      white: light('nav-white', '#ffffff'),
+    };
     const beamMat = new StandardMaterial('beam', scene);
     beamMat.disableLighting = true;
     beamMat.emissiveColor = Color3.FromHexString('#fff1d0');
     beamMat.alpha = 0.08;
     beamMat.backFaceCulling = false;
-    this.beamMaster = MeshBuilder.CreateCylinder('beam', { height: 1, diameterTop: 0.3, diameterBottom: 0.005, tessellation: 14 }, scene);
+    this.beamMaster = MeshBuilder.CreateCylinder(
+      'beam',
+      { height: 1, diameterTop: 0.3, diameterBottom: 0.005, tessellation: 14 },
+      scene,
+    );
     this.beamMaster.rotation.z = -Math.PI / 2;
     this.beamMaster.bakeCurrentTransformIntoVertices();
     this.beamMaster.material = beamMat;
@@ -193,7 +245,14 @@ export class AircraftLayer {
     this.ring.setEnabled(false);
     glow(this.ring);
     this.vehicles = vehicleMasters(scene, caster);
-    for (const m of [...Object.values(this.lightMasters), this.beamMaster, this.bladeMaster, this.discMaster, ...Object.values(this.vehicles).flat()]) compileForInstances(m);
+    for (const m of [
+      ...Object.values(this.lightMasters),
+      this.beamMaster,
+      this.bladeMaster,
+      this.discMaster,
+      ...Object.values(this.vehicles).flat(),
+    ])
+      compileForInstances(m);
   }
 
   /** Pushback tug, ground power, belt loaders with baggage trains, a fuel truck and a catering truck round an aircraft. */
@@ -221,8 +280,10 @@ export class AircraftLayer {
       const carts = 2 + Math.floor(r(2) * 3);
       for (let i = 0; i < carts; i++) put('cart', hx - 10 - i * 4.2, side - 8, 0);
     }
-    if (m.size !== 'small' && r(3) < 0.65) put('fuel', nose - (m.wing.pos * m.L + m.wing.root * 0.2) * scale, -(m.span / 2) * scale * 0.42, Math.PI);
-    if (m.size !== 'small' && !m.cargo && r(4) < 0.7) put('cater', nose - (m.tc - 0.02) * m.L * scale, side - 4.2, -Math.PI / 2);
+    if (m.size !== 'small' && r(3) < 0.65)
+      put('fuel', nose - (m.wing.pos * m.L + m.wing.root * 0.2) * scale, -(m.span / 2) * scale * 0.42, Math.PI);
+    if (m.size !== 'small' && !m.cargo && r(4) < 0.7)
+      put('cater', nose - (m.tc - 0.02) * m.L * scale, side - 4.2, -Math.PI / 2);
     service.setEnabled(false);
     return service;
   }
@@ -309,7 +370,25 @@ export class AircraftLayer {
     }
     const service = this.buildService(root, type, drawScale(type), seed);
     const at: Pose = { x: 0, y: 0, heading: 0, parked: false };
-    return { key, root, gear, nav, beacons, strobes, beam, props, discs, service, body, door: frontDoor(type), from: at, to: { ...at }, altFrom: 0, altTo: 0, phaseMs: seed };
+    return {
+      key,
+      root,
+      gear,
+      nav,
+      beacons,
+      strobes,
+      beam,
+      props,
+      discs,
+      service,
+      body,
+      door: frontDoor(type),
+      from: at,
+      to: { ...at },
+      altFrom: 0,
+      altTo: 0,
+      phaseMs: seed,
+    };
   }
 
   private release(v: Visual): void {
@@ -323,7 +402,14 @@ export class AircraftLayer {
    * `darkness` 0 (day) … 0.6 (night) from the daylight curve; lights show as it gets dark. `minute` and `fraction` (how
    * far the Day is towards its next step) let aircraft glide between steps instead of jumping.
    */
-  update(flights: readonly Flight[], darkness: number, nowMs: number, minute: number, fraction: number, litWindows: number): void {
+  update(
+    flights: readonly Flight[],
+    darkness: number,
+    nowMs: number,
+    minute: number,
+    fraction: number,
+    litWindows: number,
+  ): void {
     const stepped = minute !== this.minute;
     this.minute = minute;
     const present = this.present;
@@ -396,7 +482,7 @@ export class AircraftLayer {
       for (const d of v.discs) d.isVisible = spinning;
       if (f.id === this.highlight) {
         ringed = true;
-        const radius = (MODELS[f.type].L * drawScale(f.type) * METRE) * 0.75 + 4;
+        const radius = MODELS[f.type].L * drawScale(f.type) * METRE * 0.75 + 4;
         const pulse = this.calm ? 1 : 0.75 + 0.25 * Math.sin(nowMs / 250);
         this.ring.setEnabled(true);
         this.ring.position.set(p.x, p.y + 1.5, p.z);

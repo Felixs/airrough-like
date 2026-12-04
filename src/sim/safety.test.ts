@@ -2,13 +2,23 @@ import { describe, expect, it } from 'vitest';
 import { startingAirport } from './layout';
 import { runUntil } from './testHelpers';
 import {
-  blockageMinutes, createSimulation, landingOutcome, riskMeter, stepSimulation, takeoffOutcome, taxiIncidentChance,
-  type ScheduledFlight, type SimEvent, type Simulation, type SimulationSetup,
+  blockageMinutes,
+  createSimulation,
+  landingOutcome,
+  riskMeter,
+  stepSimulation,
+  takeoffOutcome,
+  taxiIncidentChance,
+  type ScheduledFlight,
+  type SimEvent,
+  type Simulation,
+  type SimulationSetup,
 } from './simulation';
 
 const layout = startingAirport();
 const flight = (s: Simulation, id: string) => s.flights.find((f) => f.id === id)!;
-const sim = (schedule: ScheduledFlight[], extra: Partial<SimulationSetup> = {}) => createSimulation({ layout, schedule, seed: 1, ...extra });
+const sim = (schedule: ScheduledFlight[], extra: Partial<SimulationSetup> = {}) =>
+  createSimulation({ layout, schedule, seed: 1, ...extra });
 /** First seed in 1..max whose run until `minute` logs an event of `kind`. */
 const findSeed = (setup: Omit<SimulationSetup, 'seed'>, minute: number, kind: SimEvent['kind'], max = 3000) => {
   for (let seed = 1; seed <= max; seed++) {
@@ -49,7 +59,11 @@ describe('Error outcomes', () => {
   });
 
   it('a Go-Around sends the aircraft back to Holding without a Movement', () => {
-    const end = findSeed({ layout, schedule: [{ id: 'A', type: 'A320', arrivalMinute: 360 }], riskMultiplier: 100 }, 365, 'goAround');
+    const end = findSeed(
+      { layout, schedule: [{ id: 'A', type: 'A320', arrivalMinute: 360 }], riskMultiplier: 100 },
+      365,
+      'goAround',
+    );
     // back in Holding, and with the Runway free it may already be on its next approach
     expect(['holding', 'landing']).toContain(flight(end, 'A').phase);
     expect(end.landings).toBe(2); // the Go-Around and the next approach
@@ -62,7 +76,9 @@ describe('Error outcomes', () => {
     const crash = end.events.find((e) => e.kind === 'crash')!;
     expect(flight(end, 'A').phase).toBe('crashed');
     expect(end.money).toBe(0);
-    expect(end.runwayBlockedUntil[0]).toBeCloseTo(crash.minute + blockageMinutes('crash', 'medium', end.seed, 'A', crash.minute));
+    expect(end.runwayBlockedUntil[0]).toBeCloseTo(
+      crash.minute + blockageMinutes('crash', 'medium', end.seed, 'A', crash.minute),
+    );
     expect(crash.blockedUntil).toBe(end.runwayBlockedUntil[0]);
     const minutes = end.runwayBlockedUntil[0]! - crash.minute;
     expect(minutes).toBeGreaterThanOrEqual(42);
@@ -73,13 +89,21 @@ describe('Error outcomes', () => {
     const schedule: ScheduledFlight[] = [{ id: 'A', type: 'A320', arrivalMinute: 360 }];
     const end = findSeed({ layout, schedule, riskMultiplier: 100, fireRescueLevel: 2 }, 365, 'crash');
     const crash = end.events.find((e) => e.kind === 'crash')!;
-    expect(end.runwayBlockedUntil[0]).toBeCloseTo(crash.minute + blockageMinutes('crash', 'medium', end.seed, 'A', crash.minute) * 0.55);
+    expect(end.runwayBlockedUntil[0]).toBeCloseTo(
+      crash.minute + blockageMinutes('crash', 'medium', end.seed, 'A', crash.minute) * 0.55,
+    );
   });
 
   it('an Incident blocks the Runway (Medium: 14–26 min) but the aircraft still lands, at no cost', () => {
-    const end = findSeed({ layout, schedule: [{ id: 'A', type: 'A320', arrivalMinute: 360 }], riskMultiplier: 100 }, 365, 'incident');
+    const end = findSeed(
+      { layout, schedule: [{ id: 'A', type: 'A320', arrivalMinute: 360 }], riskMultiplier: 100 },
+      365,
+      'incident',
+    );
     const incident = end.events.find((e) => e.kind === 'incident')!;
-    expect(end.runwayBlockedUntil[0]).toBeCloseTo(incident.minute + blockageMinutes('incident', 'medium', end.seed, 'A', incident.minute));
+    expect(end.runwayBlockedUntil[0]).toBeCloseTo(
+      incident.minute + blockageMinutes('incident', 'medium', end.seed, 'A', incident.minute),
+    );
     expect(end.movements).toBe(1);
     expect(end.money).toBeGreaterThanOrEqual(0);
   });
@@ -107,7 +131,11 @@ describe('Error outcomes', () => {
 
 describe('Blockage times', () => {
   it('grow with Size Class and vary ±30% by event', () => {
-    for (const [kind, base] of [['taxiIncident', [10, 15, 20]], ['incident', [15, 20, 30]], ['crash', [45, 60, 90]]] as const) {
+    for (const [kind, base] of [
+      ['taxiIncident', [10, 15, 20]],
+      ['incident', [15, 20, 30]],
+      ['crash', [45, 60, 90]],
+    ] as const) {
       (['small', 'medium', 'large'] as const).forEach((size, i) => {
         for (let m = 360; m < 380; m++) {
           const t = blockageMinutes(kind, size, 7, 'F1', m);

@@ -39,9 +39,15 @@ describe('Saving a Run', () => {
 
   it('does not break the game when storage fails', () => {
     const failing: KeyValueStore = {
-      get: () => { throw new Error('denied'); },
-      set: () => { throw new Error('quota'); },
-      remove: () => { throw new Error('denied'); },
+      get: () => {
+        throw new Error('denied');
+      },
+      set: () => {
+        throw new Error('quota');
+      },
+      remove: () => {
+        throw new Error('denied');
+      },
     };
     expect(saveRun(failing, startRun(1))).toBe(false);
     expect(loadRun(failing).kind).toBe('none');
@@ -101,7 +107,11 @@ describe('Retired Unlockables', () => {
     const { emptyMeta } = await import('./meta');
     const { saveMeta, loadMeta } = await import('./save');
     const store = memoryStore();
-    saveMeta(store, { ...emptyMeta(), airMiles: 10, unlocks: ['secondTerminal', 'terminalWing', 'remoteStands', 'adminOffice'] as never });
+    saveMeta(store, {
+      ...emptyMeta(),
+      airMiles: 10,
+      unlocks: ['secondTerminal', 'terminalWing', 'remoteStands', 'adminOffice'] as never,
+    });
     const meta = loadMeta(store);
     expect(meta.airMiles).toBe(10 + 1_500 + 400 + 300); // Remote Stands too: every Stand may stand away now
     expect(meta.unlocks).toEqual(['adminOffice']);

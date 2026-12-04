@@ -4,7 +4,16 @@
  * meets paving (doors, canopies and lit windows spilling onto the apron). They are flat on the ground, so aircraft,
  * vehicles and buildings standing on them hide them as usual.
  */
-import { Color3, Engine, Material, Mesh, MeshBuilder, StandardMaterial, type Scene, type Vector3 } from '@babylonjs/core';
+import {
+  Color3,
+  Engine,
+  Material,
+  Mesh,
+  MeshBuilder,
+  StandardMaterial,
+  type Scene,
+  type Vector3,
+} from '@babylonjs/core';
 import { TILE_SIZE, type AirportLayout, type TileRect } from '../sim/layout';
 import { thinInstances, type Place } from './geometry';
 import { canvasTexture } from './textures';
@@ -58,20 +67,28 @@ export function buildLightPools(scene: Scene, layout: AirportLayout, floods: rea
   // a soft round pool in its colour: bright in the middle, fading smoothly to nothing at the rim (the colour is
   // painted in, as a material's own emissive colour would be added evenly over the whole square)
   const poolTexture = (name: string, hex: string) =>
-    canvasTexture(scene, `light-pool-${name}`, 128, 128, (g, W, H) => {
-      const c = Color3.FromHexString(hex);
-      const rgb = (k: number) => `rgb(${Math.round(c.r * 255 * k)},${Math.round(c.g * 255 * k)},${Math.round(c.b * 255 * k)})`;
-      g.fillStyle = '#000';
-      g.fillRect(0, 0, W, H);
-      const grd = g.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, W / 2 - 1);
-      grd.addColorStop(0, rgb(1));
-      grd.addColorStop(0.25, rgb(0.8));
-      grd.addColorStop(0.55, rgb(0.4));
-      grd.addColorStop(0.8, rgb(0.12));
-      grd.addColorStop(1, rgb(0));
-      g.fillStyle = grd;
-      g.fillRect(0, 0, W, H);
-    }, { clamp: true });
+    canvasTexture(
+      scene,
+      `light-pool-${name}`,
+      128,
+      128,
+      (g, W, H) => {
+        const c = Color3.FromHexString(hex);
+        const rgb = (k: number) =>
+          `rgb(${Math.round(c.r * 255 * k)},${Math.round(c.g * 255 * k)},${Math.round(c.b * 255 * k)})`;
+        g.fillStyle = '#000';
+        g.fillRect(0, 0, W, H);
+        const grd = g.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, W / 2 - 1);
+        grd.addColorStop(0, rgb(1));
+        grd.addColorStop(0.25, rgb(0.8));
+        grd.addColorStop(0.55, rgb(0.4));
+        grd.addColorStop(0.8, rgb(0.12));
+        grd.addColorStop(1, rgb(0));
+        g.fillStyle = grd;
+        g.fillRect(0, 0, W, H);
+      },
+      { clamp: true },
+    );
   const kinds: PoolKind[] = [
     { name: 'flood', colour: '#ffe6bd', strength: 0.55, at: floods.map((p) => [p.x, p.z, 28] as const) },
     {
@@ -105,7 +122,10 @@ export function buildLightPools(scene: Scene, layout: AirportLayout, floods: rea
     const disc = MeshBuilder.CreateGround(`pool-${k.name}`, { width: 2, height: 2 }, scene);
     disc.material = mat;
     disc.isPickable = false;
-    const mesh = thinInstances(disc, k.at.map(([x, z, r]) => [x, HEIGHT, z, r, 1, r] as Place));
+    const mesh = thinInstances(
+      disc,
+      k.at.map(([x, z, r]) => [x, HEIGHT, z, r, 1, r] as Place),
+    );
     mesh.setEnabled(false);
     parts.push({ mat, mesh, strength: k.strength });
   }

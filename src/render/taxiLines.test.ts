@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { startingAirport } from '../sim/layout';
 import { centreTiles } from './taxiLines';
 
-const STEPS = [[0, -1], [0, 1], [1, 0], [-1, 0]] as const;
+const STEPS = [
+  [0, -1],
+  [0, 1],
+  [1, 0],
+  [-1, 0],
+] as const;
 
 describe('centre-line tiles', () => {
   const tiles = centreTiles(startingAirport());

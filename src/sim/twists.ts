@@ -21,15 +21,28 @@ export interface Twist extends TwistRef {
 }
 
 export const FAMILIES: readonly TwistFamily[] = ['weather', 'infrastructure', 'surge'];
-export const FAMILY_NAME: Record<TwistFamily, string> = { weather: 'Weather', infrastructure: 'Infrastructure', surge: 'Traffic Surge' };
+export const FAMILY_NAME: Record<TwistFamily, string> = {
+  weather: 'Weather',
+  infrastructure: 'Infrastructure',
+  surge: 'Traffic Surge',
+};
 
 /** Names and descriptions by Family and Severity 1–4. */
-export const BOSS_TWISTS: Record<TwistFamily, ReadonlyArray<{ readonly name: string; readonly description: string }>> = {
+export const BOSS_TWISTS: Record<
+  TwistFamily,
+  ReadonlyArray<{ readonly name: string; readonly description: string }>
+> = {
   weather: [
     { name: 'Windy', description: 'More Go-Arounds and Pilot Errors.' },
-    { name: 'Heavy Rain & Crosswind', description: 'Higher error chances; a Wind Shift turns the wind round, so Runways change direction.' },
+    {
+      name: 'Heavy Rain & Crosswind',
+      description: 'Higher error chances; a Wind Shift turns the wind round, so Runways change direction.',
+    },
     { name: 'Storm', description: 'For about three hours only ILS Runways can take landings.' },
-    { name: 'Thunderstorm', description: 'ILS-only landings for hours, and the airport closes completely for an hour.' },
+    {
+      name: 'Thunderstorm',
+      description: 'ILS-only landings for hours, and the airport closes completely for an hour.',
+    },
   ],
   infrastructure: [
     { name: 'Taxiway works', description: 'Taxiing is slower all Day.' },
@@ -91,29 +104,44 @@ export interface TrafficEffects {
   readonly peakShare: number;
 }
 
-const NO_TRAFFIC_EFFECT: TrafficEffects = { demandFactor: 1, mediumShift: 0, largeShift: 0, peakSpread: 75, peakShare: 0.4 };
+const NO_TRAFFIC_EFFECT: TrafficEffects = {
+  demandFactor: 1,
+  mediumShift: 0,
+  largeShift: 0,
+  peakSpread: 75,
+  peakShare: 0.4,
+};
 
 type TwistInput = TwistRef | readonly TwistRef[] | null | undefined;
 const asList = (t: TwistInput): readonly TwistRef[] => (!t ? [] : Array.isArray(t) ? t : [t as TwistRef]);
 
 /** Traffic effects of one or several Twists (combined). */
 export function trafficEffects(input: TwistInput): TrafficEffects {
-  return asList(input).map(oneTraffic).reduce((a, b) => ({
-    demandFactor: a.demandFactor * b.demandFactor,
-    mediumShift: a.mediumShift + b.mediumShift,
-    largeShift: a.largeShift + b.largeShift,
-    peakSpread: Math.min(a.peakSpread, b.peakSpread),
-    peakShare: Math.max(a.peakShare, b.peakShare),
-  }), NO_TRAFFIC_EFFECT);
+  return asList(input)
+    .map(oneTraffic)
+    .reduce(
+      (a, b) => ({
+        demandFactor: a.demandFactor * b.demandFactor,
+        mediumShift: a.mediumShift + b.mediumShift,
+        largeShift: a.largeShift + b.largeShift,
+        peakSpread: Math.min(a.peakSpread, b.peakSpread),
+        peakShare: Math.max(a.peakShare, b.peakShare),
+      }),
+      NO_TRAFFIC_EFFECT,
+    );
 }
 
 function oneTraffic(t: TwistRef): TrafficEffects {
   if (t.family !== 'surge') return NO_TRAFFIC_EFFECT;
   switch (t.severity) {
-    case 1: return { ...NO_TRAFFIC_EFFECT, demandFactor: 1.15 };
-    case 2: return { ...NO_TRAFFIC_EFFECT, demandFactor: 1.25, mediumShift: 0.15 };
-    case 3: return { ...NO_TRAFFIC_EFFECT, demandFactor: 1.4, largeShift: 0.15 };
-    default: return { ...NO_TRAFFIC_EFFECT, demandFactor: 1.5, peakSpread: 35, peakShare: 0.45 };
+    case 1:
+      return { ...NO_TRAFFIC_EFFECT, demandFactor: 1.15 };
+    case 2:
+      return { ...NO_TRAFFIC_EFFECT, demandFactor: 1.25, mediumShift: 0.15 };
+    case 3:
+      return { ...NO_TRAFFIC_EFFECT, demandFactor: 1.4, largeShift: 0.15 };
+    default:
+      return { ...NO_TRAFFIC_EFFECT, demandFactor: 1.5, peakSpread: 35, peakShare: 0.45 };
   }
 }
 
@@ -126,17 +154,33 @@ export interface SimulationEffects {
   readonly noLights: boolean;
 }
 
-const NO_SIM_EFFECT: SimulationEffects = { windShifts: [], riskMultiplier: 1, windows: [], taxiSpeedFactor: 1, noLights: false };
+const NO_SIM_EFFECT: SimulationEffects = {
+  windShifts: [],
+  riskMultiplier: 1,
+  windows: [],
+  taxiSpeedFactor: 1,
+  noLights: false,
+};
 
 /** Simulation inputs for one or several Twists (combined). The Weather Station (level 1–5) softens Weather. */
-export function simulationEffects(input: TwistInput, seed: number, weatherStationLevel: number, deIcing = false): SimulationEffects {
-  return asList(input).map((t) => oneSimulation(t, seed, weatherStationLevel, deIcing)).reduce((a, b) => ({
-    windShifts: [...a.windShifts, ...b.windShifts],
-    riskMultiplier: a.riskMultiplier * b.riskMultiplier,
-    windows: [...a.windows, ...b.windows],
-    taxiSpeedFactor: Math.min(a.taxiSpeedFactor, b.taxiSpeedFactor),
-    noLights: a.noLights || b.noLights,
-  }), NO_SIM_EFFECT);
+export function simulationEffects(
+  input: TwistInput,
+  seed: number,
+  weatherStationLevel: number,
+  deIcing = false,
+): SimulationEffects {
+  return asList(input)
+    .map((t) => oneSimulation(t, seed, weatherStationLevel, deIcing))
+    .reduce(
+      (a, b) => ({
+        windShifts: [...a.windShifts, ...b.windShifts],
+        riskMultiplier: a.riskMultiplier * b.riskMultiplier,
+        windows: [...a.windows, ...b.windows],
+        taxiSpeedFactor: Math.min(a.taxiSpeedFactor, b.taxiSpeedFactor),
+        noLights: a.noLights || b.noLights,
+      }),
+      NO_SIM_EFFECT,
+    );
 }
 
 function oneSimulation(t: TwistRef, seed: number, weatherStationLevel: number, deIcing: boolean): SimulationEffects {
@@ -145,7 +189,8 @@ function oneSimulation(t: TwistRef, seed: number, weatherStationLevel: number, d
   const at = (fromHour: number, toHour: number) => Math.round((fromHour + rng.next() * (toHour - fromHour)) * 60);
   if (t.family === 'infrastructure') {
     switch (t.severity) {
-      case 1: return { ...NO_SIM_EFFECT, taxiSpeedFactor: 0.6 };
+      case 1:
+        return { ...NO_SIM_EFFECT, taxiSpeedFactor: 0.6 };
       case 2: {
         const from = at(9, 17);
         return { ...NO_SIM_EFFECT, windows: [{ kind: 'closed', from, to: from + 60, runway: 0 }] };
@@ -154,7 +199,8 @@ function oneSimulation(t: TwistRef, seed: number, weatherStationLevel: number, d
         const from = at(8, 14);
         return { ...NO_SIM_EFFECT, windows: [{ kind: 'closed', from, to: from + 240, runway: 0 }] };
       }
-      default: return { ...NO_SIM_EFFECT, noLights: true };
+      default:
+        return { ...NO_SIM_EFFECT, noLights: true };
     }
   }
   // the Weather Station softens weather risk; a De-icing pad takes off another 30%

@@ -5,15 +5,19 @@ import { createSimulation, type ScheduledFlight } from './simulation';
 import { runUntil } from './testHelpers';
 
 const layout = startingAirport();
-const sim = (schedule: ScheduledFlight[], extra: object = {}) => createSimulation({ layout, schedule, seed: 1, ...extra });
+const sim = (schedule: ScheduledFlight[], extra: object = {}) =>
+  createSimulation({ layout, schedule, seed: 1, ...extra });
 
 describe('Flight strips', () => {
   it('sort aircraft into Inbound, Holding and Ground', () => {
-    const s = runUntil(sim([
-      { id: 'IN', type: 'A320', arrivalMinute: 500 },
-      { id: 'H1', type: 'B77W', arrivalMinute: 360 },
-      { id: 'G1', type: 'Q400', arrivalMinute: 361 },
-    ]), 380);
+    const s = runUntil(
+      sim([
+        { id: 'IN', type: 'A320', arrivalMinute: 500 },
+        { id: 'H1', type: 'B77W', arrivalMinute: 360 },
+        { id: 'G1', type: 'Q400', arrivalMinute: 361 },
+      ]),
+      380,
+    );
     const strips = flightStrips(s);
     expect(strips.inbound.map((f) => f.id)).toEqual(['IN']);
     expect(strips.inbound[0]!.eta).toBe(500);
@@ -40,7 +44,10 @@ describe('Quota progress', () => {
 
 describe('Alerts', () => {
   it('list low fuel, Go-Arounds, Incidents and Crashes newest first', () => {
-    const s = runUntil(sim([{ id: 'L', type: 'B77W', arrivalMinute: 360, fuelMinutes: 12 }], { runwayBlockedUntil: 0 }), 380);
+    const s = runUntil(
+      sim([{ id: 'L', type: 'B77W', arrivalMinute: 360, fuelMinutes: 12 }], { runwayBlockedUntil: 0 }),
+      380,
+    );
     const list = alerts(s);
     expect(list[0]!.kind).toBe('diversion');
     expect(list.map((a) => a.kind)).toContain('lowFuel');

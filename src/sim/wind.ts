@@ -38,7 +38,7 @@ export function windTimeline(setup: WindSetup): Wind[] {
       knots = Math.max(2, Math.min(25, knots + rng.int(7) - 3));
     }
     for (const s of setup.shifts ?? []) if (s >= minute && s < minute + WIND_RULES.sampleMinutes) direction += 180;
-    out.push({ direction: ((Math.round(direction / 10) * 10) % 360 + 360) % 360, knots });
+    out.push({ direction: (((Math.round(direction / 10) * 10) % 360) + 360) % 360, knots });
   }
   return out;
 }
@@ -58,4 +58,3 @@ export function wantsReverse(wind: Wind, vertical: boolean, currentlyReverse: bo
   const tail = -headwind(wind, landingHeading(vertical, currentlyReverse));
   return tail > WIND_RULES.maxTailwindKnots ? !currentlyReverse : currentlyReverse;
 }
-

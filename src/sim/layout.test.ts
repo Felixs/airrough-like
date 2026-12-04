@@ -13,7 +13,11 @@ describe('Starting Airport', () => {
   });
 
   it('has a Terminal with 2 Small + 1 Medium Stands and a Cargo Hub with 1 Medium + 1 Small', () => {
-    expect(airport.stands.filter((s) => s.serves === 'terminal').map((s) => s.size)).toEqual(['small', 'small', 'medium']);
+    expect(airport.stands.filter((s) => s.serves === 'terminal').map((s) => s.size)).toEqual([
+      'small',
+      'small',
+      'medium',
+    ]);
     expect(airport.stands.filter((s) => s.serves === 'cargoHub').map((s) => s.size)).toEqual(['medium', 'small']);
     expect(of('terminal')).toHaveLength(1);
     expect(of('cargoHub')).toHaveLength(1);
@@ -55,9 +59,17 @@ describe('findOverlaps', () => {
 });
 
 describe('Runway names', () => {
-  const runway = (y: number, x = 6, vertical = false) =>
-    ({ kind: 'runway' as const, x, y, w: vertical ? 4 : 36, h: vertical ? 36 : 4, length: 'medium' as const, surface: 'asphalt' as const });
-  const names = (rs: ReturnType<typeof runway>[]) => runwayNames(createLayout(96, 64, rs)).map((n) => `${n.forward}/${n.reverse}`);
+  const runway = (y: number, x = 6, vertical = false) => ({
+    kind: 'runway' as const,
+    x,
+    y,
+    w: vertical ? 4 : 36,
+    h: vertical ? 36 : 4,
+    length: 'medium' as const,
+    surface: 'asphalt' as const,
+  });
+  const names = (rs: ReturnType<typeof runway>[]) =>
+    runwayNames(createLayout(96, 64, rs)).map((n) => `${n.forward}/${n.reverse}`);
 
   it('are 09/27 and 18/36 for a single Runway of each kind', () => {
     expect(names([runway(24)])).toEqual(['09/27']);
@@ -71,7 +83,18 @@ describe('Runway names', () => {
   });
 
   it('take the next number for a second group from four parallels on', () => {
-    expect(names([runway(4), runway(14), runway(24), runway(34)])).toEqual(['09L/27R', '09R/27L', '10L/28R', '10R/28L']);
-    expect(names([4, 14, 24, 34, 44].map((y) => runway(y)))).toEqual(['09L/27R', '09C/27C', '09R/27L', '10L/28R', '10R/28L']);
+    expect(names([runway(4), runway(14), runway(24), runway(34)])).toEqual([
+      '09L/27R',
+      '09R/27L',
+      '10L/28R',
+      '10R/28L',
+    ]);
+    expect(names([4, 14, 24, 34, 44].map((y) => runway(y)))).toEqual([
+      '09L/27R',
+      '09C/27C',
+      '09R/27L',
+      '10L/28R',
+      '10R/28L',
+    ]);
   });
 });

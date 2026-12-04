@@ -1,5 +1,13 @@
 import { optionFields, wireOptionFields } from './options';
-import { buyBoost, buyUnlockable, metaShop, type BoostId, type MetaState, type ShopItem, type UnlockableId } from '../sim/meta';
+import {
+  buyBoost,
+  buyUnlockable,
+  metaShop,
+  type BoostId,
+  type MetaState,
+  type ShopItem,
+  type UnlockableId,
+} from '../sim/meta';
 import { parseSeed, type RunState } from '../sim/run';
 import type { Options } from '../sim/save';
 import { dayName } from './dayEnd';
@@ -18,7 +26,11 @@ export interface MainMenuHandlers {
 }
 
 /** The Main Menu: Continue · New Run · Unlockables & Boosts · Options · About. */
-export function showMainMenu(root: HTMLElement, state: { meta: MetaState; saved: RunState | null; options: Options }, handlers: MainMenuHandlers): void {
+export function showMainMenu(
+  root: HTMLElement,
+  state: { meta: MetaState; saved: RunState | null; options: Options },
+  handlers: MainMenuHandlers,
+): void {
   let { meta, options } = state;
   const saved = state.saved;
   let tab: Tab = 'play';
@@ -44,7 +56,9 @@ export function showMainMenu(root: HTMLElement, state: { meta: MetaState; saved:
     const shop = metaShop(meta);
     const owned = shop.unlockables.filter((u) => u.reason === 'Owned').length;
     const levels = shop.boosts.reduce((n, b) => n + b.level, 0);
-    const next = [...shop.unlockables, ...shop.boosts].filter((i) => i.reason !== 'Owned' && i.reason !== 'Max level' && !i.locked).sort((a, b) => a.cost - b.cost)[0];
+    const next = [...shop.unlockables, ...shop.boosts]
+      .filter((i) => i.reason !== 'Owned' && i.reason !== 'Max level' && !i.locked)
+      .sort((a, b) => a.cost - b.cost)[0];
     return `<aside class="career">
       <h3>Your career</h3>
       <dl><dt>Runs played</dt><dd>${meta.lifetime.runs}</dd><dt>Air Miles</dt><dd>✈ ${meta.airMiles.toLocaleString('en-US')}</dd>
@@ -101,7 +115,9 @@ export function showMainMenu(root: HTMLElement, state: { meta: MetaState; saved:
         <nav class="tabs" role="tablist">${(['play', 'shop', 'options', 'about'] as Tab[]).map((t) => `<button type="button" role="tab" data-tab="${t}" aria-selected="${t === tab}">${{ play: 'Play', shop: 'Unlockables & Boosts', options: 'Options', about: 'About' }[t]}</button>`).join('')}</nav>
         <div class="menu-body">${body[tab]()}</div>
       </div>`;
-    const target = focus ? el.querySelector<HTMLElement>(`[data-unlock="${focus}"],[data-boost="${focus}"]`) : el.querySelector<HTMLElement>(`[data-tab="${tab}"]`);
+    const target = focus
+      ? el.querySelector<HTMLElement>(`[data-unlock="${focus}"],[data-boost="${focus}"]`)
+      : el.querySelector<HTMLElement>(`[data-tab="${tab}"]`);
     target?.focus();
   };
 
@@ -134,9 +150,13 @@ export function showMainMenu(root: HTMLElement, state: { meta: MetaState; saved:
     if (b.dataset.unlock || b.dataset.boost) handlers.onMeta(meta);
     render(b.dataset.unlock ?? b.dataset.boost);
   });
-  wireOptionFields(el, () => options, (next) => {
-    options = next;
-    handlers.onOptions(options);
-  });
+  wireOptionFields(
+    el,
+    () => options,
+    (next) => {
+      options = next;
+      handlers.onOptions(options);
+    },
+  );
   render();
 }

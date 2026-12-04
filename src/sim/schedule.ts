@@ -58,7 +58,12 @@ export interface Forecast {
   readonly arrivalsByPurpose: Readonly<Record<Purpose, Readonly<Record<SizeClass, number>>>>;
   readonly turnedAway: Readonly<Record<TurnAwayReason | 'total', number>>;
   /** The flights that won't come, by why, Size Class and Purpose (largest groups first). */
-  readonly turnedAwayDetail: readonly { readonly reason: TurnAwayReason; readonly size: SizeClass; readonly purpose: Purpose; readonly count: number }[];
+  readonly turnedAwayDetail: readonly {
+    readonly reason: TurnAwayReason;
+    readonly size: SizeClass;
+    readonly purpose: Purpose;
+    readonly count: number;
+  }[];
   /** The most Movements the Schedule allows: two per arrival (landing and takeoff), one per aircraft parked overnight. */
   readonly maxMovements: number;
   /** Hour (0–23) with the most arrivals. */
@@ -94,7 +99,9 @@ export interface DayPlanSetup {
 }
 
 export function demandFor(week: number, weekday: number): number {
-  return Math.round((SCHEDULE_RULES.baseFlights + SCHEDULE_RULES.flightsPerWeek * (week - 1)) * (DAY_FACTORS[weekday] ?? 1));
+  return Math.round(
+    (SCHEDULE_RULES.baseFlights + SCHEDULE_RULES.flightsPerWeek * (week - 1)) * (DAY_FACTORS[weekday] ?? 1),
+  );
 }
 
 export function quotaFor(demand: number, weekday: number): number {
@@ -103,7 +110,9 @@ export function quotaFor(demand: number, weekday: number): number {
 }
 
 const TYPES_BY = (size: SizeClass, purpose: Purpose) =>
-  (Object.keys(AIRCRAFT_TYPES) as AircraftTypeId[]).filter((id) => AIRCRAFT_TYPES[id].size === size && AIRCRAFT_TYPES[id].purpose === purpose);
+  (Object.keys(AIRCRAFT_TYPES) as AircraftTypeId[]).filter(
+    (id) => AIRCRAFT_TYPES[id].size === size && AIRCRAFT_TYPES[id].purpose === purpose,
+  );
 
 function pickSize(rng: Random, mix: Record<SizeClass, number>): SizeClass {
   let r = rng.next();
@@ -115,7 +124,10 @@ function pickSize(rng: Random, mix: Record<SizeClass, number>): SizeClass {
 }
 
 /** The Traffic Mix with a Contract's additions, scaled back to 100%. */
-function withSizeAdd(mix: Record<SizeClass, number>, add: Readonly<Record<SizeClass, number>>): Record<SizeClass, number> {
+function withSizeAdd(
+  mix: Record<SizeClass, number>,
+  add: Readonly<Record<SizeClass, number>>,
+): Record<SizeClass, number> {
   if (!add.small && !add.medium && !add.large) return mix;
   const raw = { small: mix.small + add.small, medium: mix.medium + add.medium, large: mix.large + add.large };
   const total = raw.small + raw.medium + raw.large;
@@ -128,7 +140,8 @@ function arrivalMinute(rng: Random, traffic: TrafficEffects): number {
   const { peakShare: p, peakSpread: sd } = traffic;
   for (;;) {
     const r = rng.next();
-    const m = r < p ? 8.5 * 60 + rng.normal() * sd : r < 2 * p ? 17.75 * 60 + rng.normal() * sd : lo + rng.next() * (hi - lo);
+    const m =
+      r < p ? 8.5 * 60 + rng.normal() * sd : r < 2 * p ? 17.75 * 60 + rng.normal() * sd : lo + rng.next() * (hi - lo);
     if (m >= lo && m < hi) return Math.floor(m);
   }
 }
@@ -147,10 +160,13 @@ export function planDay(setup: DayPlanSetup): DayPlan {
     medium: baseMix.medium + Math.min(shift, traffic.mediumShift),
     large: baseMix.large + Math.max(0, shift - traffic.mediumShift),
   };
-  const cargoShare = Math.min(0.9, (() => {
-    const s = SCHEDULE_RULES.cargoShare * contracts.cargoShareFactor;
-    return s + (1 - s) * contracts.cargoConversion;
-  })());
+  const cargoShare = Math.min(
+    0.9,
+    (() => {
+      const s = SCHEDULE_RULES.cargoShare * contracts.cargoShareFactor;
+      return s + (1 - s) * contracts.cargoConversion;
+    })(),
+  );
   // Contract rolls use their own stream, so the rest of the Schedule stays as it would be without them
   const contractRng = createRandom(mixSeed(setup.seed, week, weekday, 0xc047));
 
@@ -158,11 +174,21 @@ export function planDay(setup: DayPlanSetup): DayPlan {
   // only Stands aircraft can reach count: one planned ahead of its Taxiway brings no flights yet
   const reachable = reachableSpotsOf(layout);
   const fittingStands = (size: SizeClass, purpose: Purpose) =>
-    layout.stands.filter((s) => s.serves === (purpose === 'passenger' ? 'terminal' : 'cargoHub') && sizeRank(s.size) >= sizeRank(size) && reachable.has(s.id));
+    layout.stands.filter(
+      (s) =>
+        s.serves === (purpose === 'passenger' ? 'terminal' : 'cargoHub') &&
+        sizeRank(s.size) >= sizeRank(size) &&
+        reachable.has(s.id),
+    );
   /** Arrivals a Day can take per Size Class and Purpose: so many per fitting Stand. */
-  const capacity = (size: SizeClass, purpose: Purpose) => fittingStands(size, purpose).length * SCHEDULE_RULES.arrivalsPerStand[size];
+  const capacity = (size: SizeClass, purpose: Purpose) =>
+    fittingStands(size, purpose).length * SCHEDULE_RULES.arrivalsPerStand[size];
   const reasonAgainst = (size: SizeClass, purpose: Purpose): TurnAwayReason | null =>
-    sizeRank(size) > longestRunway ? 'noFittingRunway' : fittingStands(size, purpose).length === 0 ? 'noFittingStand' : null;
+    sizeRank(size) > longestRunway
+      ? 'noFittingRunway'
+      : fittingStands(size, purpose).length === 0
+        ? 'noFittingStand'
+        : null;
 
   const turnedAway: Record<TurnAwayReason, number> = { noFittingRunway: 0, noFittingStand: 0, standCapacity: 0 };
   const detail = new Map<string, { reason: TurnAwayReason; size: SizeClass; purpose: Purpose; count: number }>();
@@ -192,7 +218,8 @@ export function planDay(setup: DayPlanSetup): DayPlan {
     const full = (sz: SizeClass) => (arrivals.get(`${sz}/${purpose}`) ?? 0) >= capacity(sz, purpose);
     // The first Days of a Run: a flight that finds its Stands full comes as a Small aircraft instead, if Small ones
     // have room, so an airport left as it is gets through its first Days
-    if (full(size) && week <= 1 && weekday < SCHEDULE_RULES.smallSwapDays && size !== 'small' && !full('small')) size = 'small';
+    if (full(size) && week <= 1 && weekday < SCHEDULE_RULES.smallSwapDays && size !== 'small' && !full('small'))
+      size = 'small';
     const capKey = `${size}/${purpose}`;
     if (full(size)) {
       turnAway('standCapacity', size, purpose);
@@ -205,7 +232,8 @@ export function planDay(setup: DayPlanSetup): DayPlan {
     // Overnight aircraft need a Stand free at 05:00; smallest fitting Stand first, like the simulation.
     let overnight = false;
     if (setup.includeOvernight !== false && overnightRoll < SCHEDULE_RULES.overnightShare) {
-      if (!overnightStandsLeft.has(purpose)) overnightStandsLeft.set(purpose, new Set(fittingStands('small', purpose).map((s) => s.id)));
+      if (!overnightStandsLeft.has(purpose))
+        overnightStandsLeft.set(purpose, new Set(fittingStands('small', purpose).map((s) => s.id)));
       const free = overnightStandsLeft.get(purpose)!;
       const stand = fittingStands(size, purpose)
         .filter((s) => free.has(s.id))
@@ -215,7 +243,9 @@ export function planDay(setup: DayPlanSetup): DayPlan {
         overnight = true;
       }
     }
-    flights.push(overnight ? { id: '', type, arrivalMinute: 0, overnight: true } : { id: '', type, arrivalMinute: minute });
+    flights.push(
+      overnight ? { id: '', type, arrivalMinute: 0, overnight: true } : { id: '', type, arrivalMinute: minute },
+    );
   };
 
   for (let i = 0; i < demand; i++) {
@@ -224,7 +254,8 @@ export function planDay(setup: DayPlanSetup): DayPlan {
     const overnightRoll = rng.next();
     const minute = arrivalMinute(rng, traffic);
     const typeRoll = rng.next();
-    if (contracts.cargoLargeShare > 0 && purpose === 'cargo' && contractRng.next() < contracts.cargoLargeShare) size = 'large';
+    if (contracts.cargoLargeShare > 0 && purpose === 'cargo' && contractRng.next() < contracts.cargoLargeShare)
+      size = 'large';
     admit(size, purpose, minute, typeRoll, overnightRoll);
   }
 
@@ -253,7 +284,12 @@ export function planDay(setup: DayPlanSetup): DayPlan {
   const schedule = flights.map((f, i) => {
     const [lo, hi] = SCHEDULE_RULES.holdingFuelMinutes[AIRCRAFT_TYPES[f.type].size];
     const fuelMinutes = Math.round(lo + (hi - lo) * fuel.next());
-    return { ...f, id: `${f.type}-${i + 1}`, ...makeCallsign(f.type, names, taken), ...(f.overnight ? {} : { fuelMinutes }) };
+    return {
+      ...f,
+      id: `${f.type}-${i + 1}`,
+      ...makeCallsign(f.type, names, taken),
+      ...(f.overnight ? {} : { fuelMinutes }),
+    };
   });
   const arrivalsBySize = { small: 0, medium: 0, large: 0 };
   const arrivalsByPurpose = { passenger: { small: 0, medium: 0, large: 0 }, cargo: { small: 0, medium: 0, large: 0 } };
@@ -271,7 +307,11 @@ export function planDay(setup: DayPlanSetup): DayPlan {
     quota,
     schedule,
     forecast: {
-      demand: demand + extraWanted, quota, arrivalsBySize, arrivalsByPurpose, turnedAway: { ...turnedAway, total },
+      demand: demand + extraWanted,
+      quota,
+      arrivalsBySize,
+      arrivalsByPurpose,
+      turnedAway: { ...turnedAway, total },
       turnedAwayDetail: [...detail.values()].sort((a, b) => b.count - a.count),
       maxMovements: schedule.reduce((n, f) => n + (f.overnight ? 1 : 2), 0),
       peakHour: perHour.indexOf(Math.max(...perHour)),

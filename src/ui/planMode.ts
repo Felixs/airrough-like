@@ -1,6 +1,14 @@
 import { moneyWarnings, upgradeOffers, runCalendar, suggestions, type MoneyWarning, type UpgradeId } from '../sim/plan';
 import { lastDayReport, wireLastDayReport, type WatchDay } from './dayReport';
-import { BONUS_TWIST_SCORE_PER_WEEK, canTakeBonusTwist, dayPlan, dayTwists, estimateDay, upkeep, type RunState } from '../sim/run';
+import {
+  BONUS_TWIST_SCORE_PER_WEEK,
+  canTakeBonusTwist,
+  dayPlan,
+  dayTwists,
+  estimateDay,
+  upkeep,
+  type RunState,
+} from '../sim/run';
 import { FAMILY_NAME, type Twist } from '../sim/twists';
 import { WEEKDAY_NAMES } from '../sim/schedule';
 import { mountBuildMode, type BuildModeView } from './buildMode';
@@ -17,7 +25,14 @@ const UPGRADE_GROUPS: ReadonlyArray<{ title: string; ids: readonly UpgradeId[] }
   { title: 'ATC Tower', ids: ['radar', 'groundRadar', 'weatherStation', 'controllerTraining'] },
   { title: 'Safety', ids: ['fireRescue'] },
 ];
-const UPGRADE_ICON: Record<UpgradeId, string> = { surface: '💡', radar: '📡', groundRadar: '🛰', weatherStation: '🌦', controllerTraining: '🎧', fireRescue: '🚒' };
+const UPGRADE_ICON: Record<UpgradeId, string> = {
+  surface: '💡',
+  radar: '📡',
+  groundRadar: '🛰',
+  weatherStation: '🌦',
+  controllerTraining: '🎧',
+  fireRescue: '🚒',
+};
 
 export interface PlanModeHandlers {
   /** Buys an upgrade and returns the updated Run (or throws with a reason). */
@@ -88,7 +103,8 @@ export function showPlanMode(root: HTMLElement, initial: RunState, handlers: Pla
       }
     };
     window.addEventListener('keydown', onKey, true);
-    for (const b of dialog.querySelectorAll<HTMLButtonElement>('button[data-choice]')) b.addEventListener('click', () => choose(b.dataset.choice));
+    for (const b of dialog.querySelectorAll<HTMLButtonElement>('button[data-choice]'))
+      b.addEventListener('click', () => choose(b.dataset.choice));
     dialog.querySelector<HTMLButtonElement>('button[data-choice="build"]')!.focus();
   };
 
@@ -123,13 +139,26 @@ export function showPlanMode(root: HTMLElement, initial: RunState, handlers: Pla
         <button type="button" class="options-button" data-options aria-keyshortcuts="O" title="Options (O)">⚙ Options</button>
         <button type="button" class="start">Start Day ▶</button>
       </header>
-      ${tab === 'build' ? '<div class="plan-build"></div>' : tab === 'lastDay' ? `<div class="plan-body last-day"><div class="card report report-inline">${last ? lastDayReport(run, !!handlers.watch?.()) : '<p>No Day played yet.</p>'}</div></div>` : `<div class="plan-body dash">
-        <section class="warnings${warnings.length ? '' : ' clear'}" aria-label="Money at risk tomorrow">${warnings.length
-          ? `<h3>Money at risk · ${dayName(run.week, run.weekday)}${lostTotal ? ` <span class="lost">≈ −${money(lostTotal)} in fees</span>` : ''}</h3>
-            <ul>${warnings.map((w) => `<li class="warning ${w.severity}"><span class="w-icon" aria-hidden="true">${WARN_ICON[w.kind]}</span>
+      ${
+        tab === 'build'
+          ? '<div class="plan-build"></div>'
+          : tab === 'lastDay'
+            ? `<div class="plan-body last-day"><div class="card report report-inline">${last ? lastDayReport(run, !!handlers.watch?.()) : '<p>No Day played yet.</p>'}</div></div>`
+            : `<div class="plan-body dash">
+        <section class="warnings${warnings.length ? '' : ' clear'}" aria-label="Money at risk tomorrow">${
+          warnings.length
+            ? `<h3>Money at risk · ${dayName(run.week, run.weekday)}${lostTotal ? ` <span class="lost">≈ −${money(lostTotal)} in fees</span>` : ''}</h3>
+            <ul>${warnings
+              .map(
+                (
+                  w,
+                ) => `<li class="warning ${w.severity}"><span class="w-icon" aria-hidden="true">${WARN_ICON[w.kind]}</span>
               <div><b>${esc(w.title)}</b>${w.lost ? ` <span class="lost">≈ −${money(w.lost)}</span>` : ''}<br><span class="w-detail">${esc(w.detail)}</span> <span class="w-fix">→ ${esc(w.fix)}</span></div>
-              ${w.upgrade ? `<button type="button" class="w-act" data-buy="${w.upgrade}">Buy</button>` : '<button type="button" class="w-act" data-tab="build">Build</button>'}</li>`).join('')}</ul>`
-          : `<h3>✓ Nothing costs money tomorrow</h3><p>Every flight that wants to come can come, and nothing lands in the dark without lights.</p>`}</section>
+              ${w.upgrade ? `<button type="button" class="w-act" data-buy="${w.upgrade}">Buy</button>` : '<button type="button" class="w-act" data-tab="build">Build</button>'}</li>`,
+              )
+              .join('')}</ul>`
+            : `<h3>✓ Nothing costs money tomorrow</h3><p>Every flight that wants to come can come, and nothing lands in the dark without lights.</p>`
+        }</section>
         <section class="col">
           <div class="card forecast"><h3>Forecast · ${dayName(run.week, run.weekday)}</h3>
             ${twists.map((t) => `<p class="twist" title="${esc(t.description)}">${ICON[t.family]} <b>${esc(t.name)}</b> · ${esc(t.description)}</p>`).join('')}
@@ -152,57 +181,95 @@ export function showPlanMode(root: HTMLElement, initial: RunState, handlers: Pla
               <dt>Expected net</dt><dd class="expect ${est.net < 0 ? 'neg' : 'pos'}">≈ ${est.net >= 0 ? '+' : ''}${money(est.net)}</dd>
               <dt>Money after the Day</dt><dd class="expect">≈ ${money(est.moneyAfter)}</dd>
             </dl></div>
-          ${run.contracts?.length ? `<div class="card contracts-card"><h3>Airline Contracts</h3>
+          ${
+            run.contracts?.length
+              ? `<div class="card contracts-card"><h3>Airline Contracts</h3>
             <div class="contracts compact">${run.contracts.map((c) => contractCard(c)).join('')}</div>
-            <p class="note">Already in the Forecast and the expected fees.</p></div>` : ''}
+            <p class="note">Already in the Forecast and the expected fees.</p></div>`
+              : ''
+          }
           ${run.freePlots ? `<div class="card"><p class="note">🗺 Land Grant: your next ${run.freePlots === 1 ? 'Land Plot is' : `${run.freePlots} Land Plots are`} free (Build · Land).</p></div>` : ''}
         </section>
         <section class="col wide">
           <div class="card calendar"><h3>Run Calendar <small>click a Day for details</small></h3>
             <div class="week head"><span></span>${WEEKDAY_NAMES.map((n) => `<span>${n}</span>`).join('')}</div>
-            ${calendar.map((w) => `<div class="week${w.locked ? ' locked' : ''}"><span class="wk">W${w.week}</span>${w.days.map((d) => {
-              const isPicked = pick.week === w.week && pick.weekday === d.weekday;
-              const cls = ['day', d.state, d.boss ? 'boss' : '', d.rush ? 'rush' : '', d.result && !d.result.quotaMet ? 'missed' : '', isPicked ? 'picked' : ''].join(' ');
-              const marks = `${d.boss ? '♛' : d.rush ? '⇈' : ''}${d.twists.map((t) => ICON[t.family]).join('')}`;
-              const mark = d.result ? (d.result.quotaMet ? '✓' : '✗') : '';
-              if (w.locked) return `<span class="${cls}" aria-disabled="true"><span class="icons">${d.boss ? '♛' : ''}</span>🔒</span>`;
-              return `<button type="button" class="${cls}" data-week="${w.week}" data-weekday="${d.weekday}" aria-pressed="${isPicked}"
+            ${calendar
+              .map(
+                (w) =>
+                  `<div class="week${w.locked ? ' locked' : ''}"><span class="wk">W${w.week}</span>${w.days
+                    .map((d) => {
+                      const isPicked = pick.week === w.week && pick.weekday === d.weekday;
+                      const cls = [
+                        'day',
+                        d.state,
+                        d.boss ? 'boss' : '',
+                        d.rush ? 'rush' : '',
+                        d.result && !d.result.quotaMet ? 'missed' : '',
+                        isPicked ? 'picked' : '',
+                      ].join(' ');
+                      const marks = `${d.boss ? '♛' : d.rush ? '⇈' : ''}${d.twists.map((t) => ICON[t.family]).join('')}`;
+                      const mark = d.result ? (d.result.quotaMet ? '✓' : '✗') : '';
+                      if (w.locked)
+                        return `<span class="${cls}" aria-disabled="true"><span class="icons">${d.boss ? '♛' : ''}</span>🔒</span>`;
+                      return `<button type="button" class="${cls}" data-week="${w.week}" data-weekday="${d.weekday}" aria-pressed="${isPicked}"
                 aria-label="${esc(`${WEEKDAY_NAMES[d.weekday]} Week ${w.week}: Quota ${d.quota}, Demand ${d.demand}${d.boss ? ', Boss Day' : d.rush ? ', Rush Day' : ''}${mark ? `, ${d.result!.quotaMet ? 'met' : 'missed'}` : ''}`)}">
                 <span class="icons">${marks || '&nbsp;'}</span><b class="q">${d.quota}</b><small>D ${d.demand}</small>${mark ? `<i class="mark">${mark}</i>` : ''}</button>`;
-            }).join('')}</div>`).join('')}
+                    })
+                    .join('')}</div>`,
+              )
+              .join('')}
             <p class="legend">♛ Boss Day · ⇈ Rush Day · ☁ Weather · ⚠ Infrastructure · ▲ Traffic surge · big number = Quota, D = Demand</p>
           </div>
-          ${picked ? `<div class="card day-detail${picked.boss ? ' boss' : ''}"><h3>${dayName(pick.week, pick.weekday)}${picked.boss ? ' · Boss Day' : picked.rush ? ' · Rush Day' : ''}${picked.state === 'today' ? ' · next' : ''}</h3>
+          ${
+            picked
+              ? `<div class="card day-detail${picked.boss ? ' boss' : ''}"><h3>${dayName(pick.week, pick.weekday)}${picked.boss ? ' · Boss Day' : picked.rush ? ' · Rush Day' : ''}${picked.state === 'today' ? ' · next' : ''}</h3>
             <div class="kpis">
               <div class="kpi"><span class="kpi-label">Quota</span><b class="kpi-value">${picked.quota}</b><span class="kpi-note">Movements (${picked.boss ? '90' : '75'}% of Demand × 2)</span></div>
               <div class="kpi"><span class="kpi-label">Demand</span><b class="kpi-value">${picked.demand}</b><span class="kpi-note">flights want to come</span></div>
               <div class="kpi"><span class="kpi-label">${picked.result ? 'Result' : 'Twists'}</span><b class="kpi-value ${picked.result ? (picked.result.quotaMet ? 'ok' : 'bad') : ''}">${picked.result ? `${picked.result.movements}/${picked.result.quota}` : picked.twists.length || '–'}</b><span class="kpi-note">${picked.result ? (picked.result.quotaMet ? '✓ Quota met' : '✗ Quota missed') : picked.twists.length ? 'see below' : 'a normal Day'}</span></div>
             </div>
             ${picked.twists.map((t) => `<p class="boss-twist">${ICON[t.family]} <b>${esc(t.name)}</b> · ${FAMILY_NAME[t.family]} Severity ${t.severity}<br>${esc(t.description)}</p>`).join('')}
-            ${picked.rush ? '<p class="note">Rush Day: about twice the traffic of a weekday.</p>' : ''}${picked.boss ? '<p class="note">Boss Day: peak traffic and a Boss Twist; the Quota is 90% of Demand.</p>' : ''}</div>` : ''}
-          ${canTakeBonusTwist(run) ? `<div class="card bonus-card"><h3>Bonus Twist</h3>
-            <label class="check"><input type="checkbox" data-bonus ${run.bonusTwist ? 'checked' : ''}> Add a Twist to ${dayName(run.week, run.weekday)} for +${(BONUS_TWIST_SCORE_PER_WEEK * run.week).toLocaleString('en-US')} Score if the Quota is met</label></div>` : ''}
+            ${picked.rush ? '<p class="note">Rush Day: about twice the traffic of a weekday.</p>' : ''}${picked.boss ? '<p class="note">Boss Day: peak traffic and a Boss Twist; the Quota is 90% of Demand.</p>' : ''}</div>`
+              : ''
+          }
+          ${
+            canTakeBonusTwist(run)
+              ? `<div class="card bonus-card"><h3>Bonus Twist</h3>
+            <label class="check"><input type="checkbox" data-bonus ${run.bonusTwist ? 'checked' : ''}> Add a Twist to ${dayName(run.week, run.weekday)} for +${(BONUS_TWIST_SCORE_PER_WEEK * run.week).toLocaleString('en-US')} Score if the Quota is met</label></div>`
+              : ''
+          }
         </section>
         <section class="col">
           <div class="card"><h3>Upgrades</h3>
-            ${UPGRADE_GROUPS.map((g) => `<h4>${g.title}</h4><div class="offers">${offers.filter((o) => g.ids.includes(o.id)).map((o) => `<button type="button" class="offer" data-buy="${o.id}" ${o.available ? '' : 'disabled'}
+            ${UPGRADE_GROUPS.map(
+              (g) =>
+                `<h4>${g.title}</h4><div class="offers">${offers
+                  .filter((o) => g.ids.includes(o.id))
+                  .map(
+                    (o) => `<button type="button" class="offer" data-buy="${o.id}" ${o.available ? '' : 'disabled'}
                 title="${esc(`${o.effect}. Upkeep ${o.upkeepDelta >= 0 ? '+' : ''}${money(o.upkeepDelta)}/Day.${o.reason ? ` ${o.reason}.` : ''}`)}">
               <span class="o-icon" aria-hidden="true">${UPGRADE_ICON[o.id]}</span><b>${esc(o.label)}</b><span class="cost">${o.nextLevel === null ? 'Max' : money(o.cost)}</span>
               <small class="effect">${esc(o.effect)}</small>
-              ${o.reason && o.nextLevel !== null ? `<small>${esc(o.reason)}</small>` : ''}</button>`).join('')}</div>`).join('')}
+              ${o.reason && o.nextLevel !== null ? `<small>${esc(o.reason)}</small>` : ''}</button>`,
+                  )
+                  .join('')}</div>`,
+            ).join('')}
             <p class="msg" role="status"></p></div>
           ${tips.length ? `<div class="card"><h3>Suggested</h3><ul class="tips">${tips.map((t) => `<li>${esc(t.text)}</li>`).join('')}</ul></div>` : ''}
         </section>
-      </div>`}`;
+      </div>`
+      }`;
 
     const lastDay = el.querySelector<HTMLElement>('.last-day .report-inline');
     if (lastDay && last) wireLastDayReport(lastDay, run, handlers.watch?.(), (hidden) => (el.hidden = hidden), false);
     el.querySelector<HTMLButtonElement>('[data-options]')!.addEventListener('click', () => handlers.onOpenOptions());
-    el.querySelector<HTMLButtonElement>('.start')!.addEventListener('click', () => leaveBuild(() => {
-      build?.destroy();
-      el.remove();
-      handlers.onStartDay();
-    }));
+    el.querySelector<HTMLButtonElement>('.start')!.addEventListener('click', () =>
+      leaveBuild(() => {
+        build?.destroy();
+        el.remove();
+        handlers.onStartDay();
+      }),
+    );
     el.querySelector<HTMLInputElement>('input[data-bonus]')?.addEventListener('change', (e) => {
       run = handlers.onBonusTwist((e.target as HTMLInputElement).checked);
       render();
@@ -233,7 +300,9 @@ export function showPlanMode(root: HTMLElement, initial: RunState, handlers: Pla
       b.addEventListener('click', () => {
         pick = { week: Number(b.dataset.week), weekday: Number(b.dataset.weekday) };
         render();
-        el.querySelector<HTMLButtonElement>(`button[data-week="${pick.week}"][data-weekday="${pick.weekday}"]`)?.focus();
+        el.querySelector<HTMLButtonElement>(
+          `button[data-week="${pick.week}"][data-weekday="${pick.weekday}"]`,
+        )?.focus();
       });
     }
     for (const b of el.querySelectorAll<HTMLButtonElement>('button[data-buy]')) {

@@ -22,15 +22,28 @@ export class PerfOverlay {
   private lastText = 0;
   private cpu = 0;
 
-  constructor(host: HTMLElement, private readonly scene: Scene) {
+  constructor(
+    host: HTMLElement,
+    private readonly scene: Scene,
+  ) {
     this.stats = new SceneInstrumentation(scene);
     this.stats.captureFrameTime = true;
     this.el = document.createElement('pre');
     this.el.className = 'perf-overlay';
     this.el.setAttribute('aria-hidden', 'true');
     Object.assign(this.el.style, {
-      position: 'fixed', left: '8px', bottom: '8px', zIndex: '1000', margin: '0', padding: '6px 8px', pointerEvents: 'none',
-      font: '11px/1.35 var(--mono)', color: 'var(--text)', background: 'var(--chip-bg)', borderRadius: '4px', whiteSpace: 'pre',
+      position: 'fixed',
+      left: '8px',
+      bottom: '8px',
+      zIndex: '1000',
+      margin: '0',
+      padding: '6px 8px',
+      pointerEvents: 'none',
+      font: '11px/1.35 var(--mono)',
+      color: 'var(--text)',
+      background: 'var(--chip-bg)',
+      borderRadius: '4px',
+      whiteSpace: 'pre',
     });
     this.el.textContent = 'measuring…';
     (host.ownerDocument ?? document).body.appendChild(this.el);

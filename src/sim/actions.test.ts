@@ -1,8 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { createLayout, startingAirport, type Structure, type SupportRole } from './layout';
 import {
-  acknowledgeAlert, actionAvailability, createSimulation, resolveEmergency, resolveFuel, secondRollChance, stepSimulation, useAction,
-  type ScheduledFlight, type Simulation, type SimulationSetup,
+  acknowledgeAlert,
+  actionAvailability,
+  createSimulation,
+  resolveEmergency,
+  resolveFuel,
+  secondRollChance,
+  stepSimulation,
+  useAction,
+  type ScheduledFlight,
+  type Simulation,
+  type SimulationSetup,
 } from './simulation';
 
 const base = startingAirport();
@@ -19,7 +28,8 @@ const runUntil = (sim: Simulation, minute: number) => {
   return s;
 };
 const flight = (s: Simulation, id: string) => s.flights.find((f) => f.id === id)!;
-const sim = (schedule: ScheduledFlight[], extra: Partial<SimulationSetup> = {}) => createSimulation({ layout: all, schedule, seed: 1, ...extra });
+const sim = (schedule: ScheduledFlight[], extra: Partial<SimulationSetup> = {}) =>
+  createSimulation({ layout: all, schedule, seed: 1, ...extra });
 
 describe('Emergency Action availability', () => {
   it('need their Support Building', () => {
@@ -31,7 +41,14 @@ describe('Emergency Action availability', () => {
   });
 
   it('go on cooldown after use: Priority Landing 90 min, Manual Divert 60 min, Rush Turnaround 90 min', () => {
-    const s = runUntil(sim([{ id: 'H', type: 'B77W', arrivalMinute: 360 }, { id: 'H2', type: 'B77W', arrivalMinute: 360 }, { id: 'A', type: 'A320', arrivalMinute: 360 }]), 400);
+    const s = runUntil(
+      sim([
+        { id: 'H', type: 'B77W', arrivalMinute: 360 },
+        { id: 'H2', type: 'B77W', arrivalMinute: 360 },
+        { id: 'A', type: 'A320', arrivalMinute: 360 },
+      ]),
+      400,
+    );
     expect(useAction(s, 'priorityLanding', 'H').cooldownUntil.priorityLanding).toBe(490);
     expect(useAction(s, 'manualDivert', 'H').cooldownUntil.manualDivert).toBe(460);
     const used = useAction(s, 'manualDivert', 'H');
@@ -42,7 +59,14 @@ describe('Emergency Action availability', () => {
 
 describe('Emergency Actions', () => {
   it('Priority Landing moves a Holding aircraft to the front of the landing queue', () => {
-    const s = runUntil(sim([{ id: 'A', type: 'A320', arrivalMinute: 400 }, { id: 'B', type: 'A320', arrivalMinute: 400 }, { id: 'C', type: 'A320', arrivalMinute: 400 }]), 400.25);
+    const s = runUntil(
+      sim([
+        { id: 'A', type: 'A320', arrivalMinute: 400 },
+        { id: 'B', type: 'A320', arrivalMinute: 400 },
+        { id: 'C', type: 'A320', arrivalMinute: 400 },
+      ]),
+      400.25,
+    );
     const boosted = useAction(s, 'priorityLanding', 'C');
     const later = runUntil(boosted, 405);
     expect(flight(later, 'C').phase).not.toBe('holding');
@@ -58,7 +82,8 @@ describe('Emergency Actions', () => {
 
   it('Rush Turnaround halves the Turnaround at the Stand the most urgent Holding aircraft waits for', () => {
     // Four A320s fill the Terminal Stands; the Bay is taken too; a fifth waits in Holding
-    const schedule = ['1', '2', '3', '4', 'X'].map((id): ScheduledFlight => ({ id, type: 'A320', arrivalMinute: 360, fuelMinutes: 200 }))
+    const schedule = ['1', '2', '3', '4', 'X']
+      .map((id): ScheduledFlight => ({ id, type: 'A320', arrivalMinute: 360, fuelMinutes: 200 }))
       .concat({ id: 'W', type: 'A320', arrivalMinute: 381, fuelMinutes: 30 });
     const s = runUntil(sim(schedule), 390);
     expect(flight(s, 'W').phase).toBe('holding');
@@ -105,7 +130,17 @@ describe('Low fuel', () => {
     const schedule: ScheduledFlight[] = [{ id: 'H', type: 'C208', arrivalMinute: 360, fuelMinutes: 11 }];
     let crashed = 0;
     for (let seed = 1; seed <= 400 && !crashed; seed++) {
-      let s = runUntil(createSimulation({ layout: all, schedule, seed, runwayBlockedUntil: 365, riskMultiplier: 100, askOnLowFuel: true }), 364);
+      let s = runUntil(
+        createSimulation({
+          layout: all,
+          schedule,
+          seed,
+          runwayBlockedUntil: 365,
+          riskMultiplier: 100,
+          askOnLowFuel: true,
+        }),
+        364,
+      );
       if (s.pendingAlert?.kind !== 'fuel') continue;
       s = runUntil(resolveFuel(s, 'mayday'), 380);
       if (s.pendingAlert?.kind === 'emergency') s = runUntil(resolveEmergency(s), 390);

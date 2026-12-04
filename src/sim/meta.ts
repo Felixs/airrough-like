@@ -7,13 +7,31 @@ import type { RunState } from './run';
 import { airMiles } from './run';
 
 export type UnlockableId =
-  | 'adminOffice' | 'rampAgentStation' | 'cargoApronLighting'
-  | 'airlineOffice' | 'fuelFarm' | 'fireRescueStation' | 'deIcingPad' | 'bonusTwists' | 'towerLevel45'
-  | 'tradeOffContracts' | 'growthContracts';
+  | 'adminOffice'
+  | 'rampAgentStation'
+  | 'cargoApronLighting'
+  | 'airlineOffice'
+  | 'fuelFarm'
+  | 'fireRescueStation'
+  | 'deIcingPad'
+  | 'bonusTwists'
+  | 'towerLevel45'
+  | 'tradeOffContracts'
+  | 'growthContracts';
 
 export type BoostId =
-  | 'higherFees' | 'lowerUpkeep' | 'longerFuel' | 'shorterCooldowns' | 'fasterTurnaround' | 'cheaperTaxiways' | 'cheaperLand'
-  | 'fasterFireCrews' | 'startingMoney' | 'startingHoldingBay' | 'largerStartingLand' | 'betterStartingRadar';
+  | 'higherFees'
+  | 'lowerUpkeep'
+  | 'longerFuel'
+  | 'shorterCooldowns'
+  | 'fasterTurnaround'
+  | 'cheaperTaxiways'
+  | 'cheaperLand'
+  | 'fasterFireCrews'
+  | 'startingMoney'
+  | 'startingHoldingBay'
+  | 'largerStartingLand'
+  | 'betterStartingRadar';
 
 export interface MetaState {
   readonly airMiles: number;
@@ -24,22 +42,61 @@ export interface MetaState {
   readonly credited: Readonly<Record<string, number>>;
 }
 
-export const UNLOCKABLES: ReadonlyArray<{ readonly id: UnlockableId; readonly name: string; readonly effect: string; readonly cost: number }> = [
+export const UNLOCKABLES: ReadonlyArray<{
+  readonly id: UnlockableId;
+  readonly name: string;
+  readonly effect: string;
+  readonly cost: number;
+}> = [
   { id: 'adminOffice', name: 'Admin Office', effect: 'Building that enables Manual Divert', cost: 300 },
   { id: 'rampAgentStation', name: 'Ramp Agent Station', effect: 'Building that enables Rush Turnaround', cost: 500 },
-  { id: 'cargoApronLighting', name: 'Cargo apron lighting', effect: 'Cargo Turnarounds 20% faster after dusk', cost: 500 },
+  {
+    id: 'cargoApronLighting',
+    name: 'Cargo apron lighting',
+    effect: 'Cargo Turnarounds 20% faster after dusk',
+    cost: 500,
+  },
   { id: 'airlineOffice', name: 'Airline Office', effect: 'Building that enables Priority Landing', cost: 600 },
   { id: 'fuelFarm', name: 'Fuel farm', effect: 'Building: arriving aircraft carry +5 min Fuel Reserve', cost: 600 },
-  { id: 'fireRescueStation', name: 'Fire & Rescue Station', effect: 'Building that clears Crashes and Incidents faster; levels in Plan Mode', cost: 700 },
-  { id: 'deIcingPad', name: 'De-icing pad', effect: 'Building: Weather Twists raise error chances 30% less', cost: 800 },
-  { id: 'bonusTwists', name: 'Bonus Twists', effect: 'In Plan Mode, add a Twist to a weekday for extra Score', cost: 1_000 },
-  { id: 'tradeOffContracts', name: 'Trade-off Contracts', effect: 'Airline Contracts with a big bonus and a catch can be offered', cost: 600 },
-  { id: 'growthContracts', name: 'Growth Contracts', effect: 'Airline Contracts that add flights (and Quota) for a bigger bonus can be offered', cost: 800 },
+  {
+    id: 'fireRescueStation',
+    name: 'Fire & Rescue Station',
+    effect: 'Building that clears Crashes and Incidents faster; levels in Plan Mode',
+    cost: 700,
+  },
+  {
+    id: 'deIcingPad',
+    name: 'De-icing pad',
+    effect: 'Building: Weather Twists raise error chances 30% less',
+    cost: 800,
+  },
+  {
+    id: 'bonusTwists',
+    name: 'Bonus Twists',
+    effect: 'In Plan Mode, add a Twist to a weekday for extra Score',
+    cost: 1_000,
+  },
+  {
+    id: 'tradeOffContracts',
+    name: 'Trade-off Contracts',
+    effect: 'Airline Contracts with a big bonus and a catch can be offered',
+    cost: 600,
+  },
+  {
+    id: 'growthContracts',
+    name: 'Growth Contracts',
+    effect: 'Airline Contracts that add flights (and Quota) for a bigger bonus can be offered',
+    cost: 800,
+  },
   { id: 'towerLevel45', name: 'Tower Modules 4–5', effect: 'Tower Modules can go to level 4 and 5', cost: 1_200 },
 ];
 
 export const BOOSTS: ReadonlyArray<{
-  readonly id: BoostId; readonly name: string; readonly perLevel: string; readonly maxLevel: number; readonly needs?: UnlockableId;
+  readonly id: BoostId;
+  readonly name: string;
+  readonly perLevel: string;
+  readonly maxLevel: number;
+  readonly needs?: UnlockableId;
 }> = [
   { id: 'higherFees', name: 'Higher fees', perLevel: '+5% Arrival and Departure Fees', maxLevel: 3 },
   { id: 'lowerUpkeep', name: 'Lower Upkeep', perLevel: '−5% Upkeep', maxLevel: 3 },
@@ -48,9 +105,20 @@ export const BOOSTS: ReadonlyArray<{
   { id: 'fasterTurnaround', name: 'Faster Turnaround', perLevel: '−5% Turnaround', maxLevel: 3 },
   { id: 'cheaperTaxiways', name: 'Cheaper Taxiways', perLevel: '−10% Taxiway price', maxLevel: 3 },
   { id: 'cheaperLand', name: 'Cheaper Land', perLevel: '−10% Land Plot price', maxLevel: 3 },
-  { id: 'fasterFireCrews', name: 'Faster fire crews', perLevel: '−10% Runway blockage', maxLevel: 3, needs: 'fireRescueStation' },
+  {
+    id: 'fasterFireCrews',
+    name: 'Faster fire crews',
+    perLevel: '−10% Runway blockage',
+    maxLevel: 3,
+    needs: 'fireRescueStation',
+  },
   { id: 'startingMoney', name: 'Starting Money', perLevel: '+$15,000 at the start of a Run', maxLevel: 3 },
-  { id: 'startingHoldingBay', name: 'Starting Holding Bay', perLevel: 'Start with a third, Medium Holding Bay', maxLevel: 1 },
+  {
+    id: 'startingHoldingBay',
+    name: 'Starting Holding Bay',
+    perLevel: 'Start with a third, Medium Holding Bay',
+    maxLevel: 1,
+  },
   { id: 'largerStartingLand', name: 'Larger starting land', perLevel: 'Start with one more Land Plot', maxLevel: 1 },
   { id: 'betterStartingRadar', name: 'Better starting Radar', perLevel: '+1 starting Radar level', maxLevel: 2 },
 ];
@@ -125,14 +193,34 @@ export function metaShop(meta: MetaState): { unlockables: ShopItem[]; boosts: Sh
     unlockables: UNLOCKABLES.map((u) => {
       const owned = meta.unlocks.includes(u.id);
       const reason = owned ? 'Owned' : short(u.cost);
-      return { id: u.id, name: u.name, effect: u.effect, level: owned ? 1 : 0, maxLevel: 1, cost: u.cost, available: reason === null, reason, locked: false };
+      return {
+        id: u.id,
+        name: u.name,
+        effect: u.effect,
+        level: owned ? 1 : 0,
+        maxLevel: 1,
+        cost: u.cost,
+        available: reason === null,
+        reason,
+        locked: false,
+      };
     }),
     boosts: BOOSTS.map((b) => {
       const level = meta.boosts[b.id] ?? 0;
       const cost = BOOST_COST_PER_LEVEL * (level + 1);
       const locked = !!b.needs && !meta.unlocks.includes(b.needs);
       const reason = locked ? `Needs: ${unlockableName(b.needs!)}` : level >= b.maxLevel ? 'Max level' : short(cost);
-      return { id: b.id, name: b.name, effect: b.perLevel, level, maxLevel: b.maxLevel, cost, available: reason === null, reason, locked };
+      return {
+        id: b.id,
+        name: b.name,
+        effect: b.perLevel,
+        level,
+        maxLevel: b.maxLevel,
+        cost,
+        available: reason === null,
+        reason,
+        locked,
+      };
     }),
   };
 }

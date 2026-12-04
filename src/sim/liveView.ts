@@ -4,7 +4,17 @@
  */
 import { AIRCRAFT_TYPES, type AircraftTypeId, type Purpose } from './aircraft';
 import { runwayNames, type SizeClass } from './layout';
-import { ATC, HOURS, TIMINGS, isDark, windAt, type FlightPhase, type ScheduledFlight, type SimEvent, type Simulation } from './simulation';
+import {
+  ATC,
+  HOURS,
+  TIMINGS,
+  isDark,
+  windAt,
+  type FlightPhase,
+  type ScheduledFlight,
+  type SimEvent,
+  type Simulation,
+} from './simulation';
 
 interface StripBase {
   readonly id: string;
@@ -35,17 +45,35 @@ export interface GroundStrip extends StripBase {
 
 const GROUND: readonly FlightPhase[] = ['landing', 'taxiIn', 'inBay', 'onStand', 'taxiOut', 'holdShort', 'takeoff'];
 
-export function flightStrips(sim: Simulation): { inbound: InboundStrip[]; holding: HoldingStrip[]; ground: GroundStrip[] } {
+export function flightStrips(sim: Simulation): {
+  inbound: InboundStrip[];
+  holding: HoldingStrip[];
+  ground: GroundStrip[];
+} {
   const base = (f: Simulation['flights'][number]): StripBase => ({
-    id: f.id, callsign: f.callsign ?? f.id, spoken: f.spoken ?? f.callsign ?? f.id,
-    type: f.type, size: AIRCRAFT_TYPES[f.type].size, purpose: AIRCRAFT_TYPES[f.type].purpose,
+    id: f.id,
+    callsign: f.callsign ?? f.id,
+    spoken: f.spoken ?? f.callsign ?? f.id,
+    type: f.type,
+    size: AIRCRAFT_TYPES[f.type].size,
+    purpose: AIRCRAFT_TYPES[f.type].purpose,
   });
   return {
-    inbound: sim.flights.filter((f) => f.phase === 'scheduled').sort((a, b) => a.arrivalMinute - b.arrivalMinute)
+    inbound: sim.flights
+      .filter((f) => f.phase === 'scheduled')
+      .sort((a, b) => a.arrivalMinute - b.arrivalMinute)
       .map((f) => ({ ...base(f), eta: f.arrivalMinute })),
-    holding: sim.flights.filter((f) => f.phase === 'holding').sort((a, b) => a.fuelMinutes - b.fuelMinutes)
-      .map((f) => ({ ...base(f), fuelMinutes: f.fuelMinutes, lowFuel: f.fuelMinutes < ATC.lowFuelMinutes, since: f.phaseStart })),
-    ground: sim.flights.filter((f) => GROUND.includes(f.phase))
+    holding: sim.flights
+      .filter((f) => f.phase === 'holding')
+      .sort((a, b) => a.fuelMinutes - b.fuelMinutes)
+      .map((f) => ({
+        ...base(f),
+        fuelMinutes: f.fuelMinutes,
+        lowFuel: f.fuelMinutes < ATC.lowFuelMinutes,
+        since: f.phaseStart,
+      })),
+    ground: sim.flights
+      .filter((f) => GROUND.includes(f.phase))
       .map((f) => ({ ...base(f), phase: f.phase, waiting: f.waitingSince !== undefined, spot: f.standId ?? f.bayId })),
   };
 }
@@ -60,9 +88,16 @@ export interface QuotaProgress {
 }
 
 export function quotaProgress(sim: Simulation, quota: number): QuotaProgress {
-  const share = Math.min(1, Math.max(0, (sim.clock.minute - HOURS.operationsStart) / (HOURS.curfew - HOURS.operationsStart)));
+  const share = Math.min(
+    1,
+    Math.max(0, (sim.clock.minute - HOURS.operationsStart) / (HOURS.curfew - HOURS.operationsStart)),
+  );
   return {
-    movements: sim.movements, quota, stillNeeded: Math.max(0, quota - sim.movements), pace: Math.round(quota * share), met: sim.movements >= quota,
+    movements: sim.movements,
+    quota,
+    stillNeeded: Math.max(0, quota - sim.movements),
+    pace: Math.round(quota * share),
+    met: sim.movements >= quota,
   };
 }
 
@@ -95,14 +130,21 @@ export function callsignOf(sim: Simulation, flightId: string): string {
 
 /** One line describing an event, e.g. "CRASH: LH 347 (−$10,000)". */
 export function describeEvent(sim: Simulation, e: SimEvent): string {
-  const hhmm = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(Math.floor(m % 60)).padStart(2, '0')}`;
-  const closed = e.blockedUntil === undefined ? '' : ` · ${e.kind === 'taxiIncident' ? 'Taxiway' : 'Runway'} closed until ${hhmm(e.blockedUntil)}`;
+  const hhmm = (m: number) =>
+    `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(Math.floor(m % 60)).padStart(2, '0')}`;
+  const closed =
+    e.blockedUntil === undefined
+      ? ''
+      : ` · ${e.kind === 'taxiIncident' ? 'Taxiway' : 'Runway'} closed until ${hhmm(e.blockedUntil)}`;
   return ALERT_TEXT[e.kind][1](callsignOf(sim, e.flightId)) + (e.story ? `: ${e.story}` : '') + closed;
 }
 
 export function alerts(sim: Simulation): Alert[] {
   return [...sim.events].reverse().map((e) => ({
-    minute: e.minute, kind: e.kind, severity: ALERT_TEXT[e.kind][0], text: describeEvent(sim, e),
+    minute: e.minute,
+    kind: e.kind,
+    severity: ALERT_TEXT[e.kind][0],
+    text: describeEvent(sim, e),
     flightId: e.kind !== 'runwayChange' && sim.flights.some((f) => f.id === e.flightId) ? e.flightId : null,
   }));
 }
@@ -124,8 +166,12 @@ export function standsStatus(sim: Simulation): SpotStatus[] {
     return { state, flightId: f?.id ?? null, aircraft: f?.type ?? null, id };
   };
   return [
-    ...sim.layout.stands.map((s): SpotStatus => ({ kind: 'stand', size: s.size, serves: s.serves, ...status(s.id, sim.standOccupant[s.id]) })),
-    ...sim.layout.holdingBays.map((b): SpotStatus => ({ kind: 'holdingBay', size: b.size, serves: 'any', ...status(b.id, sim.bayOccupant[b.id]) })),
+    ...sim.layout.stands.map(
+      (s): SpotStatus => ({ kind: 'stand', size: s.size, serves: s.serves, ...status(s.id, sim.standOccupant[s.id]) }),
+    ),
+    ...sim.layout.holdingBays.map(
+      (b): SpotStatus => ({ kind: 'holdingBay', size: b.size, serves: 'any', ...status(b.id, sim.bayOccupant[b.id]) }),
+    ),
   ];
 }
 
@@ -149,7 +195,8 @@ export function runwayStatuses(sim: Simulation): RunwayStatus[] {
     const blockedUntil = Math.max(sim.runwayBlockedUntil[i] ?? 0, closedTo);
     const ilsOnly = active.some((w) => w.kind === 'ilsOnly') && (sim.noLights || r.surface !== 'ils');
     if (!sim.network.runways.some((a) => a.index === i)) return { name, state: 'unconnected', until: null, wind };
-    if (now < HOURS.operationsStart || now >= HOURS.curfew) return { name, state: 'curfew', until: HOURS.operationsStart, wind };
+    if (now < HOURS.operationsStart || now >= HOURS.curfew)
+      return { name, state: 'curfew', until: HOURS.operationsStart, wind };
     if (now < blockedUntil) return { name, state: 'blocked', until: blockedUntil, wind };
     if (now < (sim.changeoverUntil[i] ?? 0)) return { name, state: 'changeover', until: sim.changeoverUntil[i]!, wind };
     if (isDark(now) && !lit) return { name, state: 'dark', until: null, wind };
@@ -184,6 +231,7 @@ export function movementsPerHour(sim: Simulation, schedule: readonly ScheduledFl
     }
   }
   const out: HourBar[] = [];
-  for (let hour = 5; hour < 24; hour++) out.push({ hour, done: sim.movementsByHour[hour] ?? 0, forecast: forecast[hour] ?? 0 });
+  for (let hour = 5; hour < 24; hour++)
+    out.push({ hour, done: sim.movementsByHour[hour] ?? 0, forecast: forecast[hour] ?? 0 });
   return out;
 }

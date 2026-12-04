@@ -1,10 +1,43 @@
 import { worldBounds } from '../render/bounds';
 import { AirportView } from '../render/view';
 import {
-  applyChange, BUILD_COSTS, MAIN_BUILDING, checkChange, confirmBuild, lengthened, newBuilding, newHoldingBay, newRunway, newStand, nextPlotPrice, openBuild, placeSpot,
-  priceOf, ROLE_NAME, pendingTotal, snappedTaxiway, structureAt, undoPending, type BuildSession, type Change, type PlacementCheck,
+  applyChange,
+  BUILD_COSTS,
+  MAIN_BUILDING,
+  checkChange,
+  confirmBuild,
+  lengthened,
+  newBuilding,
+  newHoldingBay,
+  newRunway,
+  newStand,
+  nextPlotPrice,
+  openBuild,
+  placeSpot,
+  priceOf,
+  ROLE_NAME,
+  pendingTotal,
+  snappedTaxiway,
+  structureAt,
+  undoPending,
+  type BuildSession,
+  type Change,
+  type PlacementCheck,
 } from '../sim/build';
-import { LENGTH_NAME, runwayEndZones, SIZE_NAME, spotEntry, standGap, WORLD, type RunwayLength, type SizeClass, type Stand, type Structure, type SupportRole, type TileRect } from '../sim/layout';
+import {
+  LENGTH_NAME,
+  runwayEndZones,
+  SIZE_NAME,
+  spotEntry,
+  standGap,
+  WORLD,
+  type RunwayLength,
+  type SizeClass,
+  type Stand,
+  type Structure,
+  type SupportRole,
+  type TileRect,
+} from '../sim/layout';
 import type { RunState } from '../sim/run';
 import type { UnlockableId } from '../sim/meta';
 import { standDistanceFactor } from '../sim/simulation';
@@ -13,14 +46,22 @@ import { esc, money } from '../sim/text';
 
 type Tool = 'taxiway' | 'stand' | 'holdingBay' | 'runway' | 'building' | 'land' | 'move' | 'demolish';
 const TOOLS: ReadonlyArray<readonly [Tool, string, string]> = [
-  ['taxiway', 'Taxiway', 't'], ['stand', 'Stands', 's'], ['holdingBay', 'Holding Bay', 'b'], ['runway', 'Runways', 'r'],
-  ['building', 'Buildings', 'u'], ['land', 'Land', 'l'], ['move', 'Move', 'm'], ['demolish', 'Demolish', 'd'],
+  ['taxiway', 'Taxiway', 't'],
+  ['stand', 'Stands', 's'],
+  ['holdingBay', 'Holding Bay', 'b'],
+  ['runway', 'Runways', 'r'],
+  ['building', 'Buildings', 'u'],
+  ['land', 'Land', 'l'],
+  ['move', 'Move', 'm'],
+  ['demolish', 'Demolish', 'd'],
 ];
 const HINT: Record<Tool, string> = {
   taxiway: 'Drag on the map to draw a Taxiway.',
-  stand: 'Click to place a Stand (top-left at the cursor). Touching its building it works at full speed; away from it the outline turns amber and Turnarounds take 15% longer per tile of gap (at most twice as long).',
+  stand:
+    'Click to place a Stand (top-left at the cursor). Touching its building it works at full speed; away from it the outline turns amber and Turnarounds take 15% longer per tile of gap (at most twice as long).',
   holdingBay: 'Click to place a Holding Bay (top-left at the cursor).',
-  runway: 'Click to place a new Runway (paved: Medium or Long; Grass strip: Short, Small aircraft, daylight), or pick “Lengthen” and click the end of a paved Runway to grow it on that side.',
+  runway:
+    'Click to place a new Runway (paved: Medium or Long; Grass strip: Short, Small aircraft, daylight), or pick “Lengthen” and click the end of a paved Runway to grow it on that side.',
   building: 'Click to place a building (top-left at the cursor).',
   land: 'Click a dimmed Land Plot next to your land to buy it.',
   move: 'Click a building, Stand or Holding Bay, then click where it should go (a building takes its Stands along). Free.',
@@ -29,12 +70,24 @@ const HINT: Record<Tool, string> = {
 
 type Building = SupportRole | 'terminal' | 'cargoHub' | 'terminalWing' | 'cargoWing';
 const TERMINAL_WING = { w: 3, h: 4 } as const;
-const SUPPORT_ROLES = ['rampAgentStation', 'adminOffice', 'airlineOffice', 'fireRescueStation', 'fuelFarm', 'deIcingPad'] as const;
+const SUPPORT_ROLES = [
+  'rampAgentStation',
+  'adminOffice',
+  'airlineOffice',
+  'fireRescueStation',
+  'fuelFarm',
+  'deIcingPad',
+] as const;
 
 /** The options a tool places with; each variant tile sets some of them. */
 interface BuildOptions {
-  size: SizeClass; serves: Stand['serves'];
-  length: RunwayLength; orientation: 'horizontal' | 'vertical'; runwayAction: 'new' | 'lengthen'; building: Building; surface: 'asphalt' | 'grass';
+  size: SizeClass;
+  serves: Stand['serves'];
+  length: RunwayLength;
+  orientation: 'horizontal' | 'vertical';
+  runwayAction: 'new' | 'lengthen';
+  building: Building;
+  surface: 'asphalt' | 'grass';
 }
 
 /** One tile in the variant picker: a small picture of what gets built, its name and its price. */
@@ -70,18 +123,37 @@ function runwayIcon(length: RunwayLength | 'lengthen', vertical: boolean, grass:
   const strip = vertical
     ? `<rect x="13" y="${12 - Math.min(l, 22) / 2}" width="6" height="${Math.min(l, 22)}" fill="${fill}"/>${grass ? '' : `<path d="M16 ${14 - Math.min(l, 22) / 2}V${10 + Math.min(l, 22) / 2}" stroke="#e8e8e8" stroke-width="0.7" stroke-dasharray="2 2"/>`}`
     : `<rect x="${16 - l / 2}" y="9" width="${l}" height="6" fill="${fill}"/>${grass ? '' : `<path d="M${18 - l / 2} 12H${14 + l / 2}" stroke="#e8e8e8" stroke-width="0.7" stroke-dasharray="2 2"/>`}`;
-  const arrow = length === 'lengthen' ? '<path d="M26 12h5m-2-2l2 2l-2 2M6 12H1m2-2l-2 2l2 2" stroke="#6fd08c" stroke-width="1" fill="none"/>' : '';
+  const arrow =
+    length === 'lengthen'
+      ? '<path d="M26 12h5m-2-2l2 2l-2 2M6 12H1m2-2l-2 2l2 2" stroke="#6fd08c" stroke-width="1" fill="none"/>'
+      : '';
   return svg(strip + arrow);
 }
 const BUILDING_GLYPH: Record<Building, string> = {
-  terminal: 'TERM', cargoHub: 'CARGO', terminalWing: 'T+', cargoWing: 'C+', rampAgentStation: 'RA', adminOffice: 'AO', airlineOffice: 'AL', fireRescueStation: 'FR', fuelFarm: 'F', deIcingPad: 'DI',
+  terminal: 'TERM',
+  cargoHub: 'CARGO',
+  terminalWing: 'T+',
+  cargoWing: 'C+',
+  rampAgentStation: 'RA',
+  adminOffice: 'AO',
+  airlineOffice: 'AL',
+  fireRescueStation: 'FR',
+  fuelFarm: 'F',
+  deIcingPad: 'DI',
 };
 function buildingIcon(b: Building): string {
   if (b === 'terminal' || b === 'cargoHub') {
     return svg(`<rect x="1" y="6" width="30" height="13" rx="1" fill="${b === 'terminal' ? '#4d6f8c' : '#8c6f3e'}" stroke="#0b1210"/>
       <text x="16" y="14.8" text-anchor="middle" font-size="6" font-family="monospace" font-weight="700" fill="#f2f5f4">${BUILDING_GLYPH[b]}</text>`);
   }
-  const color = b === 'terminalWing' ? '#4d6f8c' : b === 'cargoWing' ? '#8c6f3e' : b === 'fireRescueStation' ? '#8c4a42' : '#56645f';
+  const color =
+    b === 'terminalWing'
+      ? '#4d6f8c'
+      : b === 'cargoWing'
+        ? '#8c6f3e'
+        : b === 'fireRescueStation'
+          ? '#8c4a42'
+          : '#56645f';
   const tall = b === 'terminalWing' || b === 'cargoWing';
   return svg(`<rect x="${tall ? 9 : 5}" y="${tall ? 2 : 6}" width="${tall ? 14 : 22}" height="${tall ? 20 : 13}" rx="1" fill="${color}" stroke="#0b1210"/>
     <text x="16" y="${tall ? 15.5 : 15}" text-anchor="middle" font-size="7" font-family="monospace" font-weight="700" fill="#f2f5f4">${BUILDING_GLYPH[b]}</text>`);
@@ -101,7 +173,11 @@ export interface BuildModeView {
 }
 
 /** Plan Mode · Build: the airfield on its tile grid with a tool palette, placement ghost, checks and pending list. */
-export async function mountBuildMode(root: HTMLElement, run: RunState, handlers: BuildModeHandlers): Promise<BuildModeView> {
+export async function mountBuildMode(
+  root: HTMLElement,
+  run: RunState,
+  handlers: BuildModeHandlers,
+): Promise<BuildModeView> {
   let session: BuildSession = openBuild(run);
   let candidate: { change: Change; rects: TileRect[]; check: PlacementCheck } | null = null;
   let dragFrom: Tile | null = null;
@@ -111,11 +187,21 @@ export async function mountBuildMode(root: HTMLElement, run: RunState, handlers:
   /** The tool whose variants the picker shows (the last one picked). */
   let shown: Tool = 'taxiway';
   const opt: BuildOptions = {
-    size: 'medium', serves: 'terminal',
-    length: 'medium', orientation: 'horizontal', runwayAction: 'new', building: 'terminalWing', surface: 'asphalt',
+    size: 'medium',
+    serves: 'terminal',
+    length: 'medium',
+    orientation: 'horizontal',
+    runwayAction: 'new',
+    building: 'terminalWing',
+    surface: 'asphalt',
   };
   /** Which variant tile of each tool was picked last. */
-  const picked: Partial<Record<Tool, string>> = { stand: 'stand-terminal-medium', holdingBay: 'bay-medium', runway: 'runway-medium-h', building: 'terminalWing' };
+  const picked: Partial<Record<Tool, string>> = {
+    stand: 'stand-terminal-medium',
+    holdingBay: 'bay-medium',
+    runway: 'runway-medium-h',
+    building: 'terminalWing',
+  };
 
   /** The variant tiles a tool offers, priced for the layout as it is with the pending changes. */
   const variantsOf = (t: Tool): Variant[] => {
@@ -129,8 +215,11 @@ export async function mountBuildMode(root: HTMLElement, run: RunState, handlers:
             const st = newStand(session, at, size, serves);
             out.push({
               id: `stand-${serves}-${size}`,
-              group: serves === 'terminal' ? 'Terminal Stands' : 'Cargo Stands', label: SIZE_NAME[size],
-              icon: spotIcon(size, 'stand', serves), price: price(st), unlock: null,
+              group: serves === 'terminal' ? 'Terminal Stands' : 'Cargo Stands',
+              label: SIZE_NAME[size],
+              icon: spotIcon(size, 'stand', serves),
+              price: price(st),
+              unlock: null,
               set: { size, serves },
             });
           }
@@ -139,41 +228,88 @@ export async function mountBuildMode(root: HTMLElement, run: RunState, handlers:
       }
       case 'holdingBay':
         return (['small', 'medium', 'large'] as const).map((size) => ({
-          id: `bay-${size}`, group: 'Holding Bay', label: SIZE_NAME[size], icon: spotIcon(size, 'holdingBay'),
-          price: price(newHoldingBay(session, at, size)), unlock: null, set: { size },
+          id: `bay-${size}`,
+          group: 'Holding Bay',
+          label: SIZE_NAME[size],
+          icon: spotIcon(size, 'holdingBay'),
+          price: price(newHoldingBay(session, at, size)),
+          unlock: null,
+          set: { size },
         }));
       case 'runway': {
         const out: Variant[] = [];
         for (const vertical of [false, true]) {
           for (const length of ['medium', 'long'] as const) {
             out.push({
-              id: `runway-${length}-${vertical ? 'v' : 'h'}`, group: vertical ? 'New · 18-36' : 'New · 09-27', label: LENGTH_NAME[length],
-              icon: runwayIcon(length, vertical, false), price: price(newRunway(session, at, length, vertical)), unlock: null,
-              set: { runwayAction: 'new', length, orientation: vertical ? 'vertical' : 'horizontal', surface: 'asphalt' },
+              id: `runway-${length}-${vertical ? 'v' : 'h'}`,
+              group: vertical ? 'New · 18-36' : 'New · 09-27',
+              label: LENGTH_NAME[length],
+              icon: runwayIcon(length, vertical, false),
+              price: price(newRunway(session, at, length, vertical)),
+              unlock: null,
+              set: {
+                runwayAction: 'new',
+                length,
+                orientation: vertical ? 'vertical' : 'horizontal',
+                surface: 'asphalt',
+              },
             });
           }
         }
         for (const vertical of [false, true]) {
           out.push({
-            id: `grass-${vertical ? 'v' : 'h'}`, group: 'Grass strip · Small only, daylight', label: vertical ? '18-36' : '09-27', icon: runwayIcon('short', vertical, true),
-            price: price(newRunway(session, at, 'short', vertical, true)), unlock: null,
-            set: { runwayAction: 'new', length: 'short', orientation: vertical ? 'vertical' : 'horizontal', surface: 'grass' },
+            id: `grass-${vertical ? 'v' : 'h'}`,
+            group: 'Grass strip · Small only, daylight',
+            label: vertical ? '18-36' : '09-27',
+            icon: runwayIcon('short', vertical, true),
+            price: price(newRunway(session, at, 'short', vertical, true)),
+            unlock: null,
+            set: {
+              runwayAction: 'new',
+              length: 'short',
+              orientation: vertical ? 'vertical' : 'horizontal',
+              surface: 'grass',
+            },
           });
         }
-        out.push({ id: 'lengthen', group: 'Existing Runway', label: 'Lengthen', icon: runwayIcon('lengthen', false, false), price: null, unlock: null, set: { runwayAction: 'lengthen' } });
+        out.push({
+          id: 'lengthen',
+          group: 'Existing Runway',
+          label: 'Lengthen',
+          icon: runwayIcon('lengthen', false, false),
+          price: null,
+          unlock: null,
+          set: { runwayAction: 'lengthen' },
+        });
         return out;
       }
       case 'building':
         return [
-          ...(['terminal', 'cargoHub'] as const).map((b): Variant => ({
-            id: b, group: 'Main buildings', label: b === 'terminal' ? 'Terminal' : 'Cargo Hub', icon: buildingIcon(b),
-            price: MAIN_BUILDING[b].w * MAIN_BUILDING[b].h * BUILD_COSTS.wingPerTile, unlock: null, set: { building: b },
-          })),
-          ...(['terminalWing', 'cargoWing', ...SUPPORT_ROLES] as const).map((b): Variant => ({
-            id: b, group: b === 'terminalWing' || b === 'cargoWing' ? 'Wings' : 'Support', label: b === 'terminalWing' ? 'Terminal wing' : b === 'cargoWing' ? 'Cargo wing' : ROLE_NAME[b], icon: buildingIcon(b),
-            price: b === 'terminalWing' || b === 'cargoWing' ? TERMINAL_WING.w * TERMINAL_WING.h * BUILD_COSTS.wingPerTile : BUILD_COSTS.supportBuilding[b],
-            unlock: b === 'terminalWing' || b === 'cargoWing' ? null : b, set: { building: b },
-          })),
+          ...(['terminal', 'cargoHub'] as const).map(
+            (b): Variant => ({
+              id: b,
+              group: 'Main buildings',
+              label: b === 'terminal' ? 'Terminal' : 'Cargo Hub',
+              icon: buildingIcon(b),
+              price: MAIN_BUILDING[b].w * MAIN_BUILDING[b].h * BUILD_COSTS.wingPerTile,
+              unlock: null,
+              set: { building: b },
+            }),
+          ),
+          ...(['terminalWing', 'cargoWing', ...SUPPORT_ROLES] as const).map(
+            (b): Variant => ({
+              id: b,
+              group: b === 'terminalWing' || b === 'cargoWing' ? 'Wings' : 'Support',
+              label: b === 'terminalWing' ? 'Terminal wing' : b === 'cargoWing' ? 'Cargo wing' : ROLE_NAME[b],
+              icon: buildingIcon(b),
+              price:
+                b === 'terminalWing' || b === 'cargoWing'
+                  ? TERMINAL_WING.w * TERMINAL_WING.h * BUILD_COSTS.wingPerTile
+                  : BUILD_COSTS.supportBuilding[b],
+              unlock: b === 'terminalWing' || b === 'cargoWing' ? null : b,
+              set: { building: b },
+            }),
+          ),
         ];
       default:
         return [];
@@ -181,8 +317,10 @@ export async function mountBuildMode(root: HTMLElement, run: RunState, handlers:
   };
   root.innerHTML = `
     <div class="build">
-      <nav class="palette" aria-label="Build tools">${TOOLS.map(([id, name, key]) =>
-        `<button type="button" data-tool="${id}" aria-pressed="${id === 'taxiway'}">${name}<kbd>${key.toUpperCase()}</kbd></button>`).join('')}
+      <nav class="palette" aria-label="Build tools">${TOOLS.map(
+        ([id, name, key]) =>
+          `<button type="button" data-tool="${id}" aria-pressed="${id === 'taxiway'}">${name}<kbd>${key.toUpperCase()}</kbd></button>`,
+      ).join('')}
         <div class="variants" role="group" aria-label="What to build"></div></nav>
       <div class="build-map" aria-label="Build map"></div>
       <aside class="build-side">
@@ -216,9 +354,20 @@ export async function mountBuildMode(root: HTMLElement, run: RunState, handlers:
       }
     }
     // Stands away from their building, in amber with how much slower they turn aircraft round
-    const marks = session.layout.stands.filter((st) => standGap(session.layout, st) > 0)
-      .map((st) => ({ r: st as TileRect, label: `+${Math.round((standDistanceFactor(session.layout, st) - 1) * 100)}%` }));
-    view.setOverlay(worldBounds, { w: WORLD.plotW, h: WORLD.plotH }, unowned, `Land Plot · ${money(nextPlotPrice(session))}`, session.layout.runways.flatMap(runwayEndZones), marks);
+    const marks = session.layout.stands
+      .filter((st) => standGap(session.layout, st) > 0)
+      .map((st) => ({
+        r: st as TileRect,
+        label: `+${Math.round((standDistanceFactor(session.layout, st) - 1) * 100)}%`,
+      }));
+    view.setOverlay(
+      worldBounds,
+      { w: WORLD.plotW, h: WORLD.plotH },
+      unowned,
+      `Land Plot · ${money(nextPlotPrice(session))}`,
+      session.layout.runways.flatMap(runwayEndZones),
+      marks,
+    );
   };
   const redraw = () => {
     view.setLayout(session.layout);
@@ -233,7 +382,12 @@ export async function mountBuildMode(root: HTMLElement, run: RunState, handlers:
       return;
     }
     // the lead-in a Stand or Holding Bay will get, from the Taxiway tile in front into its centre
-    const spot = candidate.change.kind === 'add' ? candidate.change.structure : candidate.change.kind === 'move' ? candidate.change.to : null;
+    const spot =
+      candidate.change.kind === 'add'
+        ? candidate.change.structure
+        : candidate.change.kind === 'move'
+          ? candidate.change.to
+          : null;
     let leadIn: { from: [number, number]; to: [number, number] } | null = null;
     if (spot && (spot.kind === 'stand' || spot.kind === 'holdingBay')) {
       const e = spotEntry(spot);
@@ -257,9 +411,13 @@ export async function mountBuildMode(root: HTMLElement, run: RunState, handlers:
       ? `<p><b>${esc(c.check.label)}</b> · ${c.check.cost < 0 ? `refund ${money(-c.check.cost)}` : money(c.check.cost)}${c.check.upkeep ? ` · Upkeep ${c.check.upkeep > 0 ? '+' : '−'}${money(Math.abs(c.check.upkeep))}/Day` : ''}</p>
          <ul class="checks">${c.check.items.map((i) => `<li class="${i.warn ? 'warn' : i.ok ? 'ok' : 'bad'}">${i.warn ? '◐' : i.ok ? '✓' : '✗'} ${esc(i.label)}</li>`).join('')}</ul>`
       : `<p class="empty">${moving ? 'Click where it should go. Esc cancels.' : tool ? HINT[tool] : 'Pick what to build next: a tool, a tile or its key.'}</p>`;
-    side.querySelector('.pending')!.innerHTML = session.pending.map((p) => `<li>${esc(p.label)} <span>${p.cost < 0 ? `+${money(-p.cost)}` : money(p.cost)}</span></li>`).join('') || '<li class="empty">Nothing yet</li>';
+    side.querySelector('.pending')!.innerHTML =
+      session.pending
+        .map((p) => `<li>${esc(p.label)} <span>${p.cost < 0 ? `+${money(-p.cost)}` : money(p.cost)}</span></li>`)
+        .join('') || '<li class="empty">Nothing yet</li>';
     const total = pendingTotal(session);
-    side.querySelector('.totals')!.innerHTML = `<dt>Total</dt><dd>${money(total.cost)}</dd><dt>Upkeep</dt><dd>${total.upkeep >= 0 ? '+' : '−'}${money(Math.abs(total.upkeep))}/Day</dd><dt>Money after</dt><dd>${money(run.money - total.cost)}</dd>`;
+    side.querySelector('.totals')!.innerHTML =
+      `<dt>Total</dt><dd>${money(total.cost)}</dd><dt>Upkeep</dt><dd>${total.upkeep >= 0 ? '+' : '−'}${money(Math.abs(total.upkeep))}/Day</dd><dt>Money after</dt><dd>${money(run.money - total.cost)}</dd>`;
     side.querySelector<HTMLButtonElement>('.undo')!.disabled = session.pending.length === 0;
     side.querySelector<HTMLButtonElement>('.confirm')!.disabled = session.pending.length === 0;
     renderVariants();
@@ -270,15 +428,17 @@ export async function mountBuildMode(root: HTMLElement, run: RunState, handlers:
     const list = variantsOf(shown);
     const left = run.money - pendingTotal(session).cost;
     variantsEl.hidden = list.length === 0;
-    variantsEl.innerHTML = list.map((v, i) => {
-      const heading = i === 0 || list[i - 1]!.group !== v.group ? `<h4>${esc(v.group)}</h4>` : '';
-      const locked = v.unlock !== null && !run.modifiers.unlocks.includes(v.unlock);
-      const short = v.price !== null && v.price > left;
-      const why = locked ? 'Locked: buy it in the Main Menu' : short ? `Not enough money (${money(left)} left)` : '';
-      return `${heading}<button type="button" class="variant${short ? ' short' : ''}" data-variant="${v.id}" aria-pressed="${tool === shown && picked[shown] === v.id}"
+    variantsEl.innerHTML = list
+      .map((v, i) => {
+        const heading = i === 0 || list[i - 1]!.group !== v.group ? `<h4>${esc(v.group)}</h4>` : '';
+        const locked = v.unlock !== null && !run.modifiers.unlocks.includes(v.unlock);
+        const short = v.price !== null && v.price > left;
+        const why = locked ? 'Locked: buy it in the Main Menu' : short ? `Not enough money (${money(left)} left)` : '';
+        return `${heading}<button type="button" class="variant${short ? ' short' : ''}" data-variant="${v.id}" aria-pressed="${tool === shown && picked[shown] === v.id}"
         ${locked || short ? `disabled title="${esc(why)}"` : ''} aria-label="${esc(`${v.group}: ${v.label}${v.price !== null ? `, ${money(v.price)}` : ''}${why ? `. ${why}` : ''}`)}">
         ${v.icon}<span class="v-name">${locked ? '🔒 ' : ''}${esc(v.label)}</span><span class="cost">${v.price !== null ? money(v.price) : 'price difference'}</span>${i < 9 ? `<kbd>${i + 1}</kbd>` : ''}</button>`;
-    }).join('');
+      })
+      .join('');
   };
   const pickVariant = (id: string) => {
     const v = variantsOf(shown).find((x) => x.id === id);
@@ -299,7 +459,8 @@ export async function mountBuildMode(root: HTMLElement, run: RunState, handlers:
     moving = null;
     candidate = null;
     dragFrom = null;
-    for (const b of palette.querySelectorAll<HTMLButtonElement>('button[data-tool]')) b.setAttribute('aria-pressed', String(b.dataset.tool === t));
+    for (const b of palette.querySelectorAll<HTMLButtonElement>('button[data-tool]'))
+      b.setAttribute('aria-pressed', String(b.dataset.tool === t));
     drawGhost();
     renderSide();
   };
@@ -312,7 +473,8 @@ export async function mountBuildMode(root: HTMLElement, run: RunState, handlers:
   /** The change the current tool would make at a tile, and the rectangles to show for it. */
   const changeAt = (t: Tile): { change: Change; rects: TileRect[] } | null => {
     switch (tool) {
-      case null: return null;
+      case null:
+        return null;
       case 'taxiway': {
         // fitted to the Taxiways already there; before the drag starts, a one-tile preview under the cursor
         const s = snappedTaxiway(session.layout, dragFrom ?? t, t);
@@ -340,23 +502,32 @@ export async function mountBuildMode(root: HTMLElement, run: RunState, handlers:
         return { change: { kind: 'add', structure: s }, rects: [s] };
       }
       case 'building': {
-        const s: Structure = opt.building === 'terminal' || opt.building === 'cargoHub' ? { kind: opt.building, x: t.x, y: t.y, ...MAIN_BUILDING[opt.building] }
-          : opt.building === 'terminalWing' ? { kind: 'terminal', x: t.x, y: t.y, ...TERMINAL_WING }
-          : opt.building === 'cargoWing' ? { kind: 'cargoHub', x: t.x, y: t.y, ...TERMINAL_WING }
-          : newBuilding(session, t, opt.building);
+        const s: Structure =
+          opt.building === 'terminal' || opt.building === 'cargoHub'
+            ? { kind: opt.building, x: t.x, y: t.y, ...MAIN_BUILDING[opt.building] }
+            : opt.building === 'terminalWing'
+              ? { kind: 'terminal', x: t.x, y: t.y, ...TERMINAL_WING }
+              : opt.building === 'cargoWing'
+                ? { kind: 'cargoHub', x: t.x, y: t.y, ...TERMINAL_WING }
+                : newBuilding(session, t, opt.building);
         return { change: { kind: 'add', structure: s }, rects: [s] };
       }
       case 'land': {
         const plot = { px: Math.floor(t.x / WORLD.plotW), py: Math.floor(t.y / WORLD.plotH) };
-        return { change: { kind: 'buyPlot', plot }, rects: [{ x: plot.px * WORLD.plotW, y: plot.py * WORLD.plotH, w: WORLD.plotW, h: WORLD.plotH }] };
+        return {
+          change: { kind: 'buyPlot', plot },
+          rects: [{ x: plot.px * WORLD.plotW, y: plot.py * WORLD.plotH, w: WORLD.plotW, h: WORLD.plotH }],
+        };
       }
       case 'move': {
         if (!moving) return null;
-        const to = (moving.kind === 'stand'
-          ? { ...moving, ...placeSpot(session.layout, t, moving.size, moving.serves) }
-          : moving.kind === 'holdingBay'
-            ? { ...moving, ...placeSpot(session.layout, t, moving.size) }
-            : { ...moving, x: t.x, y: t.y }) as Structure;
+        const to = (
+          moving.kind === 'stand'
+            ? { ...moving, ...placeSpot(session.layout, t, moving.size, moving.serves) }
+            : moving.kind === 'holdingBay'
+              ? { ...moving, ...placeSpot(session.layout, t, moving.size) }
+              : { ...moving, x: t.x, y: t.y }
+        ) as Structure;
         return { change: { kind: 'move', from: moving, to }, rects: [to] };
       }
       case 'demolish': {
@@ -375,7 +546,10 @@ export async function mountBuildMode(root: HTMLElement, run: RunState, handlers:
   const commit = () => {
     if (!candidate) return;
     if (!candidate.check.ok) {
-      msg.textContent = candidate.check.items.filter((i) => !i.ok).map((i) => i.label).join(' · ');
+      msg.textContent = candidate.check.items
+        .filter((i) => !i.ok)
+        .map((i) => i.label)
+        .join(' · ');
       return;
     }
     session = applyChange(session, candidate.change);
@@ -392,11 +566,15 @@ export async function mountBuildMode(root: HTMLElement, run: RunState, handlers:
   let panning: { x: number; y: number } | null = null;
   let pinch: { d: number; x: number; y: number } | null = null;
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-  canvas.addEventListener('wheel', (e) => {
-    e.preventDefault();
-    view.zoomAt(e.offsetX, e.offsetY, Math.exp(e.deltaY * 0.0015));
-    drawGhost();
-  }, { passive: false });
+  canvas.addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault();
+      view.zoomAt(e.offsetX, e.offsetY, Math.exp(e.deltaY * 0.0015));
+      drawGhost();
+    },
+    { passive: false },
+  );
   canvas.addEventListener('pointerdown', (e) => {
     canvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
@@ -496,7 +674,10 @@ export async function mountBuildMode(root: HTMLElement, run: RunState, handlers:
     } else if (e.key.startsWith('Arrow')) {
       e.preventDefault();
       const step = 80;
-      view.pan(e.key === 'ArrowLeft' ? step : e.key === 'ArrowRight' ? -step : 0, e.key === 'ArrowUp' ? step : e.key === 'ArrowDown' ? -step : 0);
+      view.pan(
+        e.key === 'ArrowLeft' ? step : e.key === 'ArrowRight' ? -step : 0,
+        e.key === 'ArrowUp' ? step : e.key === 'ArrowDown' ? -step : 0,
+      );
       drawGhost();
     } else if (e.key === '+' || e.key === '=' || e.key === '-') {
       view.zoomAt(canvas.clientWidth / 2, canvas.clientHeight / 2, e.key === '-' ? 1 / 0.75 : 0.75);

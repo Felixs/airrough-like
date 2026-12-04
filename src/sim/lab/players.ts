@@ -58,11 +58,20 @@ function confirmWithin(run: RunState, s: BuildSession, log: Purchase[], what: st
 /** The Run as it will be `ahead` Days from now (same airport), to read that Day's Schedule. */
 export function daysAhead(run: RunState, ahead: number): RunState {
   const index = run.weekday + ahead;
-  return { ...run, week: run.week + Math.floor(index / 7), weekday: index % 7, dayIndex: run.dayIndex + ahead, bonusTwist: false };
+  return {
+    ...run,
+    week: run.week + Math.floor(index / 7),
+    weekday: index % 7,
+    dayIndex: run.dayIndex + ahead,
+    bonusTwist: false,
+  };
 }
 
 /** Stands to add, by size and Purpose, so that no flight in the next `days` Days is turned away for want of a Stand. */
-export function standsNeeded(run: RunState, days: readonly number[]): Map<string, { size: SizeClass; purpose: Purpose; stands: number }> {
+export function standsNeeded(
+  run: RunState,
+  days: readonly number[],
+): Map<string, { size: SizeClass; purpose: Purpose; stands: number }> {
   const out = new Map<string, { size: SizeClass; purpose: Purpose; stands: number }>();
   for (const d of days) {
     for (const t of dayPlan(daysAhead(run, d)).forecast.turnedAwayDetail) {
@@ -89,13 +98,15 @@ function addStand(run: RunState, budget: number, size: SizeClass, purpose: Purpo
   // grow the building with a wing (when unlocked) and put the Stand under it, before Remote Stands or a pier
   const wing = placeWing(s, serves);
   const onWing = wing && placeStand(wing, size, serves);
-  if (onWing) return confirmWithin(run, onWing, log, `${serves === 'terminal' ? 'Terminal' : 'Cargo'} wing + ${size} Stand`);
+  if (onWing)
+    return confirmWithin(run, onWing, log, `${serves === 'terminal' ? 'Terminal' : 'Cargo'} wing + ${size} Stand`);
   // a Stand close by (up to 2 tiles of gap: Turnaround +30% at most) before a whole new pier
   const near = placeStand(s, size, serves, 2);
   if (near) return confirmWithin(run, near, log, `${size} ${purpose} Stand near the building`);
   const pier = buildPier(s, serves);
   const onPier = pier && placeStand(pier, size, serves);
-  if (onPier) return confirmWithin(run, onPier, log, `${serves === 'terminal' ? 'Terminal' : 'Cargo'} pier + ${size} Stand`);
+  if (onPier)
+    return confirmWithin(run, onPier, log, `${serves === 'terminal' ? 'Terminal' : 'Cargo'} pier + ${size} Stand`);
   return null;
 }
 
@@ -131,7 +142,8 @@ export const reactive: Player = {
       if (!next) break;
       run = next;
     }
-    if (spendable(run, reserve) > 40_000 && level(run, 'radar') < 2) run = tryUpgrade(run, 'radar', spendable(run, reserve), log) ?? run;
+    if (spendable(run, reserve) > 40_000 && level(run, 'radar') < 2)
+      run = tryUpgrade(run, 'radar', spendable(run, reserve), log) ?? run;
     return run;
   },
 };
@@ -156,7 +168,11 @@ function planAhead(run: RunState, log: Purchase[], skips: ReadonlySet<PlannerSki
   const horizon = [0, 1, 2, ...(bossIn > 2 ? [bossIn] : [])];
   // 0. Lit early (from the third Day, or as soon as evening flights would divert): it pays for itself within days,
   //    and a Run lost to darkness on a late Boss Day is the cheapest loss to avoid
-  if (!skips.has('lit') && level(run, 'surface') < 2 && (run.dayIndex >= 2 || moneyWarnings(run).some((w) => w.kind === 'dark'))) {
+  if (
+    !skips.has('lit') &&
+    level(run, 'surface') < 2 &&
+    (run.dayIndex >= 2 || moneyWarnings(run).some((w) => w.kind === 'dark'))
+  ) {
     run = tryUpgrade(run, 'surface', budget(), log) ?? run;
   }
   // 1. a Runway Large aircraft can use, if they are coming
@@ -182,7 +198,8 @@ function planAhead(run: RunState, log: Purchase[], skips: ReadonlySet<PlannerSki
     // a paved Medium Runway if the money is there, else a Grass strip (cheap, Small aircraft only) for the Small traffic
     const paved = buildParallelRunway(budgetSession(run, budget()), 'medium');
     if (paved) run = confirmWithin(run, paved, log, 'second Runway');
-    else if (buildParallelRunway(budgetSession(run, Number.MAX_SAFE_INTEGER), 'medium')) return run; // save up for it
+    else if (buildParallelRunway(budgetSession(run, Number.MAX_SAFE_INTEGER), 'medium'))
+      return run; // save up for it
     else if (run.layout.runways.length === 1 || run.dayIndex >= 21) {
       const grass = buildParallelRunway(budgetSession(run, budget()), 'grass');
       if (grass) run = confirmWithin(run, grass, log, 'Grass strip');
@@ -192,7 +209,10 @@ function planAhead(run: RunState, log: Purchase[], skips: ReadonlySet<PlannerSki
   const short = [...standsNeeded(run, standDays).values()][0];
   if (short && addStand(run, Number.MAX_SAFE_INTEGER, short.size, short.purpose, [])) return run;
   // 3. throughput: shorter Runway Separation from Radar and Controller Training
-  for (const [id, upTo] of [['radar', 3], ['controllerTraining', 3]] as const) {
+  for (const [id, upTo] of [
+    ['radar', 3],
+    ['controllerTraining', 3],
+  ] as const) {
     if (!skips.has('tower') && level(run, id) < upTo) run = tryUpgrade(run, id, budget(), log) ?? run;
   }
   // 4. ILS before an ILS-only storm in the next three Days
@@ -212,7 +232,10 @@ function planAhead(run: RunState, log: Purchase[], skips: ReadonlySet<PlannerSki
     }
   }
   // 6. safety and throughput with what is left over
-  for (const [id, upTo] of [['groundRadar', 2], ['weatherStation', 2]] as const) {
+  for (const [id, upTo] of [
+    ['groundRadar', 2],
+    ['weatherStation', 2],
+  ] as const) {
     if (level(run, id) < upTo && budget() > 30_000) run = tryUpgrade(run, id, budget() - 20_000, log) ?? run;
   }
   return run;
@@ -231,7 +254,10 @@ export const random: Player = {
     const purposes: Purpose[] = ['passenger', 'cargo'];
     const ups: UpgradeId[] = ['surface', 'radar', 'groundRadar', 'weatherStation', 'controllerTraining', 'fireRescue'];
     const pick = Math.floor(rng.next() * 3);
-    if (pick === 0) return addStand(run, budget, sizes[Math.floor(rng.next() * 3)]!, purposes[Math.floor(rng.next() * 2)]!, log) ?? run;
+    if (pick === 0)
+      return (
+        addStand(run, budget, sizes[Math.floor(rng.next() * 3)]!, purposes[Math.floor(rng.next() * 2)]!, log) ?? run
+      );
     if (pick === 1) {
       const s = lengthenRunway(budgetSession(run, budget));
       return s ? confirmWithin(run, s, log, 'longer Runway') : run;
