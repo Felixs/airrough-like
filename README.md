@@ -39,7 +39,7 @@ Then open http://localhost:8080. Versions and their images are listed under [Rel
 ## Develop
 
 ```bash
-npm install
+npm ci             # install the exact versions in package-lock.json
 npm run dev        # local dev server
 npm test           # simulation tests (Vitest)
 npm run typecheck

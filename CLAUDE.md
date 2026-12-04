@@ -6,6 +6,12 @@
   `src/main.ts` wires them together into the game's screens; the parts of that wiring with logic of their own
   (keyboard, Highlights, replays, the congestion overlay) live in `src/app/` and are unit-tested too.
 
+## Dependencies
+
+`package-lock.json` pins every version, so all builds (local, CI, Pages, Screenshots, Balance lab, Docker) get the same
+Babylon. Install with `npm ci`. Adding or upgrading a dependency (`npm install <pkg>`) updates the lockfile; commit
+both files together.
+
 ## Screenshots
 
 The [Screenshots workflow](.github/workflows/screenshots.yml) is manual (Actions → Screenshots → Run workflow on a

@@ -6,7 +6,7 @@ often each player wins, when and why Runs are lost, and where the money went.
 
 ## Running it
 
-- Locally: `npm install`, then `node scripts/balance.mjs [experiment ...|all] --seeds 30 [--workers N]`. It compiles
+- Locally: `npm ci`, then `node scripts/balance.mjs [experiment ...|all] --seeds 30 [--workers N]`. It compiles
   `src/sim` into `.balance/` and writes `balance-report/index.html` (tables and charts), `summary.md` and
   `results.json` (every Run, Day by Day).
 - On GitHub: Actions → **Balance lab** → Run workflow (pick branch, experiments, seeds). The summary shows on the run
