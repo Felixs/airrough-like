@@ -3,9 +3,9 @@ import { hhmm } from '../sim/clock';
 import type { WaitCause } from '../sim/simulation';
 import { CAUSE } from './dayAnalysis';
 import { esc } from '../sim/text';
+import { REPLAY_SPEEDS } from '../app/replayPlayer';
 
 /** Replay speeds: game minutes per real second (1× of the Day is 7.5). */
-export const REPLAY_SPEEDS = [{ label: 'Slow', perSecond: 0.5 }, { label: 'Normal', perSecond: 1.5 }, { label: 'Fast', perSecond: 4 }] as const;
 
 export interface ReplayBarState {
   readonly window: ReplayWindow;
