@@ -297,17 +297,17 @@ button.day:hover { background: var(--surface); }
 kbd { padding: 0 4px; border: 1px solid var(--line); border-radius: 3px; font: 11px var(--mono); color: var(--mute); }
 .build-map { position: relative; min-width: 0; min-height: 0; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; cursor: crosshair; }
 .build-map canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; outline: none; }
-.build-map .ghost-label { position: absolute; pointer-events: none; font: 700 11px 'JetBrains Mono', monospace; color: #fff; background: rgba(11, 18, 16, 0.78); padding: 1px 5px; border-radius: 3px; white-space: nowrap; }
+.build-map .ghost-label { position: absolute; pointer-events: none; font: 700 11px var(--mono); color: var(--text); background: var(--chip-bg); padding: 1px 5px; border-radius: 3px; white-space: nowrap; }
 .build-map .ghost-label:empty { display: none; }
-.plot-label { position: absolute; transform: translate(-50%, -50%); pointer-events: none; font: 700 12px 'JetBrains Mono', monospace; color: #e6efeb; background: rgba(11, 18, 16, 0.78); padding: 2px 8px; border-radius: 3px; white-space: nowrap; }
+.plot-label { position: absolute; transform: translate(-50%, -50%); pointer-events: none; font: 700 12px var(--mono); color: var(--text); background: var(--chip-bg); padding: 2px 8px; border-radius: 3px; white-space: nowrap; }
 .build-side { display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
 .candidate p { margin: 0 0 6px; font-size: 12px; }
 .checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 12px; }
 .checks .ok { color: var(--green); }
 .checks .bad { color: var(--red); }
 .checks .warn { color: var(--amber); }
-.build-map .ghost-label.warn { color: #f0b54a; }
-.stand-mark-label { font-size: 10px; color: #f0b54a; padding: 0 4px; }
+.build-map .ghost-label.warn { color: var(--amber); }
+.stand-mark-label { font-size: 11px; color: var(--amber); padding: 0 4px; }
 .pending { margin: 0 0 8px; padding-left: 16px; font-size: 12px; display: grid; gap: 3px; }
 .pending span { float: right; color: var(--mute); }
 .build-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
@@ -530,12 +530,12 @@ button.contract { border-color: var(--teal); cursor: pointer; min-height: 110px;
 button.contract:hover, button.contract:focus-visible { background: var(--accent-bg); outline: 2px solid var(--teal); outline-offset: 1px; }
 .contract .c-icon { font-size: 20px; grid-row: span 2; }
 .contract .c-name { font-size: 14px; color: var(--teal); }
-.contract .c-kind { font-size: 10px; padding: 1px 6px; border-radius: 3px; border: 1px solid currentColor; align-self: start; }
+.contract .c-kind { font-size: 11px; padding: 1px 6px; border-radius: 3px; border: 1px solid currentColor; align-self: start; }
 .contract .c-kind.tradeOff { color: var(--amber); }
 .contract .c-kind.growth { color: var(--green); }
 .contract .c-gives, .contract .c-catch { grid-column: 2 / -1; line-height: 1.45; }
 .contract .c-catch { color: var(--amber); }
-.contract .c-key { position: absolute; right: 8px; bottom: 6px; color: var(--mute); font-size: 10px; }
+.contract .c-key { position: absolute; right: 8px; bottom: 6px; color: var(--mute); font-size: 11px; }
 .contracts.compact { grid-template-columns: 1fr; gap: 6px; margin: 8px 0 0; }
 .contracts.compact .contract { padding: 8px 10px; grid-template-columns: 22px 1fr auto; }
 .contracts.compact .c-icon { font-size: 16px; }
@@ -579,7 +579,7 @@ button.contract:hover, button.contract:focus-visible { background: var(--accent-
 .day-chart { display: grid; gap: 6px; margin: 14px 0; }
 .day-chart figcaption { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 13px; }
 .day-chart figcaption small { color: var(--mute); font-size: 11px; }
-.day-chart .axis { font-size: 10px; color: var(--mute); }
+.day-chart .axis { font-size: 11px; color: var(--mute); }
 .day-chart .chart { position: relative; height: 220px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .day-chart .closures { position: absolute; inset: 0; pointer-events: none; }
 .day-chart .closure { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--red) 16%, transparent); border-left: 1px solid color-mix(in srgb, var(--red) 50%, transparent); }
@@ -597,7 +597,7 @@ button.contract:hover, button.contract:focus-visible { background: var(--accent-
 .day-chart .mark { position: absolute; top: 50%; transform: translate(-50%, -50%); font: 700 12px var(--mono); line-height: 1; }
 .day-chart .mk-bad { color: var(--red); }
 .day-chart .mk-warn { color: var(--amber); }
-.timeline-hours { position: relative; height: 14px; font-size: 10px; color: var(--mute); }
+.timeline-hours { position: relative; height: 14px; font-size: 11px; color: var(--mute); }
 .timeline-hours span { position: absolute; transform: translateX(-50%); }
 .day-chart .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; color: var(--mute); }
 .day-chart .legend span { white-space: nowrap; }

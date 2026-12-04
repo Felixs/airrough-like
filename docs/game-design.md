@@ -582,7 +582,7 @@ A reward for winning a Week that also steers the rest of the Run (`contracts.ts 
   open and resumes at its speed when it closes (Esc, Close or a click outside). Reset progress stays in the Main Menu.
 - **Look** (Options): **Dark** ("night shift", the default: near-black green panels, teal, amber and red signals) or
   **Light** ("tower by day": pale grey consoles like a daylight ATC display, dark ink, deeper teal, amber, red and
-  green). It changes every menu, panel and dialog at once and is remembered; the 3D airfield keeps its own day and
+  green). It changes every menu, panel, dialog and label over the map at once and is remembered; the 3D airfield keeps its own day and
   night light.
 - **Finding an aircraft:** clicking a flight strip (Inbound, Holding or Ground) or an alert about an aircraft picks
   it: its strip is outlined in yellow (the rail opens and scrolls to it) and on the map it gets a gently pulsing yellow
