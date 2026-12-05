@@ -19,6 +19,7 @@ import {
   pendingTotal,
   snappedTaxiway,
   structureAt,
+  suggestStand,
   undoPending,
   type BuildSession,
   type Change,
@@ -39,6 +40,7 @@ import {
   type TileRect,
 } from '../sim/layout';
 import type { RunState } from '../sim/run';
+import type { FixIt } from '../sim/fixIt';
 import type { UnlockableId } from '../sim/meta';
 import { standDistanceFactor } from '../sim/simulation';
 import type { Tile } from '../sim/taxi';
@@ -169,6 +171,8 @@ export interface BuildModeView {
   pending(): { count: number; cost: number };
   /** Confirms the pending changes; false (with the reason shown) when they can't be built. */
   confirm(): boolean;
+  /** Fix-it from the Day report: a ghost of the missing Stand in the best spot, or the Taxiway tool. */
+  showFix(fix: FixIt): void;
   destroy(): void;
 }
 
@@ -180,6 +184,8 @@ export async function mountBuildMode(
 ): Promise<BuildModeView> {
   let session: BuildSession = openBuild(run);
   let candidate: { change: Change; rects: TileRect[]; check: PlacementCheck } | null = null;
+  /** A Fix-it suggestion on show: the ghost stays on it until it is clicked (placed) or the map is clicked elsewhere. */
+  let suggested = false;
   let dragFrom: Tile | null = null;
   let moving: Structure | null = null;
   /** The tool the cursor places with; null after placing something (a free cursor), until a tool or variant is picked. */
@@ -409,7 +415,8 @@ export async function mountBuildMode(
     const c = candidate;
     side.querySelector('.candidate')!.innerHTML = c
       ? `<p><b>${esc(c.check.label)}</b> · ${c.check.cost < 0 ? `refund ${money(-c.check.cost)}` : money(c.check.cost)}${c.check.upkeep ? ` · Upkeep ${c.check.upkeep > 0 ? '+' : '−'}${money(Math.abs(c.check.upkeep))}/Day` : ''}</p>
-         <ul class="checks">${c.check.items.map((i) => `<li class="${i.warn ? 'warn' : i.ok ? 'ok' : 'bad'}">${i.warn ? '◐' : i.ok ? '✓' : '✗'} ${esc(i.label)}</li>`).join('')}</ul>`
+         <ul class="checks">${c.check.items.map((i) => `<li class="${i.warn ? 'warn' : i.ok ? 'ok' : 'bad'}">${i.warn ? '◐' : i.ok ? '✓' : '✗'} ${esc(i.label)}</li>`).join('')}</ul>
+         ${suggested ? '<p class="suggested">🔧 Suggested spot: place it here, or click elsewhere on the map to pick your own.</p><button type="button" class="primary" data-place-suggested>Place it here</button>' : ''}`
       : `<p class="empty">${moving ? 'Click where it should go. Esc cancels.' : tool ? HINT[tool] : 'Pick what to build next: a tool, a tile or its key.'}</p>`;
     side.querySelector('.pending')!.innerHTML =
       session.pending
@@ -458,6 +465,7 @@ export async function mountBuildMode(
     tool = t;
     moving = null;
     candidate = null;
+    suggested = false;
     dragFrom = null;
     for (const b of palette.querySelectorAll<HTMLButtonElement>('button[data-tool]'))
       b.setAttribute('aria-pressed', String(b.dataset.tool === t));
@@ -591,6 +599,14 @@ export async function mountBuildMode(
     }
     const t = toTile(e);
     if (!t) return;
+    if (suggested) {
+      // the suggested Stand is placed by clicking it; a click elsewhere lets the ghost follow the cursor again
+      suggested = false;
+      const r = candidate?.rects[0];
+      if (r && t.x >= r.x && t.x < r.x + r.w && t.y >= r.y && t.y < r.y + r.h) commit();
+      else update(t);
+      return;
+    }
     if (tool === 'taxiway') {
       dragFrom = t;
       update(t);
@@ -625,7 +641,7 @@ export async function mountBuildMode(
       return;
     }
     const t = toTile(e);
-    if (tool && t) update(t);
+    if (tool && t && !suggested) update(t);
   });
   const finish = (e: PointerEvent) => {
     pointers.delete(e.pointerId);
@@ -664,6 +680,38 @@ export async function mountBuildMode(
   };
   side.querySelector('.undo')!.addEventListener('click', undo);
   side.querySelector('.confirm')!.addEventListener('click', confirm);
+  side.addEventListener('click', (e) => {
+    if (!(e.target as HTMLElement).closest('[data-place-suggested]')) return;
+    suggested = false;
+    commit();
+  });
+  const showFix = (fix: FixIt) => {
+    if (fix.kind === 'upgrades') return;
+    if (fix.kind === 'taxiway') {
+      selectTool('taxiway');
+      msg.textContent =
+        'Drag a Taxiway to give aircraft a way round where they jammed: a second link to the Runway or a parallel Taxiway.';
+      return;
+    }
+    shown = 'stand';
+    pickVariant(`stand-${fix.serves}-${fix.size}`);
+    const stand = suggestStand(session, fix.size, fix.serves);
+    const what = `${SIZE_NAME[fix.size]} ${fix.serves === 'cargoHub' ? 'Cargo' : 'Terminal'} Stand`;
+    if (!stand) {
+      msg.textContent = `No free spot with a Taxiway in front fits a ${what}: lay a Taxiway or buy a Land Plot first.`;
+      return;
+    }
+    const change: Change = { kind: 'add', structure: stand };
+    candidate = { change, rects: [stand], check: checkChange(session, change) };
+    suggested = true;
+    msg.textContent = '';
+    // bring it into view with some airport round it
+    view.fit({ x: stand.x - 12, y: stand.y - 8, w: stand.w + 24, h: stand.h + 16 });
+    drawGhost();
+    renderSide();
+    // the label follows the ghost once the camera has moved to it
+    requestAnimationFrame(() => requestAnimationFrame(drawGhost));
+  };
   const onKey = (e: KeyboardEvent) => {
     if (['SELECT', 'INPUT', 'TEXTAREA'].includes((e.target as HTMLElement).tagName)) return;
     const byKey = TOOLS.find(([, , k]) => k === e.key.toLowerCase());
@@ -706,6 +754,7 @@ export async function mountBuildMode(
       confirm();
       return session.pending.length === 0;
     },
+    showFix,
     destroy() {
       window.removeEventListener('keydown', onKey);
       view.dispose();

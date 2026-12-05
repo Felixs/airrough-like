@@ -796,3 +796,40 @@ export function nextPlotPrice(session: BuildSession): number {
     BUILD_COSTS.plotBase * (BUILD_COSTS.plotGrowth ? bought + 1 : 1) * session.base.modifiers.landCostFactor,
   );
 }
+
+/**
+ * Fix-it: where a new Stand of this size and building would do most good, for the ghost Build Mode opens with.
+ * Every spot on owned land with a Taxiway in front that passes the placement checks is a candidate; the best has no
+ * warnings, is closest to its building (attached first, so the fastest Turnaround) and then closest to the building's
+ * middle. Null when no spot fits.
+ */
+export function suggestStand(session: BuildSession, size: SizeClass, serves: Stand['serves']): Stand | null {
+  const layout = session.layout;
+  const buildings = layout.structures.filter((s) => s.kind === serves);
+  const centre = (r: TileRect) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
+  const distance = (r: TileRect) =>
+    Math.min(
+      Infinity,
+      ...buildings.map((b) => Math.abs(centre(b).x - centre(r).x) + Math.abs(centre(b).y - centre(r).y)),
+    );
+  let best: { stand: Stand; score: number } | null = null;
+  const seen = new Set<string>();
+  for (const plot of session.ownedPlots) {
+    for (let y = plot.py * WORLD.plotH; y < (plot.py + 1) * WORLD.plotH; y++) {
+      for (let x = plot.px * WORLD.plotW; x < (plot.px + 1) * WORLD.plotW; x++) {
+        const stand = newStand(session, { x, y }, size, serves);
+        const key = `${stand.x},${stand.y},${stand.facing}`;
+        if (seen.has(key) || !isTaxiwayAt(layout, spotEntry(stand))) continue;
+        seen.add(key);
+        const gap = standGap(layout, stand);
+        const score = (Number.isFinite(gap) ? gap : 99) * 1_000 + distance(stand);
+        if (best && score >= best.score) continue;
+        const check = checkChange(session, { kind: 'add', structure: stand });
+        if (!check.ok) continue;
+        const total = score + (check.items.some((i) => i.warn) ? 100_000 : 0);
+        if (!best || total < best.score) best = { stand, score: total };
+      }
+    }
+  }
+  return best?.stand ?? null;
+}

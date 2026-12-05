@@ -603,6 +603,8 @@ button.contract:hover, button.contract:focus-visible { background: var(--accent-
 .b-bar span { display: block; height: 100%; background: var(--cause); }
 .bottleneck p { color: var(--mute); line-height: 1.45; }
 .bottleneck .b-fix { color: var(--text); }
+.bottleneck .fix-it { justify-self: start; height: 28px; padding: 0 10px; border: 1px solid var(--line); border-radius: 4px; background: transparent; color: var(--text); font: 600 11px var(--mono); cursor: pointer; }
+.bottleneck .fix-it:hover, .bottleneck .fix-it:focus-visible { background: var(--hover); border-color: var(--teal); }
 .bottleneck .watch { justify-self: start; height: 28px; padding: 0 10px; border: 1px solid var(--cause); border-radius: 4px; background: transparent; color: var(--text); font: 600 11px var(--mono); cursor: pointer; }
 .bottleneck .watch:hover, .bottleneck .watch:focus-visible { background: var(--hover); }
 .bottleneck.compact { gap: 4px; padding: 8px 10px; }
@@ -689,3 +691,5 @@ body.replaying #alert-banner, body.replaying .highlight-toast, body.replaying .s
 .tip-card button { flex: none; width: auto; height: auto; padding: 4px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
 .tip-card button.primary { border-color: var(--teal); background: var(--teal); color: var(--on-accent); font-weight: 700; }
 .forecast dd .note { color: var(--mute); font-size: 11px; }
+.offer.fix-target { outline: 2px solid var(--amber); outline-offset: 2px; }
+.build-side .suggested { margin: 8px 0 6px; font-size: 12px; color: var(--mute); }

@@ -170,8 +170,12 @@ _Avoid_: Spacing, interval, slot time
 A Player-set constraint the ATC Tower would follow (e.g. "Runway 2 is cargo only"). Not in the game: an unlikely later idea (see `docs/later-ideas.md`).
 _Avoid_: Policy, setting
 
+**Fix-it**:
+The button on a Bottleneck that takes the Player to its fix: Build Mode with a ghost of the missing Stand in the best free spot, Build Mode's Taxiway tool for a jam, or the Plan Mode upgrades that help, outlined.
+_Avoid_: Auto-fix, quick fix
+
 **Bottleneck**:
-What held the airport back on a Day, worked out from where aircraft waited and why: a kind of Stand full, a Runway at capacity, a Runway closed, Taxiway jams or Taxiway Incidents (and evening arrivals turned away for want of a Lit Runway). The Day report lists them worst first under "Where the Day went", each with the time aircraft lost, the Movements it cost, a fix and a Replay of its worst stretch.
+What held the airport back on a Day, worked out from where aircraft waited and why: a kind of Stand full, a Runway at capacity, a Runway closed, Taxiway jams or Taxiway Incidents (and evening arrivals turned away for want of a Lit Runway). The Day report lists them worst first under "Where the Day went", each with the time aircraft lost, the Movements it cost, a fix (with a Fix-it button that leads to it) and a Replay of its worst stretch.
 _Avoid_: Problem, weak spot, damage meter
 
 **Highlight**:

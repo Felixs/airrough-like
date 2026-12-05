@@ -75,6 +75,7 @@ import { bookDay } from './app/endOfDay';
 import { loadSeenTips, momentTip, saveSeenTips, TipQueue, TIPS, type TipId } from './app/tips';
 import { mountTipCard } from './ui/tips';
 import { stretchGoals, type StretchGoal } from './sim/stretch';
+import type { FixIt } from './sim/fixIt';
 import { dailyDate, dailySeed, loadDailyBests, recordDaily } from './app/daily';
 
 // `?seed=123` makes every New Run use that seed (used for README screenshots and bug reports); read like a typed seed.
@@ -242,7 +243,8 @@ async function start(): Promise<void> {
     mountAirfield();
     tip('liveDay');
   };
-  const openPlan = () => {
+  /** Plan Mode (after any Airline Contract pick); with a Fix-it from the Day report, opened at that fix. */
+  const openPlan = (fix?: FixIt) => {
     saveRun(store, run);
     // a won Week: pick an Airline Contract first
     if (run.contractOffer?.length) {
@@ -250,34 +252,39 @@ async function start(): Promise<void> {
         run =
           index === 'reroll' ? rerollContracts(run) : index === null ? skipContracts(run) : signContract(run, index);
         saveRun(store, run);
-        openPlan(); // after a reroll: the new offer
+        openPlan(fix); // after a reroll: the new offer
       });
       tip('contract');
       return;
     }
     dayLabel.textContent = dayName(run.week, run.weekday);
     mountAirfield();
-    showPlanMode(appEl, run, {
-      onBuy(id) {
-        run = buyUpgrade(run, id);
-        saveRun(store, run);
-        return run;
+    showPlanMode(
+      appEl,
+      run,
+      {
+        onBuy(id) {
+          run = buyUpgrade(run, id);
+          saveRun(store, run);
+          return run;
+        },
+        onOpenOptions: () => openOptions(),
+        // the last Day can be replayed while this page keeps its recording
+        watch: () => (replayable ? startReplay : undefined),
+        onBuilt(next) {
+          run = next;
+          saveRun(store, run);
+          mountAirfield();
+        },
+        onBonusTwist(on) {
+          run = setBonusTwist(run, on);
+          saveRun(store, run);
+          return run;
+        },
+        onStartDay: beginDay,
       },
-      onOpenOptions: () => openOptions(),
-      // the last Day can be replayed while this page keeps its recording
-      watch: () => (replayable ? startReplay : undefined),
-      onBuilt(next) {
-        run = next;
-        saveRun(store, run);
-        mountAirfield();
-      },
-      onBonusTwist(on) {
-        run = setBonusTwist(run, on);
-        saveRun(store, run);
-        return run;
-      },
-      onStartDay: beginDay,
-    });
+      fix,
+    );
     tip('plan');
   };
   /**
@@ -498,9 +505,9 @@ async function start(): Promise<void> {
   const endLiveDay = () => {
     ended = true;
     // Every Day ends with its report; a lost or won Run goes on to the Score Screen.
-    const next = () => {
+    const next = (fix?: FixIt) => {
       if (run.status === 'lost' || run.status === 'won') showScore();
-      else openPlan();
+      else openPlan(fix);
     };
     // the Day's result (app/endOfDay.ts); only if it can't be booked at all back to the Main Menu
     const booked = bookDay(run, sim, () => analyseDay(tally, sim));

@@ -298,6 +298,19 @@ of the Day can be watched again. Tuning: `analysis.ts → ANALYSIS`.
   worst, and how many more or fewer flights came today (a busier Day can undo a good fix). A cause is the same when it
   is the same kind of Bottleneck and, for Stands, the same kind of Stand (Runway queues match whatever the Runways are
   called, so a new Runway still compares).
+- **Fix-it** (`fixIt.ts`, `build.ts → suggestStand`): each Bottleneck card in the Day report (while the Run goes on)
+  and in Plan Mode's Last Day tab has a 🔧 button that takes the Player to its fix. **Stands full** ("Place the
+  Stand") opens Plan Mode's Build tab with that kind of Stand picked and a ghost of it already in the best free spot,
+  the map zoomed to it: of every spot on owned land with a Taxiway in front that passes the placement checks, one
+  without warnings first, then the closest to its building (attached first: the fastest Turnaround), then the closest
+  to the building's middle. The ghost stays there (the cursor doesn't move it) until it is clicked or "Place it here"
+  is pressed, which adds it to Pending like any placement (nothing is bought until Confirm); a click elsewhere on the
+  map lets the ghost follow the cursor again. With no spot that fits, a line says to lay a Taxiway or buy a Land Plot
+  first. **Taxiway jams** ("Draw a Taxiway") open the Build tab on the Taxiway tool with a line on what to draw. The
+  others ("Show upgrades") open the Overview with the upgrades that help outlined in amber, the first one that can
+  still be bought scrolled into view: Runway at capacity → Radar, Controller Training; Runway closed → Fire & Rescue,
+  Runway Surface; Taxiway Incidents → Ground Radar, Fire & Rescue; No Lit Runway → Runway Surface. From the Day
+  report, an Airline Contract pick still comes first. A Stands Bottleneck saved before this was added has no button.
 - **Highlights**: found as the Day plays (`analysis.ts → findMoments`): every Crash, Runway or Taxiway Incident,
   Mayday and Go-Around (with where it happened), Diversions not chosen by the Player, the Holding stack reaching 4, 8,
   12, 16 or 24 aircraft (again only after it dropped below 4), 3 or more aircraft waiting for the same kind of Stand,

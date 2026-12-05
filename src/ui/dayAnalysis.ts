@@ -11,6 +11,7 @@ import {
 } from '../sim/analysis';
 import { DAY_START_MINUTE, hhmm } from '../sim/clock';
 import type { FixCheck } from '../sim/fixCheck';
+import { fixItFor, fixItLabel } from '../sim/fixIt';
 import { HOURS } from '../sim/simulation';
 import { esc } from '../sim/text';
 
@@ -25,7 +26,14 @@ export const CAUSE: Record<BottleneckKind, { icon: string; name: string }> = {
 };
 
 /** One Bottleneck as a card: what, how bad (a bar against the worst), what helps, and a button to watch it. */
-function card(b: Bottleneck, index: number, worst: number, compact: boolean, canWatch: boolean): string {
+function card(
+  b: Bottleneck,
+  index: number,
+  worst: number,
+  compact: boolean,
+  canWatch: boolean,
+  canFix: boolean,
+): string {
   const weight = b.waitedMinutes + b.movementsLost * 30;
   const cost = [
     b.waitedMinutes ? `${formatMinutes(b.waitedMinutes)} waited` : '',
@@ -45,8 +53,14 @@ function card(b: Bottleneck, index: number, worst: number, compact: boolean, can
       <p>${esc(b.detail)}</p>`
       }
       <p class="b-fix"><b>Fix:</b> ${esc(b.fix)}</p>
-      ${watch}
+      ${watch}${fixButton(b, index, canFix)}
     </li>`;
+}
+
+/** Fix-it: a button to the fix (Build Mode with a ghost, or the upgrades), where the report can lead there. */
+function fixButton(b: Bottleneck, index: number, canFix: boolean): string {
+  const fix = canFix ? fixItFor(b) : null;
+  return fix ? `<button type="button" class="fix-it" data-fix="${index}">${fixItLabel(fix)}</button>` : '';
 }
 
 const MARK: Record<TimelineMarker['kind'], { icon: string; cls: string }> = {
@@ -136,7 +150,7 @@ export function dayChart(a: DayAnalysis, canWatch: boolean): string {
 }
 
 /** "Where the Day went": the Bottlenecks worst first, `limit` of them as short cards (all, in full, when left out). */
-export function bottleneckList(a: DayAnalysis, canWatch: boolean, limit?: number): string {
+export function bottleneckList(a: DayAnalysis, canWatch: boolean, limit?: number, canFix = false): string {
   const list = limit ? a.bottlenecks.slice(0, limit) : a.bottlenecks;
   const worst = Math.max(...a.bottlenecks.map((b) => b.waitedMinutes + b.movementsLost * 30), 1);
   const more =
@@ -146,7 +160,7 @@ export function bottleneckList(a: DayAnalysis, canWatch: boolean, limit?: number
   return `<section class="day-analysis"><h3>Where the Day went <small>${a.totalWaitedMinutes ? `aircraft waited ${formatMinutes(a.totalWaitedMinutes)} in all` : ''}</small></h3>
       ${
         list.length
-          ? `<ol class="bottlenecks">${list.map((b) => card(b, a.bottlenecks.indexOf(b), worst, !!limit, canWatch)).join('')}</ol>${more}`
+          ? `<ol class="bottlenecks">${list.map((b) => card(b, a.bottlenecks.indexOf(b), worst, !!limit, canWatch, canFix)).join('')}</ol>${more}`
           : '<p class="ok">No Bottleneck: the airport kept up all Day.</p>'
       }</section>`;
 }
