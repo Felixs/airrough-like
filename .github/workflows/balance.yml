@@ -21,8 +21,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
@@ -37,7 +37,7 @@ jobs:
           [[ "$EXPERIMENTS" =~ ^\ *[A-Za-z0-9_][A-Za-z0-9_-]*(\ +[A-Za-z0-9_][A-Za-z0-9_-]*)*\ *$ ]] || { echo "::error::Experiments: ids separated by spaces"; exit 1; }
           read -ra ids <<< "$EXPERIMENTS"
           node scripts/balance.mjs "${ids[@]}" --seeds "$SEEDS"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: balance-report
           path: balance-report/
