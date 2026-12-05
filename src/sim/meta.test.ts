@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { checkChange, newBuilding, newRunway, newStand, openBuild } from './build';
 import { BOOSTS, UNLOCKABLES, awardRun, buyBoost, buyUnlockable, emptyMeta, metaShop, type MetaState } from './meta';
 import { upgradeOffers } from './plan';
-import { airMiles, startLiveDay, startRun, upkeep, type RunState } from './run';
+import { UPKEEP, airMiles, startLiveDay, startRun, upkeep, type RunState } from './run';
 import { acknowledgeAlert, stepSimulation } from './simulation';
 
 const rich = (meta: MetaState = emptyMeta()): MetaState => ({ ...meta, airMiles: 100_000 });
@@ -132,8 +132,8 @@ describe('Boosts', () => {
     expect(boosted.ownedPlots.length).toBe(plain.ownedPlots.length + 1);
     expect(boosted.towerModules.radar).toBe(3);
     expect(boosted.layout.holdingBays).toHaveLength(3);
-    // + Holding Bay and Radar 3; its lane lies on Taxiway already there, and Upkeep counts each Taxiway tile once
-    expect(upkeep(boosted)).toBe(Math.round((upkeep(plain) + 60 + 2 * 150) * 0.9));
+    // + Holding Bay, the 3 × 3 apron lane run on to it, and Radar 3
+    expect(upkeep(boosted)).toBe(Math.round((upkeep(plain) + 60 + 9 * UPKEEP.taxiwayPerTile + 2 * 150) * 0.9));
     const sim = startLiveDay(boosted);
     expect(sim.feeFactor).toBeCloseTo(1.1);
     expect(sim.cooldownFactor).toBeCloseTo(0.9);

@@ -13,7 +13,7 @@ import {
 import { mixSeed } from './random';
 import { usableRunwaysOf } from './taxi';
 import { WEEKDAY_NAMES, planDay, type DayPlan } from './schedule';
-import { FAMILIES, describeTwist, simulationEffects, twistsFor, type Twist } from './twists';
+import { FAMILIES, describeTwist, powerOutage, simulationEffects, twistsFor, type Twist } from './twists';
 import { createRandom } from './random';
 import { emptyMeta, modifiersFrom, type MetaState, type RunModifiers } from './meta';
 import { AIRCRAFT_TYPES, runwayServes } from './aircraft';
@@ -33,6 +33,7 @@ import {
   acknowledgeAlert,
   type DiversionReason,
   carryOver,
+  hasLanded,
   settleLandings,
   createSimulation,
   daySettled,
@@ -183,8 +184,9 @@ export function startRun(seed: number, meta: MetaState = emptyMeta(), airportNam
   const layout = lvl('startingHoldingBay')
     ? createLayout(run.layout.width, run.layout.height, [
         ...run.layout.structures,
-        // between the Cargo Hub's Stands and the Holding Bays, opening onto the apron lane
-        { kind: 'holdingBay', id: 'B3', x: 35, y: 8, w: 3, h: 3, size: 'medium' },
+        // east of the other two Bays (the Cargo Hub's frontage stays free for its Stands), the apron lane run on to it
+        { kind: 'holdingBay', id: 'B3', x: 44, y: 8, w: 3, h: 3, size: 'medium' },
+        { kind: 'taxiway', x: 44, y: 11, w: 3, h: 3 },
       ])
     : run.layout;
   return {
@@ -332,15 +334,15 @@ export interface DayEstimate {
  * no Power outage that Day.
  */
 export function nightRunwayFor(run: RunState): (size: SizeClass) => boolean {
-  const effects = simulationEffects(
-    dayTwists(run),
-    mixSeed(run.seed, run.dayIndex),
-    run.towerModules.weatherStation,
-    hasBuilding(run, 'deIcingPad'),
-  );
-  const lit = usableRunwaysOf(run.layout).filter((r) => r.surface === 'lit' || r.surface === 'ils');
-  return (size) => !effects.noLights && lit.some((r) => runwayServes(r, size));
+  const outage = powerOutage(dayTwists(run));
+  const lit = litRunways(run);
+  return (size) => !outage && lit.some((r) => runwayServes(r, size));
 }
+
+const litRunways = (run: RunState) =>
+  usableRunwaysOf(run.layout).filter((r) => r.surface === 'lit' || r.surface === 'ils');
+/** Whether the airport has a Lit or ILS Runway aircraft can use (with Taxiway connectors): Night Contracts need one. */
+export const hasNightRunway = (run: RunState) => litRunways(run).length > 0;
 
 export function estimateDay(run: RunState): DayEstimate {
   const plan = dayPlan(run);
@@ -420,8 +422,7 @@ export function endDay(run: RunState, played: Simulation, analysis?: DayAnalysis
   for (const e of sim.events) if (e.kind === 'diversion') diversionsByReason[e.reason ?? 'noRunway']++;
   const landed = { passenger: 0, cargo: 0 };
   for (const f of sim.flights) {
-    if (f.landedSeq > 0 && !['holding', 'landing', 'crashed', 'diverted'].includes(f.phase))
-      landed[AIRCRAFT_TYPES[f.type].purpose]++;
+    if (hasLanded(f)) landed[AIRCRAFT_TYPES[f.type].purpose]++;
   }
   const highlights: DayHighlight[] = sim.events
     .filter(
@@ -465,7 +466,7 @@ export function endDay(run: RunState, played: Simulation, analysis?: DayAnalysis
           week: run.week,
           signed: run.contracts ?? [],
           unlocks: run.modifiers.unlocks,
-          hasLitRunway: run.layout.runways.some((r) => r.surface === 'lit' || r.surface === 'ils'),
+          hasLitRunway: hasNightRunway(run),
         })
       : null;
   return {
@@ -489,15 +490,7 @@ export function endDay(run: RunState, played: Simulation, analysis?: DayAnalysis
       diversions: run.stats.diversions + sim.diversions,
       largeLandings:
         run.stats.largeLandings +
-        sim.flights.filter(
-          (f) =>
-            AIRCRAFT_TYPES[f.type].size === 'large' &&
-            f.landedSeq > 0 &&
-            f.phase !== 'holding' &&
-            f.phase !== 'landing' &&
-            f.phase !== 'crashed' &&
-            f.phase !== 'diverted',
-        ).length,
+        sim.flights.filter((f) => AIRCRAFT_TYPES[f.type].size === 'large' && hasLanded(f)).length,
     },
     // only the newest Day keeps its analysis
     history: [...run.history.map(({ analysis: _dropped, ...older }) => older), report],
@@ -524,7 +517,7 @@ function rerolledOffer(run: RunState): ContractRef[] | null {
     exclude: run.contractOffer,
     signed: run.contracts ?? [],
     unlocks: run.modifiers.unlocks,
-    hasLitRunway: run.layout.runways.some((r) => r.surface === 'lit' || r.surface === 'ils'),
+    hasLitRunway: hasNightRunway(run),
   });
 }
 
