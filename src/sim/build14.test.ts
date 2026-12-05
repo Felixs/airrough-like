@@ -183,7 +183,7 @@ describe('Demolish', () => {
 });
 
 describe('Land Plots', () => {
-  it('cost 24k × plots bought so far + 1 and must border owned land', () => {
+  it('cost a flat 20k each and must border owned land', () => {
     let s = openBuild(rich());
     expect(checkChange(s, { kind: 'buyPlot', plot: { px: 3, py: 0 } })).toMatchObject({ ok: true, cost: 20_000 });
     s = applyChange(s, { kind: 'buyPlot', plot: { px: 3, py: 0 } });
