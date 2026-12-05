@@ -1,5 +1,5 @@
 import { CONTRACT_RULES, contractDef, type ContractRef } from '../sim/contracts';
-import { contractRerollPrice, type RunState } from '../sim/run';
+import { canRerollContracts, contractRerollPrice, type RunState } from '../sim/run';
 import { esc } from '../sim/text';
 
 const KIND_LABEL = { standard: '', tradeOff: 'Trade-off', growth: 'Growth' } as const;
@@ -35,7 +35,8 @@ export function showContractOffer(
   el.setAttribute('aria-label', 'Pick an Airline Contract');
   const signed = run.contracts ?? [];
   const price = contractRerollPrice(run) ?? 0;
-  const canReroll = run.money >= price;
+  const fresh = canRerollContracts(run);
+  const canReroll = fresh && run.money >= price;
   el.innerHTML = `
     <div class="card contract-offer">
       <button type="button" class="options-button corner" data-options aria-keyshortcuts="O" title="Options (O)">⚙ Options</button>
@@ -45,7 +46,7 @@ export function showContractOffer(
       <div class="offer-foot">
         ${signed.length ? `<span class="signed">Signed: ${signed.map((c) => `${contractDef(c.id).icon} ${esc(contractDef(c.id).name)}`).join(' · ')}</span>` : '<span></span>'}
         <span class="offer-buttons">
-          <button type="button" class="reroll" aria-keyshortcuts="R" ${canReroll ? '' : 'disabled'} title="${canReroll ? 'Three different Contracts; the price rises with each reroll and each Week' : `Needs $${price.toLocaleString('en-US')}`}">↻ Reroll · −$${price.toLocaleString('en-US')}</button>
+          <button type="button" class="reroll" aria-keyshortcuts="R" ${canReroll ? '' : 'disabled'} title="${canReroll ? 'Three different Contracts; the price rises with each reroll and each Week' : fresh ? `Needs $${price.toLocaleString('en-US')}` : 'No other Contracts left to offer'}">↻ Reroll · −$${price.toLocaleString('en-US')}</button>
           <button type="button" class="skip" aria-keyshortcuts="S">Skip · +$${CONTRACT_RULES.skipMoney.toLocaleString('en-US')}</button>
         </span>
       </div>
@@ -56,6 +57,9 @@ export function showContractOffer(
     onChoice(index);
   };
   const onKey = (e: KeyboardEvent) => {
+    // Ctrl+1 (switch tab), Ctrl+R (reload) and a held key are not picks: the choice is saved at once and can't be undone
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    if ((e.target as HTMLElement | null)?.closest?.('input, select, textarea')) return;
     const n = Number(e.key);
     if (n >= 1 && n <= offer.length) choose(n - 1);
     else if (e.key === 's' || e.key === 'S') choose(null);
