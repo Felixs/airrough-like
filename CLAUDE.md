@@ -4,7 +4,7 @@
 - `docs/game-design.md` is the spec of the game as built.
 - Game logic lives in `src/sim/` (pure TypeScript, unit-tested); `src/render/` and `src/ui/` only draw it.
   `src/main.ts` wires them together into the game's screens; the parts of that wiring with logic of their own
-  (keyboard, Highlights, replays, the congestion overlay) live in `src/app/` and are unit-tested too.
+  (keyboard, Highlights, replays, the congestion overlay, booking a Day, Air Miles payouts and purchases) live in `src/app/` and are unit-tested too.
 
 ## Dependencies
 

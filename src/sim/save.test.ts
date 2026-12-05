@@ -203,3 +203,69 @@ describe('Saves after the second review', () => {
     expect(meta.airMiles).toBe(500 * (1 + 2 + 3 + 4 + 5)); // the retired Boost refunds at most its top level
   });
 });
+
+describe('Saves after the third review', () => {
+  const put = (store: KeyValueStore, key: string, version: number, data: unknown) =>
+    store.set(key, JSON.stringify({ version, data }));
+
+  it('never clear a Run saved by a newer version of the game', () => {
+    const store = memoryStore();
+    put(store, 'aab.run', SAVE_VERSION + 1, { future: true });
+    clearRun(store);
+    expect(store.get('aab.run')).not.toBeNull();
+  });
+
+  it('discard a Runway, Stand, Bay or building without the fields its kind needs, and an unknown status', () => {
+    const run = startRun(1);
+    const runway = run.layout.structures.find((s) => s.kind === 'runway')!;
+    const stand = run.layout.structures.find((s) => s.kind === 'stand')!;
+    const without = (s: object, key: string) => Object.fromEntries(Object.entries(s).filter(([k]) => k !== key));
+    const broken = [
+      { ...run, layout: { ...run.layout, structures: [...run.layout.structures, without(runway, 'length')] } },
+      { ...run, layout: { ...run.layout, structures: [...run.layout.structures, without(stand, 'serves')] } },
+      { ...run, layout: { ...run.layout, structures: [...run.layout.structures, { ...stand, size: 'huge' }] } },
+      {
+        ...run,
+        layout: {
+          ...run.layout,
+          structures: [...run.layout.structures, { kind: 'supportBuilding', role: 'spa', x: 0, y: 0, w: 1, h: 1 }],
+        },
+      },
+      { ...run, overnight: [{ id: 'X', type: 'constructor', arrivalMinute: 0, overnight: true }] },
+      { ...run, ownedPlots: [{ px: 'a' }] },
+      { ...run, history: [null] },
+      { ...run, status: 'lost' },
+      { ...run, status: 'paused' },
+    ];
+    for (const data of broken) {
+      const store = memoryStore();
+      put(store, 'aab.run', SAVE_VERSION, data);
+      expect(loadRun(store).kind).toBe('discarded');
+    }
+  });
+
+  it('start Tower module levels a save lacks (or cannot use) at 1', () => {
+    const store = memoryStore();
+    const run = startRun(1);
+    put(store, 'aab.run', SAVE_VERSION, { ...run, towerModules: { radar: 3, groundRadar: -2, weatherStation: 'x' } });
+    const loaded = loadRun(store);
+    expect(loaded.kind).toBe('run');
+    if (loaded.kind !== 'run') return;
+    expect(loaded.run.towerModules).toEqual({ radar: 3, groundRadar: 1, weatherStation: 1, controllerTraining: 1 });
+  });
+
+  it('say whether the progress is newer, damaged or missing', async () => {
+    const { META_VERSION, readMeta } = await import('./save');
+    const store = memoryStore();
+    expect(readMeta(store).kind).toBe('none');
+    put(store, 'aab.meta', META_VERSION + 1, { airMiles: 9 });
+    expect(readMeta(store).kind).toBe('newer');
+    expect(store.get('aab.meta')).not.toBeNull();
+    store.set('aab.meta', '{not json');
+    expect(readMeta(store).kind).toBe('discarded');
+    expect(store.get('aab.meta')).toBeNull();
+    put(store, 'aab.meta', META_VERSION, { airMiles: 9 });
+    const r = readMeta(store);
+    expect(r.kind === 'ok' && r.meta.airMiles).toBe(9);
+  });
+});
