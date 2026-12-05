@@ -36,3 +36,13 @@ Main Menu (Continue · New Run · Unlockables & Boosts · Options · About) → 
 - Starting a New Run while another is saved gives that one up; it still pays what it has earned so far.
 - The Run is saved at the start of each Plan Mode. Reloading the page during a Live Day goes back to that save, so the
   Day starts again from 05:00 (accepted: a Day is short, and a crash or an accidental reload should not cost the Run).
+- Progress open in two tabs: a payout reads the saved Air Miles first, and a tab takes over what another one saved, so
+  neither wipes the other's Air Miles.
+
+## Saves
+- A save the game can't fully read (a damaged entry, an unknown aircraft or Contract) is discarded with a notice;
+  modifiers and Run totals an older save lacks start neutral (×1, 0). Boost levels are kept whole and within range.
+- A save from a newer version of the game (a tab still running an older one) is kept and never overwritten; the
+  notice asks for a reload.
+- If booking a Day fails, it is booked again without its analysis; if even that fails the game says so and goes back
+  to the Main Menu.

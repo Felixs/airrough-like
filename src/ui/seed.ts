@@ -3,12 +3,16 @@ import { runInfo, type RunState } from '../sim/run';
 /** The build id (commit or date), injected at build time. */
 export const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
 
-/** Copies text to the clipboard; resolves false when the browser refuses. */
-export async function copyText(text: string): Promise<boolean> {
+/**
+ * Copies text to the clipboard; resolves false when the browser refuses. `quiet` skips the old textarea fallback,
+ * which takes the keyboard focus (wrong when no click asked for the copy, e.g. an error report during a Day).
+ */
+export async function copyText(text: string, { quiet = false } = {}): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);
     return true;
   } catch {
+    if (quiet) return false;
     const area = document.createElement('textarea');
     area.value = text;
     document.body.appendChild(area);

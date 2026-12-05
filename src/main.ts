@@ -54,6 +54,7 @@ import {
   saveMeta,
   saveOptions,
   saveRun,
+  KEYS,
 } from './sim/save';
 import { awardRun } from './sim/meta';
 import { showMainMenu } from './ui/mainMenu';
@@ -224,11 +225,18 @@ async function start(): Promise<void> {
       onStartDay: beginDay,
     });
   };
-  /** Pays the Run's Air Miles (again is harmless: a Run only ever tops up). */
+  /**
+   * Pays the Run's Air Miles (again is harmless: a Run only ever tops up). Reads the saved progress first, so what
+   * another tab earned or bought meanwhile isn't overwritten.
+   */
   const award = (r: RunState) => {
-    meta = awardRun(meta, r);
+    meta = awardRun(loadMeta(store), r);
     saveMeta(store, meta);
   };
+  // another tab saved progress: take it over (a purchase or payout here then builds on it)
+  window.addEventListener('storage', (e) => {
+    if (e.key === KEYS.meta) meta = loadMeta(store);
+  });
   const showScore = () => {
     award(run);
     showScoreScreen(appEl, run, {
@@ -250,8 +258,13 @@ async function start(): Promise<void> {
     if (reported.has(message)) return;
     reported.add(message);
     const info = runInfo(run, BUILD);
-    showNotice(appEl, `Something went wrong: ${message}. Bug-report info (copied): ${info}`);
-    void copyText(`${info}\nError: ${message}`);
+    // no click started this, so the browser may refuse the clipboard: say so rather than claim it was copied
+    void copyText(`${info}\nError: ${message}`, { quiet: true }).then((ok) =>
+      showNotice(
+        appEl,
+        `Something went wrong: ${message}. Bug-report info${ok ? ' (copied)' : ' (copy it with the Seed button)'}: ${info}`,
+      ),
+    );
   };
   window.addEventListener('error', (e) => reportError(e.message));
   window.addEventListener('unhandledrejection', (e) => reportError(String((e as PromiseRejectionEvent).reason)));
@@ -407,14 +420,29 @@ async function start(): Promise<void> {
       if (run.status === 'lost' || run.status === 'won') showScore();
       else openPlan();
     };
+    // the Day's result first; if its analysis breaks, without it (the report then shows less), and only if even that
+    // fails back to the Main Menu (never silently into Plan Mode on the same Day again)
+    let booked: RunState;
     try {
-      run = endDay(run, sim, analyseDay(tally, sim));
-      replayable = true;
-      if (run.status === 'lost') {
-        award(run);
-        clearRun(store);
+      booked = endDay(run, sim, analyseDay(tally, sim));
+    } catch (e) {
+      reportError((e as Error).message);
+      try {
+        booked = endDay(run, sim);
+      } catch (again) {
+        reportError((again as Error).message);
+        openMenu();
+        return;
       }
-      if (run.status === 'won') saveRun(store, run);
+    }
+    run = booked;
+    replayable = true;
+    if (run.status === 'lost') {
+      award(run);
+      clearRun(store);
+    }
+    if (run.status === 'won') saveRun(store, run);
+    try {
       director.endDay();
       showDayReport(appEl, run, next, startReplay);
     } catch (e) {
@@ -479,13 +507,14 @@ async function start(): Promise<void> {
     closed.reopen();
   };
   // A hidden tab gets no animation frames, so the Day stops; with "Keep running in the background" a timer runs it
-  // on by the real time that passed (drawing catches up when the tab is shown again).
+  // on by the real time that passed (drawing catches up when the tab is shown again). Browsers fire a hidden tab's
+  // timers as rarely as once a minute, so each tick catches up to two minutes.
   let lastBackground = performance.now();
   setInterval(() => {
     const now = performance.now();
     const elapsed = now - lastBackground;
     lastBackground = now;
-    if (document.hidden && options.runInBackground) play(Math.min(elapsed, 5_000));
+    if (document.hidden && options.runInBackground) play(Math.min(elapsed, 120_000));
   }, 1_000);
   let frames = 0;
   // `?debug` hands the view and the Run to scripts (the README screenshots aim the camera and fix the quality with it).
