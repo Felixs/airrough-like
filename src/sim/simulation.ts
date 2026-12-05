@@ -264,7 +264,13 @@ export function stepSimulation(prev: Simulation): Simulation {
   const blocked = releaseBays(sim, flights, now);
   assignRunway(sim, flights, now, blocked, rng);
   if (now + STEP_MINUTES >= HOURS.curfew) {
-    for (const f of flights) if (f.phase === 'holding' || f.phase === 'scheduled') divert(sim, f, now, 'curfew');
+    for (const f of flights) {
+      if (f.phase === 'holding' || f.phase === 'scheduled') divert(sim, f, now, 'curfew');
+      // a landing still rolling at 24:00 that was about to go around is airborne again: Diverted (Curfew); one about
+      // to crash crashes (the Runway is not blocked any more today)
+      else if (f.phase === 'landing' && f.pendingOutcome === 'goAround') divert(sim, f, now, 'curfew');
+      else if (f.phase === 'landing' && f.pendingOutcome === 'crash') crash(sim, f, now, false);
+    }
   } else if (sim.pauseOnEvents && !sim.pendingAlert) {
     const fresh = sim.events.slice(prev.events.length).filter((e) => PAUSING_EVENTS.has(e.kind));
     if (fresh.length) sim.pendingAlert = { kind: 'event', flightId: fresh[0]!.flightId, minute: now, events: fresh };
@@ -689,16 +695,20 @@ function stepFlight(sim: MutableSim, f: Mutable<Flight>, now: number, closed: Cl
       );
       if (f.routeProgress < f.route.length - 1) break;
       if (f.phase === 'taxiOut') {
-        // the Runway may have turned round while it was taxiing: carry on to the new hold point
+        // the Runway may have turned round while it was taxiing: carry on to a hold point for its new direction it
+        // can reach; with none, wait here (never hold short away from a hold point)
         const access = accessOf(sim, f);
         const hold = access ? holdFor(sim, f, access) : undefined;
         const at = f.route[f.route.length - 1]!;
-        const onward =
-          hold && (hold.x !== at.x || hold.y !== at.y) ? tryRoute(() => taxiRoute(sim.network, at, hold)) : null;
-        if (onward) {
-          f.route = onward;
-          f.routeProgress = 0;
-          break;
+        if (access && hold && (hold.x !== at.x || hold.y !== at.y)) {
+          const next = chooseHold(sim, f, access, (h) => taxiRoute(sim.network, at, h));
+          if (!next) break;
+          f.holdTile = next.hold;
+          if (next.hold.x !== at.x || next.hold.y !== at.y) {
+            f.route = next.route;
+            f.routeProgress = 0;
+            break;
+          }
         }
         enter('holdShort');
       } else if (!f.standId && !f.bayId) {
@@ -876,10 +886,18 @@ export function runTo(
  * Landings still rolling out at 24:00 have touched down: each counts as a Movement (in the last hour) and the aircraft
  * stays overnight. One about to go around or crash does not count.
  */
+/** A landing still rolling out that will touch down (not one about to go around or crash). */
+const touchesDown = (f: Flight) =>
+  f.phase === 'landing' && f.pendingOutcome !== 'goAround' && f.pendingOutcome !== 'crash';
+
+/** Whether an aircraft has landed today (one rolling out at 24:00 counts, see settleLandings) and is still here. */
+export function hasLanded(f: Flight): boolean {
+  if (f.landedSeq <= 0 || ['holding', 'crashed', 'diverted'].includes(f.phase)) return false;
+  return f.phase !== 'landing' || touchesDown(f);
+}
+
 export function settleLandings(sim: Simulation): Simulation {
-  const rolling = sim.flights.filter(
-    (f) => f.phase === 'landing' && f.pendingOutcome !== 'goAround' && f.pendingOutcome !== 'crash',
-  ).length;
+  const rolling = sim.flights.filter(touchesDown).length;
   if (!rolling) return sim;
   const movementsByHour = [...sim.movementsByHour];
   movementsByHour[23] = (movementsByHour[23] ?? 0) + rolling;
@@ -892,10 +910,8 @@ export function settleLandings(sim: Simulation): Simulation {
  */
 export function carryOver(sim: Simulation): ScheduledFlight[] {
   const onGround: readonly FlightPhase[] = ['landing', 'taxiIn', 'inBay', 'onStand', 'taxiOut', 'holdShort'];
-  const touchesDown = (f: Flight) =>
-    f.phase !== 'landing' || !(f.pendingOutcome === 'goAround' || f.pendingOutcome === 'crash');
   return sim.flights
-    .filter((f) => onGround.includes(f.phase) && touchesDown(f))
+    .filter((f) => onGround.includes(f.phase) && (f.phase !== 'landing' || touchesDown(f)))
     .map((f) => ({ id: f.id, type: f.type, arrivalMinute: 0, overnight: true, arrivalFeePaid: f.unloaded }));
 }
 

@@ -656,8 +656,12 @@ export function checkChange(session: BuildSession, change: Change): PlacementChe
       break;
     }
   }
-  if (run.inDebt && cost > 0) items.push({ label: 'Not in Debt', ok: false });
-  items.push({ label: 'Affordable', ok: run.money >= pendingTotal(session).cost + cost });
+  // the money once the pending changes are built: refunds among them may already have paid off the Debt
+  const left = run.money - pendingTotal(session).cost;
+  if (cost > 0) {
+    if (run.inDebt && left < 0) items.push({ label: 'Not in Debt', ok: false });
+    items.push({ label: 'Affordable', ok: left >= cost });
+  } // a refund or a free change (Move, a free Land Grant plot) never makes the money worse: allowed in Debt too
   return { ok: items.every((c) => c.ok), items, cost, upkeep: upkeepCost, label };
 }
 
@@ -738,8 +742,7 @@ export function pendingTotal(session: BuildSession): { cost: number; upkeep: num
 export function confirmBuild(session: BuildSession): RunState {
   const run = session.base;
   const { cost } = pendingTotal(session);
-  if (run.inDebt && cost > 0) throw new Error('In Debt: pay it off first');
-  if (run.money < cost) throw new Error('Not enough Money');
+  if (cost > 0 && run.money < cost) throw new Error(run.inDebt ? 'In Debt: pay it off first' : 'Not enough Money');
   // Upkeep follows from the layout, so it changes with it.
   return {
     ...run,

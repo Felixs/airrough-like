@@ -84,7 +84,7 @@ export function showMainMenu(
           <label class="name-input">Airport name <small>(keep it, roll another or type your own)</small>
             <span class="name-row"><input type="text" id="name-input" value="${esc(airportName)}" maxlength="${AIRPORT_NAME_MAX}" autocomplete="off" spellcheck="false"><button type="button" class="secondary small" data-go="roll-name" title="Another random name">↻ Roll</button></span></label>
           <button type="button" class="${saved ? 'secondary' : 'primary'} big" data-go="new">New Run${saved ? '<small>Replaces the saved Run</small>' : ''}</button>
-          <label class="seed-input">Seed <small>(optional: replay a Run or a bug report)</small><input type="text" inputmode="numeric" id="seed-input" placeholder="random" autocomplete="off"></label>
+          <label class="seed-input">Seed <small>(optional: replay a Run or a bug report)</small><input type="text" inputmode="numeric" id="seed-input" placeholder="random" autocomplete="off" aria-describedby="seed-error"><span id="seed-error" class="seed-error" role="alert" hidden>Not a seed: a whole number from 1 to 4,294,967,295 (or a pasted bug-report line).</span></label>
           <p class="lead">Survive four Weeks. Every Day has a Daily Quota of Movements, and missing one ends the Run. Spend Air Miles from finished Runs on Unlockables and Boosts.</p>
         </div>${career()}</div>`,
       shop: () => `
@@ -138,7 +138,16 @@ export function showMainMenu(
     }
     const go = b.dataset.go;
     if (go === 'continue' || go === 'new') {
-      const seed = parseSeed(el.querySelector<HTMLInputElement>('#seed-input')?.value);
+      const field = el.querySelector<HTMLInputElement>('#seed-input');
+      const seed = parseSeed(field?.value);
+      // a typed seed that isn't one is refused, never replaced by a random Run
+      if (go === 'new' && field && field.value.trim() !== '' && seed === null) {
+        field.setAttribute('aria-invalid', 'true');
+        const error = el.querySelector<HTMLElement>('#seed-error');
+        if (error) error.hidden = false;
+        field.focus();
+        return;
+      }
       el.remove();
       if (go === 'continue') handlers.onContinue();
       else handlers.onNewRun(seed, cleanAirportName(airportName, suggested));
@@ -165,6 +174,11 @@ export function showMainMenu(
   el.addEventListener('input', (e) => {
     const t = e.target as HTMLElement;
     if (t.id === 'name-input') airportName = (t as HTMLInputElement).value;
+    if (t.id === 'seed-input') {
+      t.removeAttribute('aria-invalid');
+      const error = el.querySelector<HTMLElement>('#seed-error');
+      if (error) error.hidden = true;
+    }
   });
   el.addEventListener('keydown', (e) => {
     // Enter in the name field starts the Run, like the button below it
