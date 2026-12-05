@@ -208,8 +208,12 @@ _Avoid_: Milestone, unlock, achievement
 A permanent bonus bought with Air Miles in levels, applied from the next Run: stat Boosts (e.g. higher fees, lower Upkeep, faster Turnaround) and starting Boosts (e.g. Starting Money, a starting Holding Bay, better starting Radar).
 _Avoid_: Upgrade (that is a Plan Mode purchase), perk, buff, Starting Perk
 
+**Daily Challenge**:
+A Run on the day's shared seed (made from the date, so the same for everyone that day), started without Unlockables or Boosts; the best Score per date is kept, and its Score Screen offers a result line to share.
+_Avoid_: Daily run, daily seed, challenge mode
+
 **Main Menu**:
-The screen the game opens on and returns to after a Run: Continue (when a Run is saved), New Run, the career summary and controls, Unlockables & Boosts, Options, About (with How to play).
+The screen the game opens on and returns to after a Run: Continue (when a Run is saved), New Run, the Daily Challenge, the career summary and controls, Unlockables & Boosts, Options, About (with How to play).
 _Avoid_: Title screen, home
 
 **Money**:

@@ -166,6 +166,8 @@ export interface RunState {
   readonly contractRerolls?: number;
   /** Land Plots the Player may still buy for free (Land Grant). */
   readonly freePlots?: number;
+  /** The date ("YYYY-MM-DD", UTC) of the Daily Challenge this Run plays; unset for other Runs. */
+  readonly daily?: string;
 }
 
 /** Daily Upkeep *(first guess)*. */
@@ -621,7 +623,7 @@ function bonusTwistFor(seed: number, week: number, weekday: number, existing: re
 
 /** One line that pins down where a Run is, for bug reports: replay with the same seed (`?seed=` or the Main Menu). */
 export function runInfo(run: RunState, build: string): string {
-  return `Seed ${run.seed} · Week ${run.week} · ${WEEKDAY_NAMES[run.weekday]} · Day ${run.dayIndex + 1}${run.endless ? ' · Endless' : ''} · build ${build}`;
+  return `Seed ${run.seed} · Week ${run.week} · ${WEEKDAY_NAMES[run.weekday]} · Day ${run.dayIndex + 1}${run.endless ? ' · Endless' : ''}${run.daily ? ` · Daily ${run.daily}` : ''} · build ${build}`;
 }
 
 /** The largest Run Seed: the random rolls use 32 bits, so a larger number would replay a smaller seed's Run. */

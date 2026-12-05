@@ -15,6 +15,7 @@ import {
   MAX_SEED,
   parseSeed,
   runInfo,
+  runScore,
   rerollContracts,
   setBonusTwist,
   signContract,
@@ -72,6 +73,7 @@ import { bookDay } from './app/endOfDay';
 import { loadSeenTips, momentTip, saveSeenTips, TipQueue, TIPS, type TipId } from './app/tips';
 import { mountTipCard } from './ui/tips';
 import { stretchGoals, type StretchGoal } from './sim/stretch';
+import { dailyDate, dailySeed, loadDailyBests, recordDaily } from './app/daily';
 
 // `?seed=123` makes every New Run use that seed (used for README screenshots and bug reports); read like a typed seed.
 const fixedSeed = parseSeed(new URLSearchParams(location.search).get('seed'));
@@ -282,16 +284,22 @@ async function start(): Promise<void> {
   });
   const showScore = () => {
     award(run);
-    showScoreScreen(appEl, run, {
-      onFinish() {
-        clearRun(store);
-        openMenu();
+    const daily = run.daily ? recordDaily(store, run.daily, runScore(run)) : undefined;
+    showScoreScreen(
+      appEl,
+      run,
+      {
+        onFinish() {
+          clearRun(store);
+          openMenu();
+        },
+        onEndless() {
+          run = continueEndless(run);
+          openPlan();
+        },
       },
-      onEndless() {
-        run = continueEndless(run);
-        openPlan();
-      },
-    });
+      daily,
+    );
   };
 
   // Something broke: tell the Player, with the bug-report info to send along (once per message, so an error that
@@ -314,6 +322,7 @@ async function start(): Promise<void> {
 
   const openMenu = () => {
     ended = true;
+    const today = dailyDate(new Date());
     const saved = loadRun(store);
     if (saved.kind === 'discarded') showNotice(appEl, saved.reason);
     const progress = readMeta(store);
@@ -326,6 +335,7 @@ async function start(): Promise<void> {
         saved: saved.kind === 'run' ? saved.run : null,
         options,
         suggestName: () => randomAirportName(nameRandom),
+        daily: { date: today, best: loadDailyBests(store)[today] ?? null },
       },
       {
         onContinue() {
@@ -339,6 +349,13 @@ async function start(): Promise<void> {
           if (saved.kind === 'run') award(saved.run);
           clearRun(store);
           run = { ...startRun(seed ?? newSeed(), meta, airportName), runId: newRunId() };
+          openPlan();
+        },
+        onDailyRun(airportName) {
+          if (saved.kind === 'run') award(saved.run);
+          clearRun(store);
+          // no Unlockables or Boosts: everyone plays the same Run
+          run = { ...startRun(dailySeed(today), emptyMeta(), airportName), runId: newRunId(), daily: today };
           openPlan();
         },
         onBuy: (purchase) => takeProgress(buy(store, meta, purchase)),

@@ -50,6 +50,15 @@ Score into Air Miles for the meta-progression.
   field takes "42", "Seed 42" or a whole pasted bug-report line ("Seed 42 · Week 1 · …"); anything else ("1.5",
   "12abc") is no seed, never some other one: New Run then stays on the Main Menu and says the field holds no seed
   (only an empty field starts a random Run).
+- **Daily Challenge** (Main Menu, under New Run; `app/daily.ts`): one Run a day on a seed made from the date in UTC
+  (a 32-bit FNV-1a hash of the date, so the same day everywhere), so everyone plays the same airport, Schedule and
+  Twists. It starts without Unlockables or Boosts, so results compare, and otherwise plays like any Run (it pays Air
+  Miles, can be saved and continued, and a won one can go on into Endless Mode). The button names the date and the
+  best Score on it in this browser ("not played yet" before the first). The bug-report info adds "Daily 2026-12-05".
+  The Score Screen of a Daily Run adds a Daily Challenge box: whether this is the best on that date so far (else the
+  best), and a result line with a Copy result button: "✈ Airport Auto Battler · Daily 2026-12-05 · ✗ Lost · Score
+  34,600 · 9 Days · 512 Movements" (🏆 Won, or ♾ Endless after Endless Mode). The best Score per date is kept in the
+  browser for the 60 newest dates, apart from the Run and the Air Miles.
 - If something breaks, a notice says what and gives the bug-report info (Run seed, Week, Day, build and the error):
   copied at once when the browser allows it, else the notice stays, with a Copy button, until it is closed.
 
@@ -621,7 +630,7 @@ A reward for winning a Week that also steers the rest of the Run (`contracts.ts 
   with its Twists and the button to plan it. Details lists money (fees, the part Airline Contracts added, Upkeep, net), traffic (landed by Purpose,
   diversions by reason, parked overnight, busiest hour — left out on a Day without Movements), every Crash and Incident with its time, and the Run Seed. The
   Score Screen's Summary shows Score, Air Miles earned and Days survived (and, after a loss, how many Movements the last
-  Day was short); its Details hold the Run totals and the last Day's details.
+  Day was short; for a Daily Challenge, its result line); its Details hold the Run totals and the last Day's details.
 
 ## Controls and accessibility
 
