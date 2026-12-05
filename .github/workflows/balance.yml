@@ -27,7 +27,15 @@ jobs:
           node-version: 22
       - run: npm ci --no-audit --no-fund
       - name: Play the experiments
-        run: node scripts/balance.mjs ${{ inputs.experiments }} --seeds ${{ inputs.seeds }}
+        # inputs go through the environment, never into the script text, so they can't inject shell commands
+        env:
+          EXPERIMENTS: ${{ inputs.experiments }}
+          SEEDS: ${{ inputs.seeds }}
+        run: |
+          [[ "$SEEDS" =~ ^[0-9]+$ ]] || { echo "::error::Seeds must be a whole number"; exit 1; }
+          [[ "$EXPERIMENTS" =~ ^[A-Za-z0-9_\ -]+$ ]] || { echo "::error::Experiments: ids separated by spaces"; exit 1; }
+          read -ra ids <<< "$EXPERIMENTS"
+          node scripts/balance.mjs "${ids[@]}" --seeds "$SEEDS"
       - uses: actions/upload-artifact@v4
         with:
           name: balance-report

@@ -1,3 +1,8 @@
+// fonts are bundled with the game (no request to a font service; works offline and on a LAN-only Pi)
+import '@fontsource/inter/400.css';
+import '@fontsource/inter/600.css';
+import '@fontsource/jetbrains-mono/400.css';
+import '@fontsource/jetbrains-mono/700.css';
 import './style.css';
 import { airportBounds } from './render/bounds';
 import { AirportView } from './render/view';
