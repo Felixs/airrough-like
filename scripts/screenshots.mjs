@@ -33,6 +33,8 @@ if (!buildingsOnly) {
   await page.uncheck('input[data-opt="eventPopups"]');
   // no Highlights either: they slow the Day down, and the script plays to set times
   await page.uncheck('input[data-opt="highlights"]');
+  // no first-time Tips over the screenshots
+  await page.uncheck('input[data-opt="tips"]');
   await page.click('[data-tab="play"]');
   await page.click('[data-go="new"]');
 
@@ -172,6 +174,7 @@ if (!buildingsOnly) {
   await pp.click('[data-tab="options"]');
   await pp.uncheck('input[data-opt="eventPopups"]');
   await pp.uncheck('input[data-opt="highlights"]');
+  await pp.uncheck('input[data-opt="tips"]');
   await pp.click('[data-tab="play"]');
   await pp.click('[data-go="new"]');
   await pp.waitForSelector('.start');

@@ -617,6 +617,13 @@ A reward for winning a Week that also steers the rest of the Run (`contracts.ts 
   ring round it (steady with Reduce motion). Clicking it again drops it; it is dropped by itself when
   the aircraft leaves. Picking a Holding aircraft also makes it the target of Manual Divert and Priority Landing.
   Enter or Space on a focused strip or alert does the same.
+- **First-time Tips** (`app/tips.ts → TIPS`; Option "Tips", on by default): the first time something happens, a
+  card low in the middle of the screen explains in two or three sentences what it means and what helps. Tips exist
+  for the first Plan Mode, Build tab, Live Day, Day report and Airline Contract pick, and for the first of each kind of
+  Highlight moment (Go-Around, growing Holding stack, Stands full, Taxiway jam, Diversion, Crash, Runway Incident,
+  Taxiway Incident, Mayday). Each Tip shows once, ever: the browser remembers the ones shown (apart from the Run and
+  the Air Miles, so Reset progress keeps them). Several at once wait their turn, one card at a time. The card never
+  pauses the Day; it stays until "Got it", and "No more tips" turns the Option off.
 - **Never colour alone:** Stands and Holding Bays in the side panel say their state in words and a symbol (○ free,
   ◐ due with the arriving callsign, ● with the parked callsign); played Days on the Run Calendar carry ✓ or ✗;
   alerts start with what happened (CRASH, MAYDAY, …).

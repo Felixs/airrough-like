@@ -174,6 +174,10 @@ _Avoid_: Problem, weak spot, damage meter
 A moment of a fast Live Day worth seeing (a Crash or Incident, a Taxiway jam, aircraft waiting for full Stands, a growing Holding stack): the Day slows down for a couple of seconds and the camera looks at it, with a caption. An Option, on by default.
 _Avoid_: Slow-mo, cutscene, Alert (that pauses and asks the Player)
 
+**Tip**:
+A short card that explains something the first time it happens (the first Plan Mode, the first Go-Around, the first Taxiway jam…) and what helps; each shows once, ever, and never pauses the Day. An Option, on by default.
+_Avoid_: Tutorial, hint, Highlight (that slows the Day and moves the camera)
+
 **Replay**:
 A stretch of the Day just played, shown again exactly as it happened (the Day is deterministic), slowly and with the camera on the spot; started from the Day report.
 _Avoid_: Rewind, recording, Undo
