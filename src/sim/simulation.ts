@@ -633,7 +633,8 @@ function stepFlight(sim: MutableSim, f: Mutable<Flight>, now: number, closed: Cl
         break;
       }
       if (f.fuelMinutes <= 0) {
-        crash(sim, f, now, true);
+        // out of fuel in the air: no Runway is blocked (also not the one it went around from)
+        crash(sim, f, now, false);
         break;
       }
       burnFuel(sim, f, now);
@@ -885,11 +886,16 @@ export function settleLandings(sim: Simulation): Simulation {
   return { ...sim, movements: sim.movements + rolling, movementsByHour };
 }
 
-/** Aircraft still on the ground at the end of the Day become the next Day's overnight aircraft. */
+/**
+ * Aircraft still on the ground at the end of the Day become the next Day's overnight aircraft; one landing at 24:00
+ * counts only if it touches down (see settleLandings), not if it was about to go around or crash.
+ */
 export function carryOver(sim: Simulation): ScheduledFlight[] {
   const onGround: readonly FlightPhase[] = ['landing', 'taxiIn', 'inBay', 'onStand', 'taxiOut', 'holdShort'];
+  const touchesDown = (f: Flight) =>
+    f.phase !== 'landing' || !(f.pendingOutcome === 'goAround' || f.pendingOutcome === 'crash');
   return sim.flights
-    .filter((f) => onGround.includes(f.phase))
+    .filter((f) => onGround.includes(f.phase) && touchesDown(f))
     .map((f) => ({ id: f.id, type: f.type, arrivalMinute: 0, overnight: true, arrivalFeePaid: f.unloaded }));
 }
 

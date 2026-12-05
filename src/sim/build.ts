@@ -35,7 +35,6 @@ import { usableRunwaysOf, type Tile } from './taxi';
 /** Prices *(first guess)*. */
 export const BUILD_COSTS = {
   taxiwayPerTile: 600,
-  taxiwayUpkeepPerTile: 2,
   /** Taxiways have one width that fits every aircraft. */
   taxiwayWidth: 3,
   stand: { small: 8_000, medium: 16_000, large: 36_000 },
@@ -560,6 +559,12 @@ function overnightFits(run: RunState, layout: AirportLayout): boolean {
 const adjacentPlot = (plots: readonly LandPlot[], p: LandPlot) =>
   plots.some((o) => Math.abs(o.px - p.px) + Math.abs(o.py - p.py) === 1);
 
+/** Fails a change that would leave no Runway aircraft can use (with Taxiway connectors) where there was one. */
+function keepsUsableRunway(before: AirportLayout, after: AirportLayout): Check[] {
+  if (!after.runways.length || !usableRunwaysOf(before).length) return [];
+  return [{ label: 'Leaves a Runway aircraft can use', ok: usableRunwaysOf(after).length > 0 }];
+}
+
 /** Checks a change against the session (with everything already pending), with its cost and Upkeep. */
 export function checkChange(session: BuildSession, change: Change): PlacementCheck {
   const run = session.base;
@@ -601,6 +606,7 @@ export function checkChange(session: BuildSession, change: Change): PlacementChe
           ok: movedStands.every((st) => isTaxiwayAt(withBuilding, spotEntry(st))),
         });
       }
+      items.push(...keepsUsableRunway(layout, withBuilding));
       break;
     }
     case 'replace': {
@@ -621,15 +627,13 @@ export function checkChange(session: BuildSession, change: Change): PlacementChe
       const s = change.structure;
       const after = without(layout, s);
       label = `Demolish ${describe(s)}`;
-      // 100% back: what building it again costs
-      cost = -Math.round(priceOf(after, s) * BUILD_COSTS.refundShare);
+      // 100% back: what building it again costs (with the Cheaper Taxiways Boost, the discounted price)
+      const factor = s.kind === 'taxiway' ? run.modifiers.taxiwayCostFactor : 1;
+      cost = -Math.round(priceOf(after, s) * factor * BUILD_COSTS.refundShare);
       upkeepCost = s.kind === 'taxiway' ? -newTaxiwayTiles(after, s) * UPKEEP.taxiwayPerTile : -structureUpkeep(s);
-      if (s.kind === 'runway') {
-        items.push({ label: 'Not the last Runway', ok: after.runways.length > 0 });
-        // a Runway without Taxiway connectors can't be used: keep at least one that can
-        if (after.runways.length > 0 && usableRunwaysOf(layout).length > 0)
-          items.push({ label: 'Leaves a Runway aircraft can use', ok: usableRunwaysOf(after).length > 0 });
-      }
+      if (s.kind === 'runway') items.push({ label: 'Not the last Runway', ok: after.runways.length > 0 });
+      // a Runway without Taxiway connectors can't be used: keep at least one that can (also when a connector goes)
+      items.push(...keepsUsableRunway(layout, after));
       if (s.kind === 'atcTower') items.push({ label: 'Not the ATC Tower', ok: false });
       if (s.kind === 'terminal' || s.kind === 'cargoHub') {
         // Stands attached to it would be left standing alone: move or demolish them first
@@ -742,6 +746,8 @@ export function confirmBuild(session: BuildSession): RunState {
     layout: faceSpots(session.layout),
     ownedPlots: session.ownedPlots,
     money: run.money - cost,
+    // a refund (demolishing) can pay off the Debt at once
+    inDebt: run.money - cost < 0,
     ...(run.freePlots
       ? { freePlots: Math.max(0, run.freePlots - (session.ownedPlots.length - run.ownedPlots.length)) }
       : {}),

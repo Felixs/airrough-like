@@ -19,6 +19,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # to check the tagged commit is on main
       - name: Image names and version
         id: meta
         run: |
@@ -27,6 +29,9 @@ jobs:
             version="${GITHUB_REF_NAME#v}"
             if [ "$version" != "$package" ]; then
               echo "::error::Tag v$version does not match package.json ($package)."; exit 1
+            fi
+            if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+              echo "::error::Tag v$version points at a commit that is not on main."; exit 1
             fi
           else
             if [ "$GITHUB_REF" != refs/heads/main ]; then echo "::error::Run the release on main."; exit 1; fi

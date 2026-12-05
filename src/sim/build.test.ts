@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BUILD_COSTS,
   addPending,
   confirmBuild,
   openBuild,
@@ -11,7 +10,7 @@ import {
   undoPending,
 } from './build';
 import { holdShortLines, taxiwayEdgeLights } from './markings';
-import { startRun, upkeep } from './run';
+import { startRun, upkeep, UPKEEP } from './run';
 import { buildTaxiNetwork, routeToStand, taxiRoute } from './taxi';
 
 const run = () => ({ ...startRun(1), money: 100_000 });
@@ -38,7 +37,7 @@ describe('Drawing a Taxiway', () => {
     const t = taxiwayFromDrag({ x: 21, y: 14 }, { x: 21, y: 17 });
     const checks = placementChecks(openBuild(run()), t);
     expect(checks.cost).toBe(12 * 600);
-    expect(checks.upkeep).toBe(12 * BUILD_COSTS.taxiwayUpkeepPerTile);
+    expect(checks.upkeep).toBe(12 * UPKEEP.taxiwayPerTile);
   });
 
   it('may end in a dead end, as long as one end joins the network', () => {
@@ -93,7 +92,7 @@ describe('Pending changes', () => {
     const after = confirmBuild(session);
     expect(after.money).toBe(before.money - 12 * 600);
     expect(after.layout.structures).toContainEqual(link);
-    expect(upkeep(after)).toBe(upkeep(before) + 12 * BUILD_COSTS.taxiwayUpkeepPerTile);
+    expect(upkeep(after)).toBe(upkeep(before) + 12 * UPKEEP.taxiwayPerTile);
   });
 
   it('refuses invalid placements and Confirm while in Debt or short of Money', () => {
@@ -150,7 +149,7 @@ describe('Drawing a Taxiway next to the ones already there', () => {
     const r = run();
     const built = confirmBuild(addPending(openBuild(r), taxiwayFromDrag({ x: 21, y: 12 }, { x: 21, y: 19 })));
     // the new strip covers rows 11–20 at x 20–22: only rows 14–17 (12 tiles) are new
-    expect(upkeep(built) - upkeep(r)).toBe(12 * BUILD_COSTS.taxiwayUpkeepPerTile);
+    expect(upkeep(built) - upkeep(r)).toBe(12 * UPKEEP.taxiwayPerTile);
   });
 
   it('lines a strip up with a parallel Taxiway it touches when its middle row is 1 or 2 tiles off', () => {

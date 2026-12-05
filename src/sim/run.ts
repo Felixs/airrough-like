@@ -11,6 +11,7 @@ import {
   type SupportRole,
 } from './layout';
 import { mixSeed } from './random';
+import { usableRunwaysOf } from './taxi';
 import { WEEKDAY_NAMES, planDay, type DayPlan } from './schedule';
 import { FAMILIES, describeTwist, simulationEffects, twistsFor, type Twist } from './twists';
 import { createRandom } from './random';
@@ -182,8 +183,8 @@ export function startRun(seed: number, meta: MetaState = emptyMeta(), airportNam
   const layout = lvl('startingHoldingBay')
     ? createLayout(run.layout.width, run.layout.height, [
         ...run.layout.structures,
-        { kind: 'holdingBay', id: 'B3', x: 38, y: 8, w: 3, h: 3, size: 'medium' },
-        { kind: 'taxiway', x: 38, y: 11, w: 3, h: 3 },
+        // between the Cargo Hub's Stands and the Holding Bays, opening onto the apron lane
+        { kind: 'holdingBay', id: 'B3', x: 35, y: 8, w: 3, h: 3, size: 'medium' },
       ])
     : run.layout;
   return {
@@ -326,18 +327,25 @@ export interface DayEstimate {
  * What the next Day should earn: every arrival pays its Arrival Fee, and every aircraft pays its Departure Fee if it can
  * still leave today (its Turnaround ends before dusk, or a fitting Lit/ILS Runway works tonight). Upkeep is taken off.
  */
-export function estimateDay(run: RunState): DayEstimate {
-  const plan = dayPlan(run);
-  const flights = withContractBonuses(run, [...run.overnight, ...plan.schedule]);
+/**
+ * Whether the next Day has a Runway that works after dusk for a Size Class: Lit or ILS, with Taxiway connectors, and
+ * no Power outage that Day.
+ */
+export function nightRunwayFor(run: RunState): (size: SizeClass) => boolean {
   const effects = simulationEffects(
     dayTwists(run),
     mixSeed(run.seed, run.dayIndex),
     run.towerModules.weatherStation,
     hasBuilding(run, 'deIcingPad'),
   );
-  const nightRunway = (s: SizeClass) =>
-    !effects.noLights &&
-    run.layout.runways.some((r) => (r.surface === 'lit' || r.surface === 'ils') && runwayServes(r, s));
+  const lit = usableRunwaysOf(run.layout).filter((r) => r.surface === 'lit' || r.surface === 'ils');
+  return (size) => !effects.noLights && lit.some((r) => runwayServes(r, size));
+}
+
+export function estimateDay(run: RunState): DayEstimate {
+  const plan = dayPlan(run);
+  const flights = withContractBonuses(run, [...run.overnight, ...plan.schedule]);
+  const nightRunway = nightRunwayFor(run);
   const fee = (f: ScheduledFlight) =>
     Math.round(AIRCRAFT_TYPES[f.type].fee * run.modifiers.feeFactor * (f.feeBonus ?? 1));
   let arrivalFees = 0;
@@ -608,8 +616,12 @@ export function runInfo(run: RunState, build: string): string {
 /** The largest Run Seed: the random rolls use 32 bits, so a larger number would replay a smaller seed's Run. */
 export const MAX_SEED = 0xffff_ffff;
 
-/** Reads a seed typed by the Player ("42", "Seed 42"); null when there is none or it is out of range. */
+/**
+ * Reads a seed typed or pasted by the Player: "42", "Seed 42" or a whole bug-report line ("Seed 42 · Week 1 · …").
+ * Anything else ("1.5", "-42", "12abc") is no seed rather than some other one; so is a number out of range.
+ */
 export function parseSeed(text: string | null | undefined): number | null {
-  const n = Number((text ?? '').replace(/[^0-9]/g, ''));
+  const m = /^\s*(?:seed\s*)?(\d+)\s*(?:·.*)?$/i.exec(text ?? '');
+  const n = m ? Number(m[1]) : Number.NaN;
   return Number.isSafeInteger(n) && n > 0 && n <= MAX_SEED ? n : null;
 }
