@@ -344,6 +344,13 @@ of the Day can be watched again. Tuning: `analysis.ts → ANALYSIS`.
   if the rest of the Day goes as it has so far (the Movements so far × expected for the Day ÷ expected by now, once at
   least 5 and a tenth of the Day's Movements were expected). The hour bars below the map show the same expected
   Movements per hour against those done.
+- **Stretch goals** (`stretch.ts`): Bronze, Silver and Gold targets above the Quota, at 30%, 60% and 90% of the way
+  from the Quota to every Movement the Day's Demand wants (two per flight). Each one reached pays extra Score
+  (500 / 1,000 / 2,000 × the Week number), so Air Miles, never Money; missing them costs nothing. A tier that would
+  need no more Movements than the one below is dropped (a low-Demand Day can have fewer than three). Shown in the
+  Plan Mode Forecast under the Quota (Movements and Score for each), in the Live Day once the Quota is met ("✓ met ·
+  Silver at 54", then "✓ Gold"), on the Day report's Quota line ("· Silver stretch goal, +1,000 Score") and as a
+  Stretch goals row in the Score Screen's totals.
 - **Plan Mode Overview** is a dashboard for the next Day, in tabs Overview · Build · Last Day (the Last Day tab shows
   the previous Day's report again, the same as the Day report, replays included).
   - **Money Warnings** run across the top (`plan.ts → moneyWarnings`), worst first, each with an icon, what it costs
@@ -354,7 +361,7 @@ of the Day can be watched again. Tuning: `analysis.ts → ANALYSIS`.
     10 Small / 8 Medium / 6 Large arrivals a Day), per Purpose with the sizes; evening arrivals (after 20:00) that
     divert without a fitting Lit or ILS Runway, naming why: a Power outage that Day (nothing to build), the Lit Runway
     has no Taxiway connectors (join it), it is too short for them (lengthen it), or there is none (fix: buy Lit). With none, a green line says nothing costs money.
-  - **Forecast** in sections: Quota (Daily Quota, most Movements possible), Traffic (Demand, flights coming and turned
+  - **Forecast** in sections: Quota (Daily Quota, most Movements possible, the Stretch goals), Traffic (Demand, flights coming and turned
     away, peak hour (— when no flight comes), a Passenger / Cargo × S / M / L table), Money (expected fees, Upkeep, net, money after).
   - **Run Calendar**, large: one button per Day with the Quota big, the Demand ("D 30"), marks for Boss Day ♛, Rush
     Day ⇈ and each Twist's family icon (☁ ⚠ ▲), ✓ / ✗ on played Days, a legend under it; locked Weeks show 🔒.

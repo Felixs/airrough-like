@@ -221,6 +221,7 @@ function withStats(st: RunState['stats']): RunState['stats'] {
     diversions: n(st.diversions),
     largeLandings: n(st.largeLandings),
     ...(st.bonusScore === undefined ? {} : { bonusScore: n(st.bonusScore) }),
+    ...(st.stretchScore === undefined ? {} : { stretchScore: n(st.stretchScore) }),
   };
 }
 

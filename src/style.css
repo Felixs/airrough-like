@@ -683,3 +683,4 @@ body.replaying #alert-banner, body.replaying .highlight-toast, body.replaying .s
 .tip-card .tip-actions { display: flex; gap: 8px; }
 .tip-card button { flex: none; width: auto; height: auto; padding: 4px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
 .tip-card button.primary { border-color: var(--teal); background: var(--teal); color: var(--on-accent); font-weight: 700; }
+.forecast dd .note { color: var(--mute); font-size: 11px; }
