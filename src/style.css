@@ -467,6 +467,10 @@ button.danger { height: 36px; padding: 0 14px; border-radius: 4px; border: 1px s
 .name-input .name-row { display: flex; gap: 6px; }
 .name-input input { flex: 1; min-width: 0; height: 34px; padding: 0 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--text); font-family: inherit; font-size: 14px; font-weight: 600; }
 .notice { white-space: normal; word-break: break-word; }
+.notice-error { user-select: text; }
+.notice-error p { margin: 0 0 8px; }
+.notice-actions { display: flex; gap: 8px; }
+.notice-actions button { padding: 4px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
 
 /* Tower panel collapse, camera reset */
 .panel { position: relative; }
