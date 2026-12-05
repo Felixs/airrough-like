@@ -391,6 +391,10 @@ export interface Options {
   readonly music?: string;
   /** Music volume, 0–100. */
   readonly musicVolume?: number;
+  /** Sound effects volume, 0–100 (0: none); the spoken ATC lines follow it. */
+  readonly sfxVolume?: number;
+  /** The Tower reads some clearances and every Go-Around and Mayday aloud (unset: on). */
+  readonly atcVoice?: boolean;
   /** The look of the menus and panels: dark (default) or light ("tower by day"). The 3D view keeps its own light. */
   readonly theme?: 'dark' | 'light';
   /** First-time Tips: explain things the first time they happen (unset: on). */
@@ -409,6 +413,7 @@ export const DEFAULT_OPTIONS: Options = {
   eventPopups: false,
   music: 'random',
   musicVolume: 40,
+  sfxVolume: 60,
 };
 
 /** The saved Options; a value the game can't use (an unknown speed, a volume out of range) falls back to its default. */
@@ -426,11 +431,13 @@ export function loadOptions(store: KeyValueStore): Options {
     'reduceMotion',
     'runInBackground',
     'tips',
+    'atcVoice',
   ] as const)
     if (typeof d[key] === 'boolean') options[key] = d[key];
   if ([1, 2, 4, 8].includes(d.defaultSpeed as number)) options.defaultSpeed = d.defaultSpeed;
   if (typeof d.music === 'string') options.music = d.music;
   if (isNumber(d.musicVolume)) options.musicVolume = Math.min(100, Math.max(0, d.musicVolume));
+  if (isNumber(d.sfxVolume)) options.sfxVolume = Math.min(100, Math.max(0, d.sfxVolume));
   if (d.theme === 'dark' || d.theme === 'light') options.theme = d.theme;
   return options as unknown as Options;
 }

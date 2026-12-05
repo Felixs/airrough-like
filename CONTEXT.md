@@ -374,6 +374,10 @@ _Avoid_: Difficulty, map, scenario
 Background loops (Options: a song, Random or off, and a volume); never affects play.
 _Avoid_: Soundtrack, BGM
 
+**Spoken ATC**:
+The Tower's voice: the browser reads some clearances and every Go-Around and Mayday aloud, by callsign (Options); flavour only, like the sound effects.
+_Avoid_: Voice-over, radio chatter
+
 **Player**:
 The person playing; designs and manages the airport.
 _Avoid_: User
