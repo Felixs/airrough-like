@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { startingAirport } from './layout';
-import { alerts, flightStrips, movementsPerHour, quotaProgress, runwayStatus, standsStatus } from './liveView';
+import {
+  alerts,
+  expectedMovementMinutes,
+  flightStrips,
+  movementsPerHour,
+  quotaProgress,
+  runwayStatus,
+  standsStatus,
+} from './liveView';
 import { createSimulation, type ScheduledFlight } from './simulation';
 import { runUntil } from './testHelpers';
 
@@ -38,7 +46,27 @@ describe('Quota progress', () => {
     const s = runUntil(sim([]), 15 * 60);
     const q = quotaProgress(s, 90);
     expect(q).toMatchObject({ movements: 0, quota: 90, stillNeeded: 90, met: false });
-    expect(q.pace).toBe(45); // halfway between 06:00 and 24:00
+    expect(q.pace).toBe(45); // nothing scheduled: halfway between 06:00 and 24:00
+    expect(q.projected).toBeNull();
+  });
+
+  it('paces the Quota by when the Schedule brings its Movements, and projects the Day', () => {
+    // a morning bank: 4 arrivals around 07:00, then 1 in the evening (10 expected Movements)
+    const schedule: ScheduledFlight[] = [
+      { id: 'A', type: 'A320', arrivalMinute: 420 },
+      { id: 'B', type: 'A320', arrivalMinute: 425 },
+      { id: 'C', type: 'A320', arrivalMinute: 430 },
+      { id: 'D', type: 'A320', arrivalMinute: 435 },
+      { id: 'E', type: 'A320', arrivalMinute: 19 * 60 },
+    ];
+    const expected = expectedMovementMinutes(schedule);
+    expect(expected).toHaveLength(10);
+    const s = runUntil(sim(schedule), 12 * 60);
+    const q = quotaProgress(s, 9);
+    // by noon the morning bank's 8 Movements of 10 are expected: 9 × 0.8 ≈ 7, though only 25% of the hours passed
+    expect(q.pace).toBe(7);
+    expect(q.ahead).toBe(s.movements - 7);
+    expect(q.projected).toBe(Math.round((s.movements * 10) / 8));
   });
 });
 

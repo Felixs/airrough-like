@@ -326,6 +326,16 @@ of the Day can be watched again. Tuning: `analysis.ts → ANALYSIS`.
   (Costing each extra copy 25% more was dropped as confusing; a typical Week-2 expansion of two Medium Stands, a
   second Medium Runway and a Large Stand costs about 148k instead of 188k.)
 - Daily Quota: 75% of the Day's Demand in Movements, 90% on the Sunday Boss Day.
+- **Quota bar** (Live Day top bar; `liveView.ts → quotaProgress`): Movements so far against the Quota, with a marker
+  for the **pace**: the Movements the Quota needs by now if they come when the Schedule brings them. Each scheduled
+  arrival is expected at its time and its departure a typical Turnaround + 15 minutes later (an aircraft parked
+  overnight leaves in the morning), and the pace is the Quota × the share of the Day's expected Movements due by now
+  (a steady pace from 06:00 to 24:00 when nothing is scheduled). So a morning bank raises the pace early, and the
+  Player sees a Day falling behind while there is still time. Beside the count, in words: "▲ 3 ahead", "on pace" or
+  "▼ 5 behind" (amber, the bar too), and "✓ met" (green). Its tooltip adds the projection: the Movements by 24:00
+  if the rest of the Day goes as it has so far (the Movements so far × expected for the Day ÷ expected by now, once at
+  least 5 and a tenth of the Day's Movements were expected). The hour bars below the map show the same expected
+  Movements per hour against those done.
 - **Plan Mode Overview** is a dashboard for the next Day, in tabs Overview · Build · Last Day (the Last Day tab shows
   the previous Day's report again, the same as the Day report, replays included).
   - **Money Warnings** run across the top (`plan.ts → moneyWarnings`), worst first, each with an icon, what it costs

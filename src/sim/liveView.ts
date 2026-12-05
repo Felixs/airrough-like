@@ -82,21 +82,44 @@ export interface QuotaProgress {
   readonly movements: number;
   readonly quota: number;
   readonly stillNeeded: number;
-  /** Movements a steady pace would have reached by now (06:00 → 24:00). */
+  /**
+   * The pace: Movements the Quota needs by now if they come when the Schedule brings them (its share of the Day's
+   * expected Movements so far); a steady pace over operating hours when nothing is scheduled.
+   */
   readonly pace: number;
+  /** Movements ahead of the pace (negative: behind). */
+  readonly ahead: number;
+  /** Movements by 24:00 if the rest of the Day goes as it has so far; null while too little was expected yet. */
+  readonly projected: number | null;
   readonly met: boolean;
 }
 
-export function quotaProgress(sim: Simulation, quota: number): QuotaProgress {
-  const share = Math.min(
-    1,
-    Math.max(0, (sim.clock.minute - HOURS.operationsStart) / (HOURS.curfew - HOURS.operationsStart)),
-  );
+/** The pace needs at least this many expected Movements before it projects the Day's end. */
+const PROJECT_AFTER = 5;
+
+export function quotaProgress(
+  sim: Simulation,
+  quota: number,
+  schedule: readonly ScheduledFlight[] = sim.flights,
+): QuotaProgress {
+  const now = sim.clock.minute;
+  const expected = expectedMovementMinutes(schedule);
+  const byNow = expected.filter((m) => m <= now).length;
+  const share =
+    expected.length > 0
+      ? byNow / expected.length
+      : Math.min(1, Math.max(0, (now - HOURS.operationsStart) / (HOURS.curfew - HOURS.operationsStart)));
+  const pace = Math.round(quota * share);
   return {
     movements: sim.movements,
     quota,
     stillNeeded: Math.max(0, quota - sim.movements),
-    pace: Math.round(quota * share),
+    pace,
+    ahead: sim.movements - pace,
+    projected:
+      byNow >= Math.max(PROJECT_AFTER, expected.length * 0.1)
+        ? Math.round((sim.movements * expected.length) / byNow)
+        : null,
     met: sim.movements >= quota,
   };
 }
@@ -216,10 +239,14 @@ export interface HourBar {
 }
 
 /** Movements per hour from 05:00 to 24:00, done vs expected from the Schedule. */
-export function movementsPerHour(sim: Simulation, schedule: readonly ScheduledFlight[]): HourBar[] {
-  const forecast = new Array<number>(24).fill(0);
+/**
+ * When the Schedule's Movements are expected (game minutes, before the Curfew): each arrival at its time and its
+ * departure a typical Turnaround (+15 min) later; an aircraft parked overnight leaves in the morning.
+ */
+export function expectedMovementMinutes(schedule: readonly ScheduledFlight[]): number[] {
+  const out: number[] = [];
   const add = (minute: number) => {
-    if (minute < HOURS.curfew) forecast[Math.floor(minute / 60)]!++;
+    if (minute < HOURS.curfew) out.push(minute);
   };
   for (const f of schedule) {
     const turnaround = TIMINGS.turnaroundMinutes[AIRCRAFT_TYPES[f.type].size];
@@ -230,6 +257,12 @@ export function movementsPerHour(sim: Simulation, schedule: readonly ScheduledFl
       add(f.arrivalMinute + turnaround + 15);
     }
   }
+  return out;
+}
+
+export function movementsPerHour(sim: Simulation, schedule: readonly ScheduledFlight[]): HourBar[] {
+  const forecast = new Array<number>(24).fill(0);
+  for (const minute of expectedMovementMinutes(schedule)) forecast[Math.floor(minute / 60)]!++;
   const out: HourBar[] = [];
   for (let hour = 5; hour < 24; hour++)
     out.push({ hour, done: sim.movementsByHour[hour] ?? 0, forecast: forecast[hour] ?? 0 });
