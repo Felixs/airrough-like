@@ -675,6 +675,18 @@ A reward for winning a Week that also steers the rest of the Run (`contracts.ts 
   bars and the last one), swung eighths, a low-pass filter and a faint vinyl crackle. The Player picks a song (it
   loops), Random (a different random song after each one ends; the default) or Off, and a volume (default 40%). Music
   starts with the first click or key press, and pauses while the tab is hidden unless the Day keeps running there.
+- **Sound effects** (Options; `app/soundCues.ts` decides what a moment of the Live Day calls for, `audio/sfx.ts`
+  plays it), made live from tones and noise, no recordings: a soft two-note coin tick per Movement (at most one per
+  90 ms of real time, so 8× doesn't buzz), a short radio squelch when an aircraft is cleared to land or take off (at
+  most one per 0.4 s), a two-note chime for an alert (Go-Around, Rejected Takeoff, Incident, Taxiway Incident, low
+  fuel, Mayday, a Diversion the Player didn't choose), a low wavering alarm for a Crash, a rising four-note fanfare
+  when the Daily Quota is reached and a three-note one for each Stretch goal. A fanfare or alarm replaces the tick
+  that came with it. Volume 0–100% (default 60%; 0 is silent). **Spoken ATC** (Options, default on): the browser's
+  speech voice reads a clearance now and then ("Lufthansa 347, runway zero nine, cleared to land." / "… cleared for
+  takeoff.", the Runway said digit by digit with left/center/right) — only when nothing was read for 20 s — and
+  every Go-Around ("KLM 4545, go around.") and Mayday ("…, Mayday acknowledged, you are number one."), 3 s after
+  the last line at the earliest; never over another line. Sounds follow the Simulation only (not replays), start
+  with the first click or key press, and stay silent while the tab is hidden. They never affect play.
 - **Airport Name:** above New Run, a field holds a made-up name for the new airport, such as "Port Ashford Regional"
   (`airportNames.ts`): a place built from a start and an end ("Ash" + "ford", never doubling a letter where they
   meet), in a quarter of cases with a word in front (Port, Lake, Fort, …), then Airport, International, Regional or

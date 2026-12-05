@@ -42,6 +42,8 @@ import { applyTheme, showOptionsDialog } from './ui/options';
 import { showPlanMode } from './ui/planMode';
 import { mountTopBar } from './ui/topBar';
 import { MusicPlayer } from './audio/music';
+import { SfxPlayer } from './audio/sfx';
+import { stepSounds } from './app/soundCues';
 import {
   type Options,
   browserStore,
@@ -97,10 +99,23 @@ async function start(): Promise<void> {
     music.setVolume((options.musicVolume ?? 40) / 100);
     music.setChoice(options.music ?? 'random');
   };
+  const sfx = new SfxPlayer();
+  const applySfx = () => {
+    sfx.setVolume((options.sfxVolume ?? 60) / 100);
+    sfx.setVoice(options.atcVoice !== false);
+  };
+  applySfx();
   applyMusic();
   // browsers start audio only after a click or key press
-  for (const type of ['pointerdown', 'keydown'] as const) window.addEventListener(type, () => music.unlock());
-  document.addEventListener('visibilitychange', () => music.setHidden(document.hidden && !options.runInBackground));
+  for (const type of ['pointerdown', 'keydown'] as const)
+    window.addEventListener(type, () => {
+      music.unlock();
+      sfx.unlock();
+    });
+  document.addEventListener('visibilitychange', () => {
+    music.setHidden(document.hidden && !options.runInBackground);
+    sfx.setHidden(document.hidden);
+  });
   // New Run name suggestions; with `?seed=` the same ones every time (screenshots)
   const nameRandom = createRandom(newSeed());
   let run: RunState = startRun(newSeed(), meta);
@@ -385,6 +400,7 @@ async function start(): Promise<void> {
     autoSlow.checked = options.autoSlow;
     calmLights = reduceMotion(options);
     applyMusic();
+    applySfx();
     if (options.tips === false) {
       tips.dismiss();
       tipCard.show(null);
@@ -466,6 +482,8 @@ async function start(): Promise<void> {
       sim = runTo(sim, advance(sim.clock, realMs, effective), (prev, next) => {
         tallyStep(tally, prev, next);
         recordStep(recording, next);
+        const sounds = stepSounds(prev, next, quota, stretch);
+        if (sounds.cues.length || sounds.lines.length) sfx.play(sounds.cues, sounds.lines);
       });
     }
     // Nothing left to happen today (last departure gone, the rest parked for the night): end the Day now.
