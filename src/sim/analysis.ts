@@ -331,6 +331,8 @@ export interface Bottleneck {
   readonly movementsLost: number;
   /** Its worst stretch, to replay. */
   readonly worst: ReplayWindow;
+  /** For Stands full: which kind of Stand was missing (unset in older saves). */
+  readonly stand?: { readonly size: SizeClass; readonly serves: 'terminal' | 'cargoHub' };
 }
 
 /** Something to mark on the Day's timeline. */
@@ -413,6 +415,7 @@ export function analyseDay(t: DayTally, sim: Simulation): DayAnalysis {
     out.push({
       kind: 'stands',
       title: `${name} full`,
+      stand: { size, serves },
       detail: `Aircraft waited ${formatMinutes(sum(row))} for one, in Holding or a Holding Bay; worst around ${hhmm(bucketStart(b))}.`,
       fix: `Build another ${SIZE_NAME[size]} Stand at the ${serves === 'cargoHub' ? 'Cargo Hub' : 'Terminal'}.${hasBays ? '' : ' A Holding Bay lets them land and wait off the Runway meanwhile.'}`,
       waitedMinutes: sum(row),

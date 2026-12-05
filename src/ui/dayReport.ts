@@ -5,6 +5,7 @@ import { seedButton, wireSeedButtons } from './seed';
 import type { ReplayWindow } from '../sim/analysis';
 import { bottleneckList, dayChart, fixCheckCard, wireAnalysis } from './dayAnalysis';
 import { fixCheck } from '../sim/fixCheck';
+import { fixItFor, type FixIt } from '../sim/fixIt';
 import { esc, money } from '../sim/text';
 
 const STRETCH_NAME = { bronze: '🥉 Bronze', silver: '🥈 Silver', gold: '🥇 Gold' } as const;
@@ -102,7 +103,7 @@ export type WatchDay = (window: ReplayWindow, reopen: () => void) => void;
  * The last Day's report, shared by the Day report and Plan Mode's Last Day tab: Summary (the Quota, the Day's chart,
  * the tiles, the three worst Bottlenecks in short) and Details (every Bottleneck, money, traffic, safety, Run Seed).
  */
-export function lastDayReport(run: RunState, canWatch: boolean): string {
+export function lastDayReport(run: RunState, canWatch: boolean, canFix = false): string {
   const today = run.history[run.history.length - 1];
   const a = today?.analysis;
   const check =
@@ -112,8 +113,8 @@ export function lastDayReport(run: RunState, canWatch: boolean): string {
   return reportTabs(
     daySummary(run, a ? dayChart(a, canWatch) : '') +
       (check ? fixCheckCard(check) : '') +
-      (a ? bottleneckList(a, canWatch, 3) : ''),
-    `${a ? bottleneckList(a, canWatch) : ''}${daySections(run)}
+      (a ? bottleneckList(a, canWatch, 3, canFix) : ''),
+    `${a ? bottleneckList(a, canWatch, undefined, canFix) : ''}${daySections(run)}
       <p class="seed-line">${seedButton(run)} <small>Found a bug? Copy this and send it along.</small></p>`,
   );
 }
@@ -128,10 +129,18 @@ export function wireLastDayReport(
   watch: WatchDay | undefined,
   hide: (hidden: boolean) => void,
   seeds = true,
+  onFix?: (fix: FixIt) => void,
 ): void {
   if (seeds) wireSeedButtons(el, () => run);
   wireReportTabs(el);
   const a = run.history[run.history.length - 1]?.analysis;
+  if (a && onFix)
+    el.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-fix]');
+      const bottleneck = b ? a.bottlenecks[Number(b.dataset.fix)] : undefined;
+      const fix = bottleneck ? fixItFor(bottleneck) : null;
+      if (fix) onFix(fix);
+    });
   if (!a || !watch) return;
   wireAnalysis(el, a, (w) => {
     hide(true);
@@ -140,7 +149,12 @@ export function wireLastDayReport(
 }
 
 /** The end-of-Day overview: money, traffic, safety, where the Day went and what comes next. */
-export function showDayReport(root: HTMLElement, run: RunState, onContinue: () => void, watch?: WatchDay): void {
+export function showDayReport(
+  root: HTMLElement,
+  run: RunState,
+  onContinue: (fix?: FixIt) => void,
+  watch?: WatchDay,
+): void {
   if (!run.history.length) {
     onContinue();
     return;
@@ -154,16 +168,27 @@ export function showDayReport(root: HTMLElement, run: RunState, onContinue: () =
   el.innerHTML = `
     <div class="card report">
       <button type="button" class="options-button corner" data-options aria-keyshortcuts="O" title="Options (O)">⚙ Options</button>
-      ${lastDayReport(run, !!watch)}
+      ${lastDayReport(run, !!watch, run.status === 'planning')}
       <div class="report-foot">
         <p class="lead">Next: <b>${dayName(run.week, run.weekday)}</b>${run.weekday === 6 ? ' · Boss Day' : run.weekday === 5 ? ' · Rush Day' : ''}${twists.map((t) => ` · ${esc(t.name)}`).join('')}</p>
         <button type="button" class="primary">Plan the next Day</button>
       </div>
     </div>`;
-  wireLastDayReport(el, run, watch, (hidden) => {
-    el.hidden = hidden;
-    if (!hidden) el.querySelector<HTMLButtonElement>('button.primary')!.focus({ preventScroll: true }); // the report opens at its top
-  });
+  wireLastDayReport(
+    el,
+    run,
+    watch,
+    (hidden) => {
+      el.hidden = hidden;
+      if (!hidden) el.querySelector<HTMLButtonElement>('button.primary')!.focus({ preventScroll: true }); // the report opens at its top
+    },
+    true,
+    (fix) => {
+      // Fix-it: on to Plan Mode, opened at the fix
+      el.remove();
+      onContinue(fix);
+    },
+  );
   el.querySelector('button.primary')!.addEventListener('click', () => {
     el.remove();
     onContinue();

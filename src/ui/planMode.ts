@@ -13,6 +13,7 @@ import {
 import { FAMILY_NAME, type Twist } from '../sim/twists';
 import { WEEKDAY_NAMES } from '../sim/schedule';
 import { mountBuildMode, type BuildModeView } from './buildMode';
+import type { FixIt } from '../sim/fixIt';
 import { dayName } from './dayEnd';
 import { seedButton, wireSeedButtons } from './seed';
 import { contractCard } from './contracts';
@@ -50,7 +51,13 @@ export interface PlanModeHandlers {
 }
 
 /** Plan Mode · Overview between Days (UI baseline direction B). */
-export function showPlanMode(root: HTMLElement, initial: RunState, handlers: PlanModeHandlers): void {
+export function showPlanMode(
+  root: HTMLElement,
+  initial: RunState,
+  handlers: PlanModeHandlers,
+  /** Fix-it from the Day report: open at this fix. */
+  openFix?: FixIt,
+): void {
   let run = initial;
   const el = document.createElement('div');
   el.className = 'plan';
@@ -63,6 +70,8 @@ export function showPlanMode(root: HTMLElement, initial: RunState, handlers: Pla
   /** The Run Calendar Day shown in detail (the next Day until another is clicked). */
   let pick = { week: run.week, weekday: run.weekday };
   let build: BuildModeView | null = null;
+  /** A Fix-it to show once the tab it needs is drawn. */
+  let fix: FixIt | null = null;
 
   /**
    * Leaving Build Mode (another tab, or Start Day) with changes placed but not confirmed: ask whether to build or
@@ -145,7 +154,7 @@ export function showPlanMode(root: HTMLElement, initial: RunState, handlers: Pla
         tab === 'build'
           ? '<div class="plan-build"></div>'
           : tab === 'lastDay'
-            ? `<div class="plan-body last-day"><div class="card report report-inline">${last ? lastDayReport(run, !!handlers.watch?.()) : '<p>No Day played yet.</p>'}</div></div>`
+            ? `<div class="plan-body last-day"><div class="card report report-inline">${last ? lastDayReport(run, !!handlers.watch?.(), true) : '<p>No Day played yet.</p>'}</div></div>`
             : `<div class="plan-body dash">
         <section class="warnings${warnings.length ? '' : ' clear'}" aria-label="Money at risk tomorrow">${
           warnings.length
@@ -269,7 +278,8 @@ export function showPlanMode(root: HTMLElement, initial: RunState, handlers: Pla
       }`;
 
     const lastDay = el.querySelector<HTMLElement>('.last-day .report-inline');
-    if (lastDay && last) wireLastDayReport(lastDay, run, handlers.watch?.(), (hidden) => (el.hidden = hidden), false);
+    if (lastDay && last)
+      wireLastDayReport(lastDay, run, handlers.watch?.(), (hidden) => (el.hidden = hidden), false, goToFix);
     el.querySelector<HTMLButtonElement>('[data-options]')!.addEventListener('click', () => handlers.onOpenOptions());
     el.querySelector<HTMLButtonElement>('.start')!.addEventListener('click', () =>
       leaveBuild(() => {
@@ -299,8 +309,11 @@ export function showPlanMode(root: HTMLElement, initial: RunState, handlers: Pla
           el.querySelector('.plan-head .money')!.textContent = money(next.money);
         },
       }).then((view) => {
-        if (tab === 'build' && el.isConnected) build = view;
-        else view.destroy();
+        if (tab === 'build' && el.isConnected) {
+          build = view;
+          if (fix) view.showFix(fix);
+          fix = null;
+        } else view.destroy();
       });
       return;
     }
@@ -325,6 +338,24 @@ export function showPlanMode(root: HTMLElement, initial: RunState, handlers: Pla
     }
     (focusId ? el.querySelector<HTMLButtonElement>(`button[data-buy="${focusId}"]`) : null)?.focus();
     if (!focusId) el.querySelector<HTMLButtonElement>('.start')!.focus();
+    if (fix?.kind === 'upgrades') {
+      // Fix-it: mark the upgrades that help and bring the first one that can still be bought into view
+      const buttons = fix.ids
+        .map((id) => el.querySelector<HTMLButtonElement>(`button.offer[data-buy="${id}"]`))
+        .filter((b): b is HTMLButtonElement => !!b);
+      for (const b of buttons) b.classList.add('fix-target');
+      const first = buttons.find((b) => !b.disabled) ?? buttons[0];
+      first?.scrollIntoView({ block: 'center' });
+      first?.focus({ preventScroll: true });
+      fix = null;
+    }
   };
-  render();
+  /** Fix-it: the Build tab with a ghost (or the Taxiway tool), or the Overview with the upgrades that help marked. */
+  function goToFix(next: FixIt): void {
+    fix = next;
+    tab = next.kind === 'upgrades' ? 'overview' : 'build';
+    render();
+  }
+  if (openFix) goToFix(openFix);
+  else render();
 }
