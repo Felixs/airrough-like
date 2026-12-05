@@ -581,6 +581,14 @@ button.contract:hover, button.contract:focus-visible { background: var(--accent-
 .c-incident { --cause: var(--violet); }
 .c-lights { --cause: var(--mute); }
 .day-analysis h3 small { font-weight: 400; font-size: 11px; color: var(--mute); margin-left: 8px; }
+/* "Did my fix work?": the previous Day's worst Bottleneck against today */
+.fix-check { margin: 12px 0; padding: 10px 12px; border: 1px solid var(--line); border-left: 3px solid var(--green); border-radius: 6px; font-size: 12px; }
+.fix-check.fix-warn { border-left-color: var(--amber); }
+.fix-check.fix-bad { border-left-color: var(--red); }
+.fix-check h3 { margin: 0 0 4px; font-size: 12px; }
+.fix-check p { margin: 0; }
+.fix-check b.warn { color: var(--amber); }
+.fix-check b.bad { color: var(--red); }
 .bottlenecks { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .bottleneck { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-left: 3px solid var(--cause); border-radius: 6px; }
 .b-head { display: flex; align-items: baseline; gap: 8px; font-size: 13px; }

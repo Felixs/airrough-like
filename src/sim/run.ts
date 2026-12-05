@@ -43,6 +43,7 @@ import {
   type Simulation,
 } from './simulation';
 import type { DayAnalysis } from './analysis';
+import { briefOf, type BottleneckBrief } from './fixCheck';
 
 export interface LandPlot {
   readonly px: number;
@@ -97,6 +98,10 @@ export interface DayReport {
   readonly highlights: readonly DayHighlight[];
   /** Where the Day went (Bottlenecks, the timeline): kept for the last Day played only, to keep saves small. */
   readonly analysis?: DayAnalysis;
+  /** The Day's worst Bottleneck in brief, kept for every Day (the next Day's report says whether it was fixed). */
+  readonly worst?: BottleneckBrief;
+  /** Flights that came (not counting aircraft parked overnight); absent in saves from before it was recorded. */
+  readonly flights?: number;
 }
 
 export interface DayHighlight {
@@ -456,6 +461,8 @@ export function endDay(run: RunState, played: Simulation, analysis?: DayAnalysis
     highlights,
     ...(sim.contractFees ? { contractFees: sim.contractFees } : {}),
     ...(analysis ? { analysis } : {}),
+    ...(analysis?.bottlenecks[0] ? { worst: briefOf(analysis.bottlenecks[0]) } : {}),
+    flights: sim.flights.filter((f) => !f.overnight).length,
   };
   const won = quotaMet && !run.endless && endOfWeek && run.week === WEEKS_TO_WIN;
   // A won Week (but not the last of the four) earns a pick of Airline Contracts

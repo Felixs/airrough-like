@@ -3,7 +3,8 @@ import { hhmm } from '../sim/clock';
 import { dayName } from './dayEnd';
 import { seedButton, wireSeedButtons } from './seed';
 import type { ReplayWindow } from '../sim/analysis';
-import { bottleneckList, dayChart, wireAnalysis } from './dayAnalysis';
+import { bottleneckList, dayChart, fixCheckCard, wireAnalysis } from './dayAnalysis';
+import { fixCheck } from '../sim/fixCheck';
 import { esc, money } from '../sim/text';
 
 const signed = (n: number) => `${n >= 0 ? '+' : '−'}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
@@ -101,9 +102,16 @@ export type WatchDay = (window: ReplayWindow, reopen: () => void) => void;
  * the tiles, the three worst Bottlenecks in short) and Details (every Bottleneck, money, traffic, safety, Run Seed).
  */
 export function lastDayReport(run: RunState, canWatch: boolean): string {
-  const a = run.history[run.history.length - 1]?.analysis;
+  const today = run.history[run.history.length - 1];
+  const a = today?.analysis;
+  const check =
+    a && today.flights !== undefined
+      ? fixCheck(run.history[run.history.length - 2], { bottlenecks: a.bottlenecks, flights: today.flights })
+      : null;
   return reportTabs(
-    daySummary(run, a ? dayChart(a, canWatch) : '') + (a ? bottleneckList(a, canWatch, 3) : ''),
+    daySummary(run, a ? dayChart(a, canWatch) : '') +
+      (check ? fixCheckCard(check) : '') +
+      (a ? bottleneckList(a, canWatch, 3) : ''),
     `${a ? bottleneckList(a, canWatch) : ''}${daySections(run)}
       <p class="seed-line">${seedButton(run)} <small>Found a bug? Copy this and send it along.</small></p>`,
   );
