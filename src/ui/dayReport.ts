@@ -7,6 +7,7 @@ import { bottleneckList, dayChart, fixCheckCard, wireAnalysis } from './dayAnaly
 import { fixCheck } from '../sim/fixCheck';
 import { esc, money } from '../sim/text';
 
+const STRETCH_NAME = { bronze: '🥉 Bronze', silver: '🥈 Silver', gold: '🥇 Gold' } as const;
 const signed = (n: number) => `${n >= 0 ? '+' : '−'}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
 const KIND = { crash: 'Crash', incident: 'Runway Incident', taxiIncident: 'Taxiway Incident' } as const;
 const REASON = {
@@ -84,7 +85,7 @@ export function daySummary(run: RunState, chart = ''): string {
       <h3 class="day-title">${dayName(r.week, r.weekday)}</h3>
       <div class="quota-meter ${r.quotaMet ? 'ok' : 'bad'}">
         <span class="quota-big">${r.quotaMet ? '✓ Quota met' : '✗ Quota missed'}</span>
-        <span class="quota-count">${r.movements} / ${r.quota} Movements</span>
+        <span class="quota-count">${r.movements} / ${r.quota} Movements${r.stretch ? ` · ${STRETCH_NAME[r.stretch.tier]} stretch goal, +${r.stretch.score.toLocaleString('en-US')} Score` : ''}</span>
         <span class="bar"><span style="width:${share}%"></span></span>
       </div>${chart}
       <div class="kpis">

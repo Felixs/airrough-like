@@ -1,4 +1,5 @@
 import { moneyWarnings, upgradeOffers, runCalendar, suggestions, type MoneyWarning, type UpgradeId } from '../sim/plan';
+import { stretchGoals } from '../sim/stretch';
 import { lastDayReport, wireLastDayReport, type WatchDay } from './dayReport';
 import {
   BONUS_TWIST_SCORE_PER_WEEK,
@@ -166,6 +167,12 @@ export function showPlanMode(root: HTMLElement, initial: RunState, handlers: Pla
             <h4>Quota</h4><dl>
               <dt>Daily Quota</dt><dd><b>${f.quota}</b> Movements</dd>
               <dt title="Two per arrival, one per aircraft parked overnight">Possible at most</dt><dd class="${f.maxMovements < f.quota ? 'neg' : ''}">${f.maxMovements}</dd>
+              ${stretchGoals(f.quota, f.demand, run.week)
+                .map(
+                  (g) =>
+                    `<dt class="sub" title="Stretch goal: extra Score (so Air Miles) for going past the Quota">${g.name}</dt><dd>${g.movements} <span class="note">+${g.score.toLocaleString('en-US')} Score</span></dd>`,
+                )
+                .join('')}
             </dl>
             <h4>Traffic</h4><dl>
               <dt>Demand</dt><dd>${f.demand} flights</dd>

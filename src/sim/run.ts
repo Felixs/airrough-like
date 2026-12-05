@@ -44,6 +44,7 @@ import {
 } from './simulation';
 import type { DayAnalysis } from './analysis';
 import { briefOf, type BottleneckBrief } from './fixCheck';
+import { stretchGoals, stretchReached, type StretchTier } from './stretch';
 
 export interface LandPlot {
   readonly px: number;
@@ -69,6 +70,8 @@ export interface RunStats {
   readonly largeLandings: number;
   /** Extra Score from Bonus Twists. */
   readonly bonusScore?: number;
+  /** Extra Score from stretch goals. */
+  readonly stretchScore?: number;
 }
 
 export interface DayReport {
@@ -102,6 +105,8 @@ export interface DayReport {
   readonly worst?: BottleneckBrief;
   /** Flights that came (not counting aircraft parked overnight); absent in saves from before it was recorded. */
   readonly flights?: number;
+  /** The highest stretch goal reached, and the Score all the reached ones paid (absent: none reached). */
+  readonly stretch?: { readonly tier: StretchTier; readonly score: number };
 }
 
 export interface DayHighlight {
@@ -410,8 +415,11 @@ export function startLiveDay(run: RunState): Simulation {
 /** At 24:00: pay Upkeep, check the Daily Quota and move to the next Day (or end the Run). */
 export function endDay(run: RunState, played: Simulation, analysis?: DayAnalysis): RunState {
   const sim = settleLandings(played);
-  const quota = dayPlan(run).quota;
+  const plan = dayPlan(run);
+  const quota = plan.quota;
   const quotaMet = sim.movements >= quota;
+  const reached = stretchReached(stretchGoals(quota, plan.demand, run.week), sim.movements);
+  const stretchScore = reached.reduce((n, g) => n + g.score, 0);
   const endOfWeek = run.weekday === 6;
   const cost = upkeep(run);
   const penalties = sim.events.reduce((n, e) => n + e.cost, 0);
@@ -463,6 +471,7 @@ export function endDay(run: RunState, played: Simulation, analysis?: DayAnalysis
     ...(analysis ? { analysis } : {}),
     ...(analysis?.bottlenecks[0] ? { worst: briefOf(analysis.bottlenecks[0]) } : {}),
     flights: sim.flights.filter((f) => !f.overnight).length,
+    ...(reached.length ? { stretch: { tier: reached[reached.length - 1]!.tier, score: stretchScore } } : {}),
   };
   const won = quotaMet && !run.endless && endOfWeek && run.week === WEEKS_TO_WIN;
   // A won Week (but not the last of the four) earns a pick of Airline Contracts
@@ -492,6 +501,7 @@ export function endDay(run: RunState, played: Simulation, analysis?: DayAnalysis
       fees: run.stats.fees + sim.fees,
       bonusScore:
         (run.stats.bonusScore ?? 0) + (run.bonusTwist && quotaMet ? BONUS_TWIST_SCORE_PER_WEEK * run.week : 0),
+      stretchScore: (run.stats.stretchScore ?? 0) + stretchScore,
       spending: run.stats.spending + cost + penalties,
       crashes: run.stats.crashes + sim.crashes,
       diversions: run.stats.diversions + sim.diversions,
@@ -591,7 +601,8 @@ export function runScore(run: RunState): number {
     run.stats.daysSurvived * SCORE.perDay +
     run.stats.movements * SCORE.perMovement +
     run.stats.fees +
-    (run.stats.bonusScore ?? 0)
+    (run.stats.bonusScore ?? 0) +
+    (run.stats.stretchScore ?? 0)
   );
 }
 

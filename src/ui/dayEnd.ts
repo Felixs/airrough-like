@@ -48,6 +48,9 @@ export function showScoreScreen(root: HTMLElement, run: RunState, handlers: Scor
         ['Fees earned', money(run.stats.fees)],
         ['Spending', money(run.stats.spending)],
         ['Crashes · Diversions', `${run.stats.crashes} · ${run.stats.diversions}`],
+        ...(run.stats.stretchScore
+          ? ([['Stretch goals', `+${run.stats.stretchScore.toLocaleString('en-US')} Score`]] as Array<[string, string]>)
+          : []),
         ['Score', runScore(run).toLocaleString('en-US')],
         ['Air Miles earned', `✈ ${airMiles(run).toLocaleString('en-US')}`],
       ])}</dl></section>

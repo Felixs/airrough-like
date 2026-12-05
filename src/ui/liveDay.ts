@@ -10,6 +10,7 @@ import {
   runwayStatuses,
   standsStatus,
 } from '../sim/liveView';
+import { nextStretch, stretchReached, type StretchGoal } from '../sim/stretch';
 import { esc } from '../sim/text';
 import { patchHtml } from './dom';
 import {
@@ -33,7 +34,8 @@ const PHASE: Record<string, string> = {
 };
 
 export interface LiveDayView {
-  update(sim: Simulation, quota: number): void;
+  /** The Day as it is now, against its Daily Quota and stretch goals. */
+  update(sim: Simulation, quota: number, stretch?: readonly StretchGoal[]): void;
   /** Shows a short message under the Emergency Actions (e.g. why an action failed). */
   message(text: string): void;
   /** The aircraft picked from a flight strip or an alert, to ring on the map (none: undefined). */
@@ -127,7 +129,7 @@ export function mountLiveDay(root: HTMLElement, handlers: LiveDayHandlers): Live
     message(text) {
       $('#action-msg').textContent = text;
     },
-    update(sim, quota) {
+    update(sim, quota, stretch = []) {
       current = sim;
       lastQuota = quota;
       renderAlertBanner(sim);
@@ -154,8 +156,14 @@ export function mountLiveDay(root: HTMLElement, handlers: LiveDayHandlers): Live
       meter.title = q.met
         ? 'Daily Quota met'
         : `${q.stillNeeded} more Movements needed by 24:00. The marker is the pace: ${q.pace} by now, if the Quota's Movements come when the Schedule brings them.${projection}`;
+      const next = nextStretch(stretch, q.movements);
+      const best = stretchReached(stretch, q.movements).at(-1);
       $('#quota-pace-label').textContent = q.met
-        ? '✓ met'
+        ? next
+          ? `✓ met · ${next.name} at ${next.movements}`
+          : best
+            ? `✓ ${best.name}`
+            : '✓ met'
         : q.ahead < 0
           ? `▼ ${-q.ahead} behind`
           : q.ahead > 0

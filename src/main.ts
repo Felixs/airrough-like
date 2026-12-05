@@ -71,6 +71,7 @@ import { buy, payRun, type ProgressChange } from './app/progress';
 import { bookDay } from './app/endOfDay';
 import { loadSeenTips, momentTip, saveSeenTips, TipQueue, TIPS, type TipId } from './app/tips';
 import { mountTipCard } from './ui/tips';
+import { stretchGoals, type StretchGoal } from './sim/stretch';
 
 // `?seed=123` makes every New Run use that seed (used for README screenshots and bug reports); read like a typed seed.
 const fixedSeed = parseSeed(new URLSearchParams(location.search).get('seed'));
@@ -103,6 +104,7 @@ async function start(): Promise<void> {
   let run: RunState = startRun(newSeed(), meta);
   let sim: Simulation = startLiveDay(run);
   let quota = dayPlan(run).quota;
+  let stretch: StretchGoal[] = [];
   let ended = true; // the Run opens in Plan Mode
   // The Day is recorded as it plays: where aircraft waited (the report's "Where the Day went", the overlay, the
   // Highlights) and keyframes plus the Player's inputs (replays).
@@ -211,7 +213,9 @@ async function start(): Promise<void> {
     director.reset();
     tipMoments = 0;
     topBar.setSpeed(options.defaultSpeed);
-    quota = dayPlan(run).quota;
+    const plan = dayPlan(run);
+    quota = plan.quota;
+    stretch = stretchGoals(plan.quota, plan.demand, run.week);
     ended = false;
     const twists = dayTwists(run);
     airportLabel.textContent = run.airportName ?? '';
@@ -605,7 +609,7 @@ async function start(): Promise<void> {
     view.paused = ended && !replay;
     if (ended && !replay && ++frames % 5 === 0) view.aircraft.prewarmStep();
     topBar.showClock(formatClock(shown.clock), !replay && isDayOver(sim.clock));
-    liveDay.update(shown, quota);
+    liveDay.update(shown, quota, stretch);
     const live = replay ? replay.tally : ended ? null : tally;
     insight.showNow(live);
     showCongestion(live, shown.clock.minute);

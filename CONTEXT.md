@@ -38,6 +38,10 @@ _Avoid_: Boss battle, final day
 The minimum number of Movements the airport must handle in a Day, set as a share of that Day's Demand and shown in the Run Calendar. Missing it once loses the Run.
 _Avoid_: Target, goal, minimum
 
+**Stretch goal**:
+One of up to three optional targets above a Day's Daily Quota (Bronze, Silver, Gold); each reached adds Score, never Money, and missing them costs nothing.
+_Avoid_: Bonus quota, medal target
+
 **Movement**:
 One landing or one takeoff; the unit the Daily Quota counts.
 _Avoid_: Flight handled, operation
@@ -375,5 +379,5 @@ The end-of-Run view, marked won or lost: Score, Air Miles awarded and Days survi
 _Avoid_: Game over screen, results page
 
 **Score**:
-The result of a Run, combining Days survived, Movements handled and total Money earned; Air Miles are derived from it.
+The result of a Run, combining Days survived, Movements handled, total Money earned and Stretch goals reached; Air Miles are derived from it.
 _Avoid_: Points, rating
