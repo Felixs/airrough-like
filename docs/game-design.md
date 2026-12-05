@@ -281,6 +281,14 @@ of the Day can be watched again. Tuning: `analysis.ts → ANALYSIS`.
   15-minute slice of the Day where it was worst, replayed from 5 minutes before it for 20 minutes (never before
   06:00), with the camera on the kind of Stand (the middle of those Stands), the Runway, or the tile where most
   aircraft stood still in that slice.
+- **Did my fix work?** (`fixCheck.ts`): every Day remembers its worst Bottleneck in brief (its cause, minutes waited,
+  Movements lost) and how many flights came. From the second Day on, the report's Summary (and Plan Mode's Last Day
+  tab) shows "Yesterday's worst: …" above "Where the Day went", with how the same cause did today: **Fixed** (not a
+  Bottleneck any more), **Better** (its weight, minutes waited + 30 × Movements lost, at most 75% of yesterday's),
+  **About the same** or **Worse** (at least 125%), with yesterday's and today's numbers, whether it is still the
+  worst, and how many more or fewer flights came today (a busier Day can undo a good fix). A cause is the same when it
+  is the same kind of Bottleneck and, for Stands, the same kind of Stand (Runway queues match whatever the Runways are
+  called, so a new Runway still compares).
 - **Highlights**: found as the Day plays (`analysis.ts → findMoments`): every Crash, Runway or Taxiway Incident,
   Mayday and Go-Around (with where it happened), Diversions not chosen by the Player, the Holding stack reaching 4, 8,
   12, 16 or 24 aircraft (again only after it dropped below 4), 3 or more aircraft waiting for the same kind of Stand,

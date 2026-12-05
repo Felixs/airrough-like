@@ -10,6 +10,7 @@ import {
   type TimelineMarker,
 } from '../sim/analysis';
 import { DAY_START_MINUTE, hhmm } from '../sim/clock';
+import type { FixCheck } from '../sim/fixCheck';
 import { HOURS } from '../sim/simulation';
 import { esc } from '../sim/text';
 
@@ -172,4 +173,28 @@ export function wireAnalysis(el: HTMLElement, a: DayAnalysis, onWatch: (w: Repla
       });
     }
   });
+}
+
+const cost = (b: { readonly waitedMinutes: number; readonly movementsLost: number }) =>
+  `${formatMinutes(b.waitedMinutes)} waited${b.movementsLost ? `, −${b.movementsLost} Movements` : ''}`;
+
+const VERDICT: Record<FixCheck['verdict'], { icon: string; word: string; cls: string }> = {
+  gone: { icon: '✓', word: 'Fixed', cls: 'ok' },
+  better: { icon: '✓', word: 'Better', cls: 'ok' },
+  same: { icon: '≈', word: 'About the same', cls: 'warn' },
+  worse: { icon: '✗', word: 'Worse', cls: 'bad' },
+};
+
+/** "Did my fix work?": the previous Day's worst Bottleneck and how the same cause did today. */
+export function fixCheckCard(c: FixCheck): string {
+  const v = VERDICT[c.verdict];
+  const traffic =
+    c.moreFlights === null || c.moreFlights === 0
+      ? ''
+      : ` Today had ${Math.abs(c.moreFlights)} ${c.moreFlights > 0 ? 'more' : 'fewer'} flight${Math.abs(c.moreFlights) === 1 ? '' : 's'}.`;
+  const what = c.after
+    ? `${cost(c.before)} yesterday → ${cost(c.after)} today.${c.stillWorst ? ' Still the worst: see its fix below.' : ''}`
+    : `It didn't hold the airport back today (yesterday: ${cost(c.before)}).`;
+  return `<section class="fix-check fix-${v.cls}"><h3>Yesterday's worst: ${esc(c.before.title)}</h3>
+      <p><b class="${v.cls}">${v.icon} ${v.word}.</b> ${esc(what)}${esc(traffic)}</p></section>`;
 }
