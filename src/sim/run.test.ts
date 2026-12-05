@@ -59,14 +59,13 @@ describe('End of Day', () => {
     expect(next.inDebt).toBe(true);
   });
 
-  it('advances Monday to Sunday, then a new Week with Crash Fines reset', () => {
-    let run: RunState = { ...startRun(1), weekday: 6, crashesThisWeek: 2 };
+  it('advances Monday to Sunday, then a new Week', () => {
+    let run: RunState = { ...startRun(1), weekday: 6 };
     run = finish(run, dayPlan(run).quota, run.money, 1);
     expect(run.week).toBe(2);
     expect(run.weekday).toBe(0);
-    expect(run.crashesThisWeek).toBe(0);
     const tuesday = finish({ ...run }, dayPlan(run).quota, run.money, 1);
-    expect(tuesday.crashesThisWeek).toBe(1);
+    expect(tuesday.weekday).toBe(1);
   });
 });
 
@@ -148,6 +147,9 @@ describe('Seed and bug-report info', () => {
     expect(parseSeed('')).toBe(null);
     expect(parseSeed('abc')).toBe(null);
     expect(parseSeed('0')).toBe(null);
+    // the random rolls use 32 bits: a larger number would replay another seed's Run
+    expect(parseSeed('4294967295')).toBe(4_294_967_295);
+    expect(parseSeed('4294967296')).toBe(null);
   });
 });
 

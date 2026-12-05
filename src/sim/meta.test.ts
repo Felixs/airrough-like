@@ -25,6 +25,14 @@ describe('Air Miles', () => {
     const longer = { ...run, stats: { ...run.stats, daysSurvived: 30 } };
     expect(awardRun(once, longer).airMiles).toBe(airMiles(longer));
   });
+
+  it('are paid for every Run, even one on a seed played before', () => {
+    const first = { ...ended({}), runId: 'a' };
+    const again = { ...ended({}), runId: 'b' };
+    const meta = awardRun(awardRun(emptyMeta(), first), again);
+    expect(meta.airMiles).toBe(2 * airMiles(first));
+    expect(meta.lifetime.runs).toBe(2);
+  });
 });
 
 describe('Unlockables', () => {

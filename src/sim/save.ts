@@ -90,13 +90,34 @@ export function loadRun(store: KeyValueStore): LoadResult<RunState> {
   const r = readSave(store, KEYS.run);
   if (r.kind !== 'ok') return r;
   const raw = r.data as RunState | undefined;
-  if (!raw?.layout || !Array.isArray(raw.layout.structures)) {
+  if (!isRunLike(raw)) {
     clearRun(store);
     return { kind: 'discarded', reason: 'The saved game was damaged and was discarded.' };
   }
   // Rebuild the layout so its Runway/Stand lists point at the same structure objects again.
   const layout = createLayout(raw.layout.width, raw.layout.height, raw.layout.structures);
   return { kind: 'run', run: { ...raw, layout } };
+}
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+/** Whether a saved Run has everything the game reads from it (a half-written or edited save may not). */
+function isRunLike(raw: unknown): raw is RunState {
+  if (!isObject(raw) || !isObject(raw.layout)) return false;
+  const { layout, modifiers } = raw;
+  return (
+    isNumber(layout.width) &&
+    isNumber(layout.height) &&
+    Array.isArray(layout.structures) &&
+    ['seed', 'dayIndex', 'week', 'weekday', 'money', 'fireRescueLevel'].every((k) => isNumber(raw[k])) &&
+    ['ownedPlots', 'history', 'overnight'].every((k) => Array.isArray(raw[k])) &&
+    isObject(raw.stats) &&
+    isObject(raw.towerModules) &&
+    isObject(modifiers) &&
+    Array.isArray(modifiers.unlocks) &&
+    typeof raw.status === 'string'
+  );
 }
 
 export function clearRun(store: KeyValueStore): void {
@@ -112,10 +133,21 @@ export function saveMeta(store: KeyValueStore, meta: MetaState): boolean {
   return writeSave(store, KEYS.meta, meta, META_VERSION);
 }
 
+/** Meta-progression as saved; a field that is missing or of the wrong type starts empty, so the game always loads. */
 export function loadMeta(store: KeyValueStore): MetaState {
   const r = readSave(store, KEYS.meta, META_VERSION);
-  if (r.kind !== 'ok' || !r.data || typeof r.data !== 'object') return emptyMeta();
-  return refundRetiredBoosts({ ...emptyMeta(), ...(r.data as Partial<MetaState>) });
+  if (r.kind !== 'ok' || !isObject(r.data)) return emptyMeta();
+  const d = r.data;
+  const numbers = (v: unknown): Record<string, number> =>
+    isObject(v) ? (Object.fromEntries(Object.entries(v).filter(([, n]) => isNumber(n))) as Record<string, number>) : {};
+  const lifetime = isObject(d.lifetime) && isNumber(d.lifetime.runs) ? { runs: d.lifetime.runs } : { runs: 0 };
+  return refundRetiredBoosts({
+    airMiles: isNumber(d.airMiles) ? d.airMiles : 0,
+    unlocks: Array.isArray(d.unlocks) ? (d.unlocks.filter((u) => typeof u === 'string') as MetaState['unlocks']) : [],
+    boosts: numbers(d.boosts) as MetaState['boosts'],
+    lifetime,
+    credited: numbers(d.credited),
+  });
 }
 
 /** Boosts the game no longer has (Lower Crash Fines went with the fines): their Air Miles come back. */
@@ -189,11 +221,27 @@ export const DEFAULT_OPTIONS: Options = {
   musicVolume: 40,
 };
 
+/** The saved Options; a value the game can't use (an unknown speed, a volume out of range) falls back to its default. */
 export function loadOptions(store: KeyValueStore): Options {
   const r = readSave(store, KEYS.options, 1);
-  return r.kind === 'ok' && r.data && typeof r.data === 'object'
-    ? { ...DEFAULT_OPTIONS, ...(r.data as Partial<Options>) }
-    : DEFAULT_OPTIONS;
+  if (r.kind !== 'ok' || !isObject(r.data)) return DEFAULT_OPTIONS;
+  const d = r.data as Partial<Record<keyof Options, unknown>>;
+  const options: Record<string, unknown> = { ...DEFAULT_OPTIONS };
+  for (const key of [
+    'autoSlow',
+    'eventPopups',
+    'highlights',
+    'congestionOverlay',
+    'radarView',
+    'reduceMotion',
+    'runInBackground',
+  ] as const)
+    if (typeof d[key] === 'boolean') options[key] = d[key];
+  if ([1, 2, 4, 8].includes(d.defaultSpeed as number)) options.defaultSpeed = d.defaultSpeed;
+  if (typeof d.music === 'string') options.music = d.music;
+  if (isNumber(d.musicVolume)) options.musicVolume = Math.min(100, Math.max(0, d.musicVolume));
+  if (d.theme === 'dark' || d.theme === 'light') options.theme = d.theme;
+  return options as unknown as Options;
 }
 
 export function saveOptions(store: KeyValueStore, options: Options): boolean {
