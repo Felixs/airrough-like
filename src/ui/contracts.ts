@@ -56,6 +56,9 @@ export function showContractOffer(
     onChoice(index);
   };
   const onKey = (e: KeyboardEvent) => {
+    // Ctrl+1 (switch tab), Ctrl+R (reload) and a held key are not picks: the choice is saved at once and can't be undone
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    if ((e.target as HTMLElement | null)?.closest?.('input, select, textarea')) return;
     const n = Number(e.key);
     if (n >= 1 && n <= offer.length) choose(n - 1);
     else if (e.key === 's' || e.key === 'S') choose(null);

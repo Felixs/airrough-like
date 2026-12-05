@@ -112,6 +112,8 @@ export const WEEKS_TO_WIN = 4;
 
 export interface RunState {
   readonly seed: number;
+  /** Tells this Run apart from other Runs on the same seed, so each pays its own Air Miles; unset in older saves. */
+  readonly runId?: string;
   /** The Airport Name the Player gave (or kept from the suggestion) when the Run started; unset in older saves. */
   readonly airportName?: string;
   /** 0-based count of Days started. */
@@ -136,7 +138,6 @@ export interface RunState {
   readonly money: number;
   /** Money below zero: building is blocked until it is paid off. */
   readonly inDebt: boolean;
-  readonly crashesThisWeek: number;
   /** The next Day carries a Bonus Twist for extra Score. */
   readonly bonusTwist: boolean;
   /** Aircraft left on the ground last night. */
@@ -212,7 +213,6 @@ function baseRun(seed: number): RunState {
     fireRescueLevel: 0,
     money: STARTING_MONEY,
     inDebt: false,
-    crashesThisWeek: 0,
     overnight: [],
     stats: { daysSurvived: 0, movements: 0, fees: 0, spending: 0, crashes: 0, diversions: 0, largeLandings: 0 },
     history: [],
@@ -463,7 +463,6 @@ export function endDay(run: RunState, sim: Simulation, analysis?: DayAnalysis): 
     weekday: endOfWeek ? 0 : run.weekday + 1,
     money,
     inDebt: money < 0,
-    crashesThisWeek: endOfWeek ? 0 : run.crashesThisWeek + sim.crashes,
     overnight: carryOver(sim),
     stats: {
       daysSurvived: run.stats.daysSurvived + (quotaMet ? 1 : 0),
@@ -589,8 +588,11 @@ export function runInfo(run: RunState, build: string): string {
   return `Seed ${run.seed} · Week ${run.week} · ${WEEKDAY_NAMES[run.weekday]} · Day ${run.dayIndex + 1}${run.endless ? ' · Endless' : ''} · build ${build}`;
 }
 
-/** Reads a seed typed by the Player ("42", "Seed 42"); null when there is none. */
+/** The largest Run Seed: the random rolls use 32 bits, so a larger number would replay a smaller seed's Run. */
+export const MAX_SEED = 0xffff_ffff;
+
+/** Reads a seed typed by the Player ("42", "Seed 42"); null when there is none or it is out of range. */
 export function parseSeed(text: string | null | undefined): number | null {
   const n = Number((text ?? '').replace(/[^0-9]/g, ''));
-  return Number.isSafeInteger(n) && n > 0 ? n : null;
+  return Number.isSafeInteger(n) && n > 0 && n <= MAX_SEED ? n : null;
 }

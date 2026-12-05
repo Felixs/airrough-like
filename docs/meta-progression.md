@@ -29,3 +29,10 @@ A Boost for a locked building stays locked (🔒 "Needs: …").
 
 ## Flow
 Main Menu (Continue · New Run · Unlockables & Boosts · Options · About) → Run → Day report each Day → Score Screen at the end (last Day + Run totals, won/lost, Air Miles) → Finish Run → Main Menu.
+
+## Paying out Air Miles
+- Every Run pays its own Air Miles, also a Run on a seed played before. Endless only tops up what the Run already paid.
+- A lost Run pays the moment its last Day ends, before its save is deleted, so leaving on the Day report loses nothing.
+- Starting a New Run while another is saved gives that one up; it still pays what it has earned so far.
+- The Run is saved at the start of each Plan Mode. Reloading the page during a Live Day goes back to that save, so the
+  Day starts again from 05:00 (accepted: a Day is short, and a crash or an accidental reload should not cost the Run).

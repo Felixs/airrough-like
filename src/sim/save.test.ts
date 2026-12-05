@@ -37,6 +37,16 @@ describe('Saving a Run', () => {
     if (broken.kind === 'discarded') expect(broken.reason.length).toBeGreaterThan(0);
   });
 
+  it('discards a save with missing parts instead of crashing later', () => {
+    const store = memoryStore();
+    const { history: _history, ...noHistory } = startRun(1);
+    store.set('aab.run', JSON.stringify({ version: SAVE_VERSION, data: noHistory }));
+    expect(loadRun(store).kind).toBe('discarded');
+    expect(store.get('aab.run')).toBe(null);
+    store.set('aab.run', JSON.stringify({ version: SAVE_VERSION, data: { ...startRun(1), modifiers: null } }));
+    expect(loadRun(store).kind).toBe('discarded');
+  });
+
   it('does not break the game when storage fails', () => {
     const failing: KeyValueStore = {
       get: () => {
@@ -75,6 +85,15 @@ describe('Saving meta-progression', () => {
     expect(meta.airMiles).toBe(100 + 500 + 1_000);
     expect(meta.boosts).toEqual({ higherFees: 1 });
   });
+
+  it('starts damaged fields empty, so the game still loads', async () => {
+    const { emptyMeta } = await import('./meta');
+    const { loadMeta, META_VERSION } = await import('./save');
+    const store = memoryStore();
+    const data = { airMiles: 'lots', unlocks: null, boosts: { higherFees: 2, lowerUpkeep: 'x' }, credited: 3 };
+    store.set('aab.meta', JSON.stringify({ version: META_VERSION, data }));
+    expect(loadMeta(store)).toEqual({ ...emptyMeta(), boosts: { higherFees: 2 } });
+  });
 });
 
 describe('Options', () => {
@@ -90,6 +109,14 @@ describe('Options', () => {
     expect(loadOptions(store).autoSlow).toBe(false);
     expect(loadMeta(store)).toEqual(emptyMeta());
     expect(loadRun(store).kind).toBe('none');
+  });
+
+  it('fall back to the default for a value the game cannot use', async () => {
+    const { DEFAULT_OPTIONS, loadOptions } = await import('./save');
+    const store = memoryStore();
+    const data = { defaultSpeed: 3, musicVolume: 400, autoSlow: 'no', theme: 'pink', radarView: false };
+    store.set('aab.options', JSON.stringify({ version: 1, data }));
+    expect(loadOptions(store)).toEqual({ ...DEFAULT_OPTIONS, musicVolume: 100, radarView: false });
   });
 });
 

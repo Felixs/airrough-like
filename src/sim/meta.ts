@@ -38,7 +38,7 @@ export interface MetaState {
   readonly unlocks: readonly UnlockableId[];
   readonly boosts: Partial<Record<BoostId, number>>;
   readonly lifetime: { readonly runs: number };
-  /** Air Miles already paid out per Run seed (so Endless only tops up). */
+  /** Air Miles already paid out per Run (by Run id, or by seed for older Runs), so Endless only tops up. */
   readonly credited: Readonly<Record<string, number>>;
 }
 
@@ -160,9 +160,9 @@ export function modifiersFrom(meta: MetaState): RunModifiers {
   };
 }
 
-/** Pays out a finished (or won) Run's Air Miles once; Endless only tops up. */
+/** Pays out a finished (or won) Run's Air Miles once; Endless only tops up. Each Run pays, even on a seed played before. */
 export function awardRun(meta: MetaState, run: RunState): MetaState {
-  const key = String(run.seed);
+  const key = run.runId ?? String(run.seed);
   const earned = airMiles(run);
   const already = meta.credited[key] ?? 0;
   const firstTime = !(key in meta.credited);
