@@ -1,13 +1,6 @@
 import { optionFields, wireOptionFields } from './options';
-import {
-  buyBoost,
-  buyUnlockable,
-  metaShop,
-  type BoostId,
-  type MetaState,
-  type ShopItem,
-  type UnlockableId,
-} from '../sim/meta';
+import type { Purchase } from '../app/progress';
+import { metaShop, type BoostId, type MetaState, type ShopItem, type UnlockableId } from '../sim/meta';
 import { AIRPORT_NAME_MAX, cleanAirportName } from '../sim/airportNames';
 import { parseSeed, type RunState } from '../sim/run';
 import type { Options } from '../sim/save';
@@ -21,7 +14,8 @@ export interface MainMenuHandlers {
   onContinue(): void;
   /** Starts a Run with the Airport Name the Player kept or typed; with a seed to replay a particular Run. */
   onNewRun(seed: number | null, airportName: string): void;
-  onMeta(meta: MetaState): void;
+  /** Buys on the latest saved progress (another tab may have spent meanwhile); returns the progress to show. */
+  onBuy(purchase: Purchase): MetaState;
   onOptions(options: Options): void;
   onResetProgress(): void;
 }
@@ -164,9 +158,8 @@ export function showMainMenu(
       handlers.onResetProgress();
       return;
     }
-    if (b.dataset.unlock) meta = buyUnlockable(meta, b.dataset.unlock as UnlockableId);
-    if (b.dataset.boost) meta = buyBoost(meta, b.dataset.boost as BoostId);
-    if (b.dataset.unlock || b.dataset.boost) handlers.onMeta(meta);
+    if (b.dataset.unlock) meta = handlers.onBuy({ kind: 'unlock', id: b.dataset.unlock as UnlockableId });
+    if (b.dataset.boost) meta = handlers.onBuy({ kind: 'boost', id: b.dataset.boost as BoostId });
     render(b.dataset.unlock ?? b.dataset.boost);
   });
   el.addEventListener('input', (e) => {
