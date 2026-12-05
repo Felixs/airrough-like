@@ -14,6 +14,8 @@ export interface MainMenuHandlers {
   onContinue(): void;
   /** Starts a Run with the Airport Name the Player kept or typed; with a seed to replay a particular Run. */
   onNewRun(seed: number | null, airportName: string): void;
+  /** Starts today's Daily Challenge with the Airport Name. */
+  onDailyRun(airportName: string): void;
   /** Buys on the latest saved progress (another tab may have spent meanwhile); returns the progress to show. */
   onBuy(purchase: Purchase): MetaState;
   onOptions(options: Options): void;
@@ -29,6 +31,8 @@ export function showMainMenu(
     options: Options;
     /** A new random Airport Name to suggest (called once when the menu opens and on every Roll). */
     suggestName: () => string;
+    /** Today's Daily Challenge and the best Score on it so far in this browser. */
+    daily: { readonly date: string; readonly best: number | null };
   },
   handlers: MainMenuHandlers,
 ): void {
@@ -84,6 +88,7 @@ export function showMainMenu(
           <label class="name-input">Airport name <small>(keep it, roll another or type your own)</small>
             <span class="name-row"><input type="text" id="name-input" value="${esc(airportName)}" maxlength="${AIRPORT_NAME_MAX}" autocomplete="off" spellcheck="false"><button type="button" class="secondary small" data-go="roll-name" title="Another random name">↻ Roll</button></span></label>
           <button type="button" class="${saved ? 'secondary' : 'primary'} big" data-go="new">New Run${saved ? '<small>Replaces the saved Run</small>' : ''}</button>
+          <button type="button" class="secondary big" data-go="daily">Daily Challenge<small>Today's Run (${state.daily.date}), the same for everyone, without Unlockables or Boosts · ${state.daily.best === null ? 'not played yet' : `your best: ${state.daily.best.toLocaleString('en-US')}`}${saved ? ' · Replaces the saved Run' : ''}</small></button>
           <label class="seed-input">Seed <small>(optional: replay a Run or a bug report)</small><input type="text" inputmode="numeric" id="seed-input" placeholder="random" autocomplete="off" aria-describedby="seed-error"><span id="seed-error" class="seed-error" role="alert" hidden>Not a seed: a whole number from 1 to 4,294,967,295 (or a pasted bug-report line).</span></label>
           <p class="lead">Survive four Weeks. Every Day has a Daily Quota of Movements, and missing one ends the Run. Spend Air Miles from finished Runs on Unlockables and Boosts.</p>
         </div>${career()}</div>`,
@@ -151,6 +156,11 @@ export function showMainMenu(
       el.remove();
       if (go === 'continue') handlers.onContinue();
       else handlers.onNewRun(seed, cleanAirportName(airportName, suggested));
+      return;
+    }
+    if (go === 'daily') {
+      el.remove();
+      handlers.onDailyRun(cleanAirportName(airportName, suggested));
       return;
     }
     if (go === 'roll-name') {

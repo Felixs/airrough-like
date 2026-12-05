@@ -11,7 +11,13 @@ import { BOOST_COST_PER_LEVEL, BOOSTS, emptyMeta, type MetaState } from './meta'
 export const SAVE_VERSION = 4; // 4: square Land Plots and the new starting airport
 /** Meta-progression has its own version so Run format changes don't wipe Air Miles. */
 export const META_VERSION = 2;
-export const KEYS = { run: 'aab.run', meta: 'aab.meta', options: 'aab.options', tips: 'aab.tips' } as const;
+export const KEYS = {
+  run: 'aab.run',
+  meta: 'aab.meta',
+  options: 'aab.options',
+  tips: 'aab.tips',
+  daily: 'aab.daily',
+} as const;
 
 /** The part of localStorage the game uses (so tests can pass a fake). */
 export interface KeyValueStore {
