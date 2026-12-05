@@ -6,7 +6,7 @@ import { AIRCRAFT_TYPES, runwayServes, sizeRank, type AircraftTypeId, type Purpo
 import { SIZE_CLASSES, type AirportLayout, type SizeClass } from './layout';
 import { createRandom, mixSeed, type Random } from './random';
 import type { ScheduledFlight } from './simulation';
-import { trafficEffects, type TrafficEffects, type TwistRef } from './twists';
+import { simulationEffects, trafficEffects, type TrafficEffects, type TwistRef } from './twists';
 import { makeCallsign } from './airlines';
 import { NO_CONTRACT_EFFECTS, type ContractEffects } from './contracts';
 import { reachableSpotsOf, usableRunwaysOf } from './taxi';
@@ -68,6 +68,7 @@ export interface Forecast {
   /** The most Movements the Schedule allows: two per arrival (landing and takeoff), one per aircraft parked overnight. */
   readonly maxMovements: number;
   /** Hour (0–23) with the most arrivals. */
+  /** -1 when no arrivals come. */
   readonly peakHour: number;
 }
 
@@ -260,8 +261,11 @@ export function planDay(setup: DayPlanSetup): DayPlan {
 
   // Flights Contracts add on top of Demand (they don't count towards the Quota)
   let extraWanted = 0;
-  // evening extras (Night Mail) only come while a Runway is lit for them; otherwise they would all divert at dusk
-  const litRunway = runways.some((r) => r.surface === 'lit' || r.surface === 'ils');
+  // evening extras (Night Mail) only come while a Runway is lit for them (and no Power outage turns the lights off);
+  // otherwise they would all divert at dusk
+  const litRunway =
+    !simulationEffects(setup.twist ?? [], setup.seed, 1).noLights &&
+    runways.some((r) => r.surface === 'lit' || r.surface === 'ils');
   for (const extra of contracts.extras) {
     if (extra.weekday !== undefined && extra.weekday !== weekday) continue;
     if (extra.window && extra.window[0] >= HOURS.dusk && !litRunway) continue;
@@ -316,7 +320,7 @@ export function planDay(setup: DayPlanSetup): DayPlan {
       turnedAway: { ...turnedAway, total },
       turnedAwayDetail: [...detail.values()].sort((a, b) => b.count - a.count),
       maxMovements: schedule.reduce((n, f) => n + (f.overnight ? 1 : 2), 0),
-      peakHour: perHour.indexOf(Math.max(...perHour)),
+      peakHour: perHour.some((n) => n > 0) ? perHour.indexOf(Math.max(...perHour)) : -1,
     },
   };
 }

@@ -30,7 +30,8 @@ Score into Air Miles for the meta-progression.
   2.6 real seconds (see Bottlenecks, Highlights and Replays).
 - Operating hours (`simTuning.ts → HOURS`): no Movements before 06:00; from 20:00 (dusk) only Lit or ILS Runways
   work; no new arrivals after 22:00; anything still airborne at 24:00 is Diverted (Curfew). An aircraft still rolling
-  out from its landing at 24:00 has touched down: it counts as a Movement (in the 23:00 hour) and stays overnight.
+  out from its landing at 24:00 has touched down: it counts as a Movement (in the 23:00 hour) and stays overnight;
+  one that was about to go around or crash neither counts nor stays.
 - **Overnight aircraft in the morning** take a free fitting Stand they can reach; with none free they wait in a
   Holding Bay (already landed), and only with no Bay either do they arrive from the air when operations start. None of
   them pays its Arrival Fee a second time.
@@ -43,7 +44,9 @@ Score into Air Miles for the meta-progression.
   Miles paid) at once, and its report waits for the Player.
 - The Day ends early once nothing more can happen (last departure gone, the rest parked overnight).
 - The game is deterministic: one Run Seed (shown, copyable, replayable) drives every random roll through a seeded RNG.
-  A seed is a whole number from 1 to 4,294,967,295 (the rolls use 32 bits); a larger one typed is refused.
+  A seed is a whole number from 1 to 4,294,967,295 (the rolls use 32 bits); a larger one typed is refused. The seed
+  field takes "42", "Seed 42" or a whole pasted bug-report line ("Seed 42 · Week 1 · …"); anything else ("1.5",
+  "12abc") is no seed, never some other one.
 
 ## The map
 
@@ -120,8 +123,11 @@ Score into Air Miles for the meta-progression.
   runs past another side with the same footprint (a square Medium spot any way; Small and Large ones the opposite
   way) (`build.ts → faceSpots`).
 - Build Mode: placements are checked (owned land, no overlap, crossing no Runway, Runway end zones) and priced before they are
-  confirmed; Demolish refunds what building the same thing again would cost (so removing and rebuilding is free); Move keeps a structure and re-checks it at the new place.
-  A Runway can't be demolished if it is the last one, or the last one aircraft can use (with Taxiway connectors).
+  confirmed; Demolish refunds what building the same thing again would cost (so removing and rebuilding is free; with
+  Cheaper Taxiways a Taxiway refunds its discounted price); Move keeps a structure and re-checks it at the new place.
+  A Runway can't be demolished if it is the last one, and no change (demolishing or moving a Runway or one of its
+  connectors) may leave no Runway aircraft can use (with Taxiway connectors). A refund that brings the money back to
+  zero or more pays off the Debt at once.
   Changes are pending until confirmed. Leaving Build Mode (switching to Overview or pressing Start Day) with pending
   changes asks: build them (if they can't be built, the reason shows and the Player stays), discard them, or keep
   building.
@@ -207,6 +213,7 @@ Score into Air Miles for the meta-progression.
   30–50, Medium 35–55, Large 45–75 (+5 with a Fuel Farm). Real flights hold on their contingency fuel (at least 5% of
   the trip, so long-haul aircraft can hold longer) plus extra fuel the airline loads; alternate fuel and the 30-minute
   final reserve are what they divert on. An aircraft that runs dry while no fitting Runway is usable is Diverted.
+  One that runs dry in Holding crashes away from the airport: no Runway is blocked.
 
 ## Safety
 
@@ -323,7 +330,7 @@ of the Day can be watched again. Tuning: `analysis.ts → ANALYSIS`.
     10 Small / 8 Medium / 6 Large arrivals a Day), per Purpose with the sizes; evening arrivals (after 20:00) that
     divert without a fitting Lit or ILS Runway (fix: buy Lit). With none, a green line says nothing costs money.
   - **Forecast** in sections: Quota (Daily Quota, most Movements possible), Traffic (Demand, flights coming and turned
-    away, peak hour, a Passenger / Cargo × S / M / L table), Money (expected fees, Upkeep, net, money after).
+    away, peak hour (— when no flight comes), a Passenger / Cargo × S / M / L table), Money (expected fees, Upkeep, net, money after).
   - **Run Calendar**, large: one button per Day with the Quota big, the Demand ("D 30"), marks for Boss Day ♛, Rush
     Day ⇈ and each Twist's family icon (☁ ⚠ ▲), ✓ / ✗ on played Days, a legend under it; locked Weeks show 🔒.
     Clicking a Day shows it in the **Day detail** card below (the next Day at first): Quota, Demand, result or number
@@ -382,7 +389,7 @@ A reward for winning a Week that also steers the rest of the Run (`contracts.ts 
 | 🔁 Cargo Conversion | standard | 25% of Passenger flights come as Cargo; Cargo fees +10% | |
 | ✈ Wide-body Deal | standard | +10 points of Large aircraft in the mix; Large fees +25% | |
 | 🛩 Regional Shuttle | standard | +20 points of Small aircraft; Small Turnaround −20% | |
-| 🌙 Night Mail | standard (needs a Lit Runway) | extra Cargo flights (8% of Demand) arriving 20:00–21:45, only on Days a Lit or ILS Runway is built; Cargo arriving after 20:00 pays +100% | |
+| 🌙 Night Mail | standard (needs a Lit Runway) | extra Cargo flights (8% of Demand) arriving 20:00–21:45, only on Days a Lit or ILS Runway with Taxiway connectors works (none during a Power outage); Cargo arriving after 20:00 pays +100% | |
 | 🏖 Holiday Charter | standard | Rush Day: extra Passenger flights (22% of Demand), their fees +30% | |
 | 💰 Signing Bonus | standard | $40,000 once | |
 | 🗺 Land Grant | standard | the next Land Plot is free | |

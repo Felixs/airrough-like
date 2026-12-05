@@ -170,7 +170,7 @@ export function showPlanMode(root: HTMLElement, initial: RunState, handlers: Pla
             <h4>Traffic</h4><dl>
               <dt>Demand</dt><dd>${f.demand} flights</dd>
               <dt>Coming</dt><dd>${f.demand - f.turnedAway.total} flights${f.turnedAway.total ? ` <span class="neg">(${f.turnedAway.total} turned away)</span>` : ''}</dd>
-              <dt>Peak hour</dt><dd>${String(f.peakHour).padStart(2, '0')}:00</dd>
+              <dt>Peak hour</dt><dd>${f.peakHour >= 0 ? `${String(f.peakHour).padStart(2, '0')}:00` : '—'}</dd>
             </dl>
             <table class="mix"><thead><tr><th></th><th>S</th><th>M</th><th>L</th></tr></thead><tbody>
               <tr><th title="Need Terminal Stands">Passenger</th><td>${f.arrivalsByPurpose.passenger.small}</td><td>${f.arrivalsByPurpose.passenger.medium}</td><td>${f.arrivalsByPurpose.passenger.large}</td></tr>
