@@ -40,9 +40,16 @@ Main Menu (Continue · New Run · Unlockables & Boosts · Options · About) → 
   neither wipes the other's Air Miles.
 
 ## Saves
-- A save the game can't fully read (a damaged entry, an unknown aircraft or Contract) is discarded with a notice;
-  modifiers and Run totals an older save lacks start neutral (×1, 0). Boost levels are kept whole and within range.
-- A save from a newer version of the game (a tab still running an older one) is kept and never overwritten; the
-  notice asks for a reload.
+- The Run is saved at the start of each Plan Mode and as soon as a Day is booked (before its report shows), so a tab
+  closed on the report keeps the Day.
+- A save the game can't fully read (a damaged entry, a structure missing what its kind needs, an unknown aircraft,
+  Contract or Run status) is discarded with a notice; modifiers and Run totals an older save lacks start neutral
+  (×1, 0), Tower module levels at 1. Boost levels are kept whole and within range. Damaged Air Miles progress is
+  discarded with a notice too.
+- A save from a newer version of the game (a tab still running an older one) is kept and never overwritten or
+  removed (not by New Run, a lost or finished Run either); the notice asks for a reload. Payouts and purchases in
+  such a tab aren't saved, and say so.
+- Payouts and purchases build on the latest saved progress, so two open tabs don't undo each other's Air Miles. If the
+  browser can't save at all (storage full or blocked) the tab keeps its progress until it is closed, and says so.
 - If booking a Day fails, it is booked again without its analysis; if even that fails the game says so and goes back
   to the Main Menu.

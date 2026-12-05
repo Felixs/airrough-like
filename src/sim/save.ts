@@ -4,7 +4,7 @@
  */
 import { AIRCRAFT_TYPES } from './aircraft';
 import { CONTRACTS } from './contracts';
-import { createLayout } from './layout';
+import { createLayout, SIZE_CLASSES } from './layout';
 import type { RunState } from './run';
 import { BOOST_COST_PER_LEVEL, BOOSTS, emptyMeta, type MetaState } from './meta';
 
@@ -44,7 +44,7 @@ export function browserStore(): KeyValueStore {
 export type LoadResult<T> = { kind: 'none' } | { kind: 'discarded'; reason: string } | ({ kind: 'run' } & { run: T });
 
 /** The version of what is stored under `key` (null: nothing, or unreadable). */
-function storedVersion(store: KeyValueStore, key: string): number | null {
+export function storedVersion(store: KeyValueStore, key: string): number | null {
   try {
     const text = store.get(key);
     const v = text === null ? null : (JSON.parse(text) as { version?: unknown }).version;
@@ -124,7 +124,13 @@ export function loadRun(store: KeyValueStore): LoadResult<RunState> {
     const layout = createLayout(raw.layout.width, raw.layout.height, raw.layout.structures);
     return {
       kind: 'run',
-      run: { ...raw, layout, modifiers: withModifiers(raw.modifiers), stats: withStats(raw.stats) },
+      run: {
+        ...raw,
+        layout,
+        modifiers: withModifiers(raw.modifiers),
+        stats: withStats(raw.stats),
+        towerModules: withTowerModules(raw.towerModules),
+      },
     };
   } catch {
     return damaged();
@@ -141,8 +147,35 @@ const STRUCTURE_KINDS = new Set([
   'atcTower',
   'supportBuilding',
 ]);
-const isStructure = (s: unknown) =>
-  isObject(s) && STRUCTURE_KINDS.has(s.kind as string) && ['x', 'y', 'w', 'h'].every((k) => isNumber(s[k]));
+const SUPPORT_ROLES = new Set([
+  'rampAgentStation',
+  'adminOffice',
+  'airlineOffice',
+  'fireRescueStation',
+  'fuelFarm',
+  'deIcingPad',
+]);
+const isSize = (v: unknown) => SIZE_CLASSES.includes(v as never);
+/** A structure with every field its kind needs (a Runway its length and surface, a Stand its id, size and building). */
+const isStructure = (s: unknown) => {
+  if (!isObject(s) || !STRUCTURE_KINDS.has(s.kind as string) || !['x', 'y', 'w', 'h'].every((k) => isNumber(s[k])))
+    return false;
+  switch (s.kind) {
+    case 'runway':
+      return (
+        ['short', 'medium', 'long'].includes(s.length as string) &&
+        ['grass', 'asphalt', 'lit', 'ils'].includes(s.surface as string)
+      );
+    case 'stand':
+      return typeof s.id === 'string' && isSize(s.size) && (s.serves === 'terminal' || s.serves === 'cargoHub');
+    case 'holdingBay':
+      return typeof s.id === 'string' && isSize(s.size);
+    case 'supportBuilding':
+      return SUPPORT_ROLES.has(s.role as string);
+    default:
+      return true;
+  }
+};
 const knownContracts = (list: unknown) =>
   list === undefined ||
   list === null ||
@@ -161,6 +194,17 @@ function withModifiers(m: RunState['modifiers']): RunState['modifiers'] {
     taxiwayCostFactor: n(m.taxiwayCostFactor, 1),
     landCostFactor: n(m.landCostFactor, 1),
     blockageFactor: n(m.blockageFactor, 1),
+  };
+}
+
+/** Tower module levels as whole numbers from 1 (a level a save lacks or can't hold starts at 1). */
+function withTowerModules(t: RunState['towerModules']): RunState['towerModules'] {
+  const n = (v: unknown) => (isNumber(v) ? Math.max(1, Math.floor(v)) : 1);
+  return {
+    radar: n(t.radar),
+    groundRadar: n(t.groundRadar),
+    weatherStation: n(t.weatherStation),
+    controllerTraining: n(t.controllerTraining),
   };
 }
 
@@ -193,21 +237,26 @@ function isRunLike(raw: unknown): raw is RunState {
     Array.isArray(layout.structures) &&
     layout.structures.every(isStructure) &&
     Array.isArray(raw.overnight) &&
-    raw.overnight.every((f) => isObject(f) && (f.type as string) in AIRCRAFT_TYPES) &&
+    raw.overnight.every((f) => isObject(f) && typeof f.type === 'string' && Object.hasOwn(AIRCRAFT_TYPES, f.type)) &&
     knownContracts(raw.contracts) &&
     knownContracts(raw.contractOffer) &&
     (raw.airportName === undefined || typeof raw.airportName === 'string') &&
     ['seed', 'dayIndex', 'week', 'weekday', 'money', 'fireRescueLevel'].every((k) => isNumber(raw[k])) &&
-    ['ownedPlots', 'history', 'overnight'].every((k) => Array.isArray(raw[k])) &&
+    Array.isArray(raw.ownedPlots) &&
+    raw.ownedPlots.every((p) => isObject(p) && isNumber(p.px) && isNumber(p.py)) &&
+    Array.isArray(raw.history) &&
+    raw.history.every(isObject) &&
     isObject(raw.stats) &&
     isObject(raw.towerModules) &&
     isObject(modifiers) &&
     Array.isArray(modifiers.unlocks) &&
-    typeof raw.status === 'string'
+    ['planning', 'won'].includes(raw.status as string) // a lost Run is never kept
   );
 }
 
+/** Removes the saved Run, unless it is from a newer version of the game (that one is never touched). */
 export function clearRun(store: KeyValueStore): void {
+  if ((storedVersion(store, KEYS.run) ?? 0) > SAVE_VERSION) return;
   try {
     store.remove(KEYS.run);
   } catch {
@@ -220,11 +269,40 @@ export function saveMeta(store: KeyValueStore, meta: MetaState): boolean {
   return writeSave(store, KEYS.meta, meta, META_VERSION);
 }
 
-/** Meta-progression as saved; a field that is missing or of the wrong type starts empty, so the game always loads. */
-export function loadMeta(store: KeyValueStore): MetaState {
+/**
+ * The saved meta-progression: `ok` (a field that is missing or of the wrong type starts empty), `none` (nothing
+ * saved, or storage unavailable), `newer` (from a newer version of the game: left alone, and this tab can't save over
+ * it) or `discarded` (damaged, removed).
+ */
+export type MetaRead =
+  | { kind: 'ok'; meta: MetaState }
+  | { kind: 'none' }
+  | { kind: 'newer' | 'discarded'; reason: string };
+
+export function readMeta(store: KeyValueStore): MetaRead {
   const r = readSave(store, KEYS.meta, META_VERSION);
-  if (r.kind !== 'ok' || !isObject(r.data)) return emptyMeta();
-  const d = r.data;
+  if (r.kind === 'none') return r;
+  if (r.kind === 'discarded')
+    return (storedVersion(store, KEYS.meta) ?? 0) > META_VERSION
+      ? {
+          kind: 'newer',
+          reason: 'Your Air Miles were saved by a newer version of the game; reload the page to use them.',
+        }
+      : { kind: 'discarded', reason: 'Your saved Air Miles and Unlockables were damaged and were discarded.' };
+  if (!isObject(r.data)) {
+    clearKey(store, KEYS.meta);
+    return { kind: 'discarded', reason: 'Your saved Air Miles and Unlockables were damaged and were discarded.' };
+  }
+  return { kind: 'ok', meta: metaFrom(r.data) };
+}
+
+/** Meta-progression as saved, or empty when there is none this game can read. */
+export function loadMeta(store: KeyValueStore): MetaState {
+  const r = readMeta(store);
+  return r.kind === 'ok' ? r.meta : emptyMeta();
+}
+
+function metaFrom(d: Record<string, unknown>): MetaState {
   const numbers = (v: unknown): Record<string, number> =>
     isObject(v) ? (Object.fromEntries(Object.entries(v).filter(([, n]) => isNumber(n))) as Record<string, number>) : {};
   const lifetime = isObject(d.lifetime) && isNumber(d.lifetime.runs) ? { runs: d.lifetime.runs } : { runs: 0 };
@@ -351,13 +429,15 @@ export function saveOptions(store: KeyValueStore, options: Options): boolean {
   return writeSave(store, KEYS.options, options, 1);
 }
 
-/** Wipes Air Miles, Unlockables, Boosts and the saved Run. */
-export function resetProgress(store: KeyValueStore): void {
-  for (const key of [KEYS.meta, KEYS.run]) {
-    try {
-      store.remove(key);
-    } catch {
-      // ignore: storage is unavailable
-    }
+function clearKey(store: KeyValueStore, key: string): void {
+  try {
+    store.remove(key);
+  } catch {
+    // ignore: storage is unavailable
   }
+}
+
+/** Wipes Air Miles, Unlockables, Boosts and the saved Run (the Player asked for it: whatever version saved them). */
+export function resetProgress(store: KeyValueStore): void {
+  for (const key of [KEYS.meta, KEYS.run]) clearKey(store, key);
 }

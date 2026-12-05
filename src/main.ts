@@ -12,7 +12,6 @@ import {
   continueEndless,
   dayPlan,
   dayTwists,
-  endDay,
   MAX_SEED,
   parseSeed,
   runInfo,
@@ -46,17 +45,16 @@ import {
   type Options,
   browserStore,
   clearRun,
-  loadMeta,
   loadOptions,
   loadRun,
   reduceMotion,
   resetProgress,
-  saveMeta,
+  readMeta,
   saveOptions,
   saveRun,
   KEYS,
 } from './sim/save';
-import { awardRun } from './sim/meta';
+import { emptyMeta } from './sim/meta';
 import { showMainMenu } from './ui/mainMenu';
 import { showDayReport } from './ui/dayReport';
 import { showNotice } from './ui/resume';
@@ -69,6 +67,8 @@ import { congestionCells } from './app/congestion';
 import { HIGHLIGHT, HighlightDirector } from './app/highlights';
 import { claimsKey, keyCommand, type KeyCommand } from './app/keys';
 import { ReplayPlayer } from './app/replayPlayer';
+import { buy, payRun, type ProgressChange } from './app/progress';
+import { bookDay } from './app/endOfDay';
 
 // `?seed=123` makes every New Run use that seed (used for README screenshots and bug reports); read like a typed seed.
 const fixedSeed = parseSeed(new URLSearchParams(location.search).get('seed'));
@@ -83,7 +83,8 @@ async function start(): Promise<void> {
   const view = new AirportView(mapEl, 'live');
 
   const store = browserStore();
-  let meta = loadMeta(store);
+  // read (with any notice about it) when the Main Menu opens
+  let meta = emptyMeta();
   let options = loadOptions(store);
   applyTheme(options);
   const music = new MusicPlayer();
@@ -229,13 +230,18 @@ async function start(): Promise<void> {
    * Pays the Run's Air Miles (again is harmless: a Run only ever tops up). Reads the saved progress first, so what
    * another tab earned or bought meanwhile isn't overwritten.
    */
-  const award = (r: RunState) => {
-    meta = awardRun(loadMeta(store), r);
-    saveMeta(store, meta);
+  const takeProgress = (change: ProgressChange) => {
+    meta = change.meta;
+    if (change.problem) showNotice(appEl, change.problem);
+    return meta;
   };
-  // another tab saved progress: take it over (a purchase or payout here then builds on it)
+  const award = (r: RunState) => takeProgress(payRun(store, meta, r));
+  // another tab saved progress (or cleared all storage, key null): take it over
   window.addEventListener('storage', (e) => {
-    if (e.key === KEYS.meta) meta = loadMeta(store);
+    if (e.key !== KEYS.meta && e.key !== null) return;
+    const r = readMeta(store);
+    if (r.kind === 'ok') meta = r.meta;
+    if (r.kind === 'none') meta = emptyMeta(); // Reset Progress there
   });
   const showScore = () => {
     award(run);
@@ -273,6 +279,9 @@ async function start(): Promise<void> {
     ended = true;
     const saved = loadRun(store);
     if (saved.kind === 'discarded') showNotice(appEl, saved.reason);
+    const progress = readMeta(store);
+    if (progress.kind === 'ok') meta = progress.meta;
+    if (progress.kind === 'newer' || progress.kind === 'discarded') showNotice(appEl, progress.reason);
     showMainMenu(
       appEl,
       {
@@ -295,14 +304,11 @@ async function start(): Promise<void> {
           run = { ...startRun(seed ?? newSeed(), meta, airportName), runId: newRunId() };
           openPlan();
         },
-        onMeta(next) {
-          meta = next;
-          saveMeta(store, meta);
-        },
+        onBuy: (purchase) => takeProgress(buy(store, meta, purchase)),
         onOptions: (next) => applyOptions(next),
         onResetProgress() {
           resetProgress(store);
-          meta = loadMeta(store);
+          meta = emptyMeta();
           openMenu();
         },
       },
@@ -420,28 +426,20 @@ async function start(): Promise<void> {
       if (run.status === 'lost' || run.status === 'won') showScore();
       else openPlan();
     };
-    // the Day's result first; if its analysis breaks, without it (the report then shows less), and only if even that
-    // fails back to the Main Menu (never silently into Plan Mode on the same Day again)
-    let booked: RunState;
-    try {
-      booked = endDay(run, sim, analyseDay(tally, sim));
-    } catch (e) {
-      reportError((e as Error).message);
-      try {
-        booked = endDay(run, sim);
-      } catch (again) {
-        reportError((again as Error).message);
-        openMenu();
-        return;
-      }
+    // the Day's result (app/endOfDay.ts); only if it can't be booked at all back to the Main Menu
+    const booked = bookDay(run, sim, () => analyseDay(tally, sim));
+    for (const message of booked.errors) reportError(message);
+    if (!booked.run) {
+      openMenu();
+      return;
     }
-    run = booked;
+    run = booked.run;
     replayable = true;
+    // saved at once, so a tab closed (or discarded by the browser) on the report keeps the Day
     if (run.status === 'lost') {
       award(run);
       clearRun(store);
-    }
-    if (run.status === 'won') saveRun(store, run);
+    } else saveRun(store, run);
     try {
       director.endDay();
       showDayReport(appEl, run, next, startReplay);
