@@ -5,8 +5,8 @@
 import { contractEffects } from './contracts';
 import type { RunwaySurface, SizeClass, Structure } from './layout';
 import { airportSurface, createLayout } from './layout';
-import { dayPlan, hasBuilding, upkeep, type DayReport, type RunState, type TowerModules } from './run';
-import { AIRCRAFT_TYPES, runwayServes, type Purpose } from './aircraft';
+import { dayPlan, hasBuilding, nightRunwayFor, upkeep, type DayReport, type RunState, type TowerModules } from './run';
+import { AIRCRAFT_TYPES, type Purpose } from './aircraft';
 import { HOURS } from './simulation';
 import { BOSS_DAY, RUSH_DAY, planDay } from './schedule';
 import { twistsFor, type Twist } from './twists';
@@ -334,8 +334,7 @@ export function moneyWarnings(run: RunState): MoneyWarning[] {
       });
     }
   }
-  const nightFor = (size: SizeClass) =>
-    run.layout.runways.some((r) => (r.surface === 'lit' || r.surface === 'ils') && runwayServes(r, size));
+  const nightFor = nightRunwayFor(run);
   const late = plan.schedule.filter(
     (s) => !s.overnight && s.arrivalMinute >= HOURS.dusk && !nightFor(AIRCRAFT_TYPES[s.type].size),
   );

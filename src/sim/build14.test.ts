@@ -142,7 +142,7 @@ describe('Move', () => {
       checkChange(s, { kind: 'move', from: runway, to: { ...runway, y: 30 } })
         .items.filter((i) => !i.ok)
         .map((i) => i.label),
-    ).toEqual(['Inside owned land']);
+    ).toEqual(['Inside owned land', 'Leaves a Runway aircraft can use']); // and away from its connectors
     expect(failing(checkChange(s, { kind: 'move', from: terminal, to: { ...terminal, y: -10 } }))).toContain(
       'Its Stands keep Taxiway access',
     );
