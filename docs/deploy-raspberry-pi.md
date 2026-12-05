@@ -6,7 +6,7 @@
 docker run -d -p 8080:80 --restart unless-stopped --name airport-auto-battler ghcr.io/felixs/airrough-like:latest
 ```
 
-`latest` follows the newest release; pin a version with e.g. `:0.1.0`. The GitLab setup below is only for getting the
+`latest` follows the newest release (only plain versions such as 1.2.0 are released); pin a version with e.g. `:0.1.0`. The GitLab setup below is only for getting the
 newest build of every `main` push before it is released.
 
 Every push to `main` that passes CI builds a Docker image (nginx serving the built game, for `linux/arm64` and `linux/amd64`) and pushes it to a private GitLab Container Registry. The Pi pulls it from there and serves the game on port 8080.

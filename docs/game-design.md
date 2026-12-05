@@ -43,13 +43,15 @@ Score into Air Miles for the meta-progression.
 - When the game's tab is hidden the browser stops drawing, so the Day pauses; the Options switch "Keep the Day running
   while the game's tab is hidden" runs it on in the background instead; a Day that ends there is booked (saved, Air
   Miles paid) at once, and its report waits for the Player. Browsers wake a hidden tab's timers as rarely as once a
-  minute; each wake-up catches up on up to two minutes of real time.
+  minute; each wake-up catches up on up to two minutes of real time, in short slices (Auto-slow still slows for each landing).
 - The Day ends early once nothing more can happen (last departure gone, the rest parked overnight).
 - The game is deterministic: one Run Seed (shown, copyable, replayable) drives every random roll through a seeded RNG.
   A seed is a whole number from 1 to 4,294,967,295 (the rolls use 32 bits); a larger one typed is refused. The seed
   field takes "42", "Seed 42" or a whole pasted bug-report line ("Seed 42 · Week 1 · …"); anything else ("1.5",
   "12abc") is no seed, never some other one: New Run then stays on the Main Menu and says the field holds no seed
   (only an empty field starts a random Run).
+- If something breaks, a notice says what and gives the bug-report info (Run seed, Week, Day, build and the error):
+  copied at once when the browser allows it, else the notice stays, with a Copy button, until it is closed.
 
 ## The map
 

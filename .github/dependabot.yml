@@ -1,0 +1,23 @@
+# Update PRs for what the builds pin: the Docker base images (digests in the Dockerfile), the GitHub Actions and the
+# npm packages (package-lock.json). Each PR runs CI like any other; merge it once `check` and `image` pass.
+version: 2
+updates:
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    # one PR for all minor and patch updates; a major version (e.g. Babylon 10) gets its own
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]

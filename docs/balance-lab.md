@@ -11,7 +11,8 @@ often each player wins, when and why Runs are lost, and where the money went.
   `results.json` (every Run, Day by Day). Workers default to half the CPU cores locally (all of them on CI); a bad
   flag or an unknown experiment stops it at once, and if any Run fails no report is written (win rates over fewer
   seeds would mislead).
-- On GitHub: Actions → **Balance lab** → Run workflow (pick branch, experiments, seeds). The summary shows on the run
+- On GitHub: Actions → **Balance lab** → Run workflow (pick branch, experiments, seeds: 1 to 500; an experiment
+  named twice plays once). The summary shows on the run
   page; the full report is the `balance-report` artifact.
 - A small **balance gate** runs with the normal tests (`src/sim/lab/lab.test.ts`): an idle player must survive at
   least two Days and lose by Day 10 (the start of Week 2).

@@ -54,3 +54,46 @@ jobs:
           tags: |
             ${{ vars.GITLAB_IMAGE || 'airport-auto-battler' }}:latest
             ${{ vars.GITLAB_IMAGE || 'airport-auto-battler' }}:${{ github.sha }}
+
+  # Publishes main to GitHub Pages (https://felixs.github.io/airrough-like/) once `check` has passed, so a commit that
+  # fails lint, typecheck or tests never ships; the Docker image (and its registry) doesn't hold it up. A manual CI run
+  # on main deploys too. One-time setup: Settings → Pages → Build and deployment → Source: "GitHub Actions".
+  pages:
+    needs: check
+    # a push to (or manual run on) this repository's main; never a pull request, not even one from a fork's main
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    # one deploy at a time; the commit check below keeps an older one from landing after a newer one
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Only the newest commit on main
+        id: newest
+        run: |
+          git fetch -q origin main
+          if [ "$(git rev-parse origin/main)" = "$GITHUB_SHA" ]; then echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else echo "main has moved on: the newer commit's run deploys"; fi
+      - if: steps.newest.outputs.deploy == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - if: steps.newest.outputs.deploy == 'true'
+        run: npm ci --no-audit --no-fund
+      - if: steps.newest.outputs.deploy == 'true'
+        run: npm run build -- --base=/${{ github.event.repository.name }}/
+      - if: steps.newest.outputs.deploy == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - if: steps.newest.outputs.deploy == 'true'
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -32,8 +32,9 @@ jobs:
           EXPERIMENTS: ${{ inputs.experiments }}
           SEEDS: ${{ inputs.seeds }}
         run: |
-          [[ "$SEEDS" =~ ^[0-9]+$ ]] || { echo "::error::Seeds must be a whole number"; exit 1; }
-          [[ "$EXPERIMENTS" =~ ^[A-Za-z0-9_\ -]+$ ]] || { echo "::error::Experiments: ids separated by spaces"; exit 1; }
+          # ids only (no word may start with "-", so no flags slip in), and a seed count the 2-hour limit can play
+          [[ "$SEEDS" =~ ^[0-9]+$ ]] && (( 10#$SEEDS >= 1 && 10#$SEEDS <= 500 )) || { echo "::error::Seeds: a whole number from 1 to 500"; exit 1; }
+          [[ "$EXPERIMENTS" =~ ^\ *[A-Za-z0-9_][A-Za-z0-9_-]*(\ +[A-Za-z0-9_][A-Za-z0-9_-]*)*\ *$ ]] || { echo "::error::Experiments: ids separated by spaces"; exit 1; }
           read -ra ids <<< "$EXPERIMENTS"
           node scripts/balance.mjs "${ids[@]}" --seeds "$SEEDS"
       - uses: actions/upload-artifact@v4

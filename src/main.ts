@@ -57,7 +57,7 @@ import {
 import { emptyMeta } from './sim/meta';
 import { showMainMenu } from './ui/mainMenu';
 import { showDayReport } from './ui/dayReport';
-import { showNotice } from './ui/resume';
+import { showErrorReport, showNotice } from './ui/resume';
 import { BUILD, copyText } from './ui/seed';
 import { createLayout, TILE_SIZE, type Structure } from './sim/layout';
 import { analyseDay, createTally, tallyStep, type DayTally, type ReplayWindow } from './sim/analysis';
@@ -264,12 +264,12 @@ async function start(): Promise<void> {
     if (reported.has(message)) return;
     reported.add(message);
     const info = runInfo(run, BUILD);
-    // no click started this, so the browser may refuse the clipboard: say so rather than claim it was copied
-    void copyText(`${info}\nError: ${message}`, { quiet: true }).then((ok) =>
-      showNotice(
-        appEl,
-        `Something went wrong: ${message}. Bug-report info${ok ? ' (copied)' : ' (copy it with the Seed button)'}: ${info}`,
-      ),
+    // no click started this, so the browser may refuse the clipboard: then the notice stays with its own Copy button
+    const report = `${info}\nError: ${message}`;
+    void copyText(report, { quiet: true }).then((ok) =>
+      ok
+        ? showNotice(appEl, `Something went wrong: ${message}. Bug-report info (copied): ${info}`)
+        : showErrorReport(appEl, `Something went wrong: ${message}. Bug-report info: ${info}`, () => copyText(report)),
     );
   };
   window.addEventListener('error', (e) => reportError(e.message));
@@ -506,13 +506,15 @@ async function start(): Promise<void> {
   };
   // A hidden tab gets no animation frames, so the Day stops; with "Keep running in the background" a timer runs it
   // on by the real time that passed (drawing catches up when the tab is shown again). Browsers fire a hidden tab's
-  // timers as rarely as once a minute, so each tick catches up to two minutes.
+  // timers as rarely as once a minute, so each tick catches up to two minutes, in 100 ms slices like animation frames
+  // (so Auto-slow and Highlights are decided afresh as landings start and end).
   let lastBackground = performance.now();
   setInterval(() => {
     const now = performance.now();
     const elapsed = now - lastBackground;
     lastBackground = now;
-    if (document.hidden && options.runInBackground) play(Math.min(elapsed, 120_000));
+    if (!document.hidden || !options.runInBackground) return;
+    for (let left = Math.min(elapsed, 120_000); left > 0 && !ended; left -= 100) play(Math.min(left, 100));
   }, 1_000);
   let frames = 0;
   // `?debug` hands the view and the Run to scripts (the README screenshots aim the camera and fix the quality with it).

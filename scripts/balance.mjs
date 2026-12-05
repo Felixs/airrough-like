@@ -25,7 +25,13 @@ if (!isMainThread) {
   const args = process.argv.slice(2);
   const opt = (name, fallback) => {
     const i = args.indexOf(`--${name}`);
-    return i >= 0 ? args.splice(i, 2)[1] : fallback;
+    if (i < 0) return fallback;
+    const value = args.splice(i, 2)[1];
+    if (value === undefined || value.startsWith('--')) {
+      console.error(`--${name} needs a value`);
+      process.exit(2);
+    }
+    return value;
   };
   /** A whole-number flag of at least 1; anything else stops the run before it starts. */
   const count = (name, fallback) => {
@@ -72,7 +78,8 @@ if (!isMainThread) {
   writeFileSync(join(build, 'out', 'package.json'), '{ "type": "commonjs" }\n');
 
   const { EXPERIMENTS, tasksFor, summarize, markdown, html } = lab();
-  const ids = !args.length || args.includes('all') ? EXPERIMENTS.map((e) => e.id) : args;
+  // each experiment once (a repeated id would play its Runs twice under the same seed count)
+  const ids = !args.length || args.includes('all') ? EXPERIMENTS.map((e) => e.id) : [...new Set(args)];
   const unknown = ids.filter((id) => !EXPERIMENTS.some((e) => e.id === id));
   if (unknown.length) {
     console.error(`Unknown experiment: ${unknown.join(', ')} (known: ${EXPERIMENTS.map((e) => e.id).join(', ')})`);
