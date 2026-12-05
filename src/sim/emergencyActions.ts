@@ -108,7 +108,11 @@ export function resolveEmergency(prev: Simulation): Simulation {
     flights: prev.flights.map((f) =>
       f.id !== alert.flightId || !saved
         ? f
-        : { ...f, pendingOutcome: f.phase === 'landing' ? 'goAround' : 'rejectedTakeoff' },
+        : // saved: a landing goes around, except on a Mayday (no fuel for that): it gets down safely
+          {
+            ...f,
+            pendingOutcome: f.phase !== 'landing' ? 'rejectedTakeoff' : prev.mayday.includes(f.id) ? null : 'goAround',
+          },
     ),
   };
 }

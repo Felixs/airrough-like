@@ -3,10 +3,10 @@
  * dark, how risky a Movement is now.
  */
 import { AIRCRAFT_TYPES, runwayServes, sizeRank } from './aircraft';
-import { standGap, TILE_SIZE, type AirportLayout, type HoldingBay, type Stand } from './layout';
+import { spotEntry, standGap, TILE_SIZE, type AirportLayout, type HoldingBay, type Stand } from './layout';
 import { ACTION_EFFECTS, ATC, HOURS, runwaySeparation, SAFETY, TIMINGS } from './simTuning';
 import type { Flight, Point, RunwayWindow, Simulation } from './simTypes';
-import { departureHolds, holdPointFor, type RunwayAccess, type Tile } from './taxi';
+import { departureHolds, holdPointFor, type RunwayAccess, type Spot, type Tile } from './taxi';
 import { WIND_RULES, type Wind } from './wind';
 
 const T = TILE_SIZE;
@@ -57,7 +57,20 @@ export function turnaroundMinutes(flight: Flight, stand: Stand, sim?: Simulation
 }
 
 /** A Stand fits aircraft of its Size Class or smaller and of its Purpose; the smallest fitting free Stand is used. */
-export function freeFittingStand(sim: Simulation, flight: Flight, blocked?: ReadonlySet<string>): Stand | undefined {
+/** Whether an aircraft at `from` can taxi to the Spot (no `from`: it only has to be reachable from a Runway). */
+function reachableFrom(sim: Simulation, spot: Spot, from?: Tile): boolean {
+  if (!from) return true;
+  const entry = spotEntry(spot);
+  const here = sim.network.component.get(`${from.x},${from.y}`);
+  return here !== undefined && sim.network.component.get(`${entry.x},${entry.y}`) === here;
+}
+
+export function freeFittingStand(
+  sim: Simulation,
+  flight: Flight,
+  blocked?: ReadonlySet<string>,
+  from?: Tile,
+): Stand | undefined {
   const type = AIRCRAFT_TYPES[flight.type];
   const serves = type.purpose === 'passenger' ? 'terminal' : 'cargoHub';
   return sim.layout.stands
@@ -67,15 +80,22 @@ export function freeFittingStand(sim: Simulation, flight: Flight, blocked?: Read
         sizeRank(s.size) >= sizeRank(type.size) &&
         !sim.standOccupant[s.id] &&
         !blocked?.has(s.id) &&
-        sim.network.reachableSpots.has(s.id),
+        sim.network.reachableSpots.has(s.id) &&
+        reachableFrom(sim, s, from),
     )
     .sort((a, b) => sizeRank(a.size) - sizeRank(b.size))[0];
 }
 
-export function freeFittingBay(sim: Simulation, flight: Flight): HoldingBay | undefined {
+export function freeFittingBay(sim: Simulation, flight: Flight, from?: Tile): HoldingBay | undefined {
   const size = sizeRank(AIRCRAFT_TYPES[flight.type].size);
   return sim.layout.holdingBays
-    .filter((b) => sizeRank(b.size) >= size && !sim.bayOccupant[b.id] && sim.network.reachableSpots.has(b.id))
+    .filter(
+      (b) =>
+        sizeRank(b.size) >= size &&
+        !sim.bayOccupant[b.id] &&
+        sim.network.reachableSpots.has(b.id) &&
+        reachableFrom(sim, b, from),
+    )
     .sort((a, b) => sizeRank(a.size) - sizeRank(b.size))[0];
 }
 

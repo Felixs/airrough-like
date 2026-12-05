@@ -201,6 +201,7 @@ export function createSimulation(setup: SimulationSetup): Simulation {
       rushed: false,
     };
     const stand = f.overnight ? freeFittingStand(sim, flight) : undefined;
+    const bay = f.overnight && !stand ? freeFittingBay(sim, flight) : undefined;
     if (stand) {
       sim.standOccupant[stand.id] = f.id;
       Object.assign(flight, {
@@ -210,13 +211,34 @@ export function createSimulation(setup: SimulationSetup): Simulation {
         unloaded: f.arrivalFeePaid ?? true,
       });
       place(sim, flight, sim.clock.minute);
+    } else if (bay) {
+      // No Stand free for it (e.g. one was demolished): it waits in a Holding Bay for one, already on the ground.
+      sim.bayOccupant[bay.id] = f.id;
+      Object.assign(flight, {
+        phase: 'inBay',
+        phaseStart: sim.clock.minute,
+        bayId: bay.id,
+        landedSeq: 0,
+        unloaded: f.arrivalFeePaid ?? true,
+      });
+      place(sim, flight, sim.clock.minute);
     } else if (f.overnight) {
-      // No Stand for it (e.g. one was demolished): it arrives when operations start instead.
+      // Nowhere on the ground for it: it arrives when operations start instead, without paying its Arrival Fee again.
       flight.arrivalMinute = HOURS.operationsStart;
+      flight.unloaded = f.arrivalFeePaid ?? true;
     }
     return flight;
   });
   return sim;
+}
+
+/** A taxi route, or null when there is no way there (the two places are in separate parts of the network). */
+function tryRoute(route: () => Tile[]): Tile[] | null {
+  try {
+    return route();
+  } catch {
+    return null;
+  }
 }
 
 /** Advances the simulation by one fixed step (15 in-game seconds). */
@@ -261,7 +283,8 @@ function releaseBays(sim: MutableSim, flights: Mutable<Flight>[], now: number): 
   const blocked = new Set<string>();
   const waiting = flights.filter((f) => f.bayId && !f.standId).sort((a, b) => a.landedSeq - b.landedSeq);
   for (const f of waiting) {
-    const stand = freeFittingStand(sim, f, blocked);
+    const from = bayById(sim, f.bayId);
+    const stand = freeFittingStand(sim, f, blocked, from && spotEntry(from));
     if (!stand) continue;
     if (f.phase !== 'inBay') {
       blocked.add(stand.id);
@@ -289,7 +312,7 @@ function chooseHold(
   f: Flight,
   a: RunwayAccess,
   route: (hold: Tile) => readonly Tile[],
-): { hold: Tile; route: Tile[] } {
+): { hold: Tile; route: Tile[] } | null {
   const holds = departureHolds(a, sim.runwayReverse[a.index] ?? false, AIRCRAFT_TYPES[f.type].size);
   let best: { hold: Tile; route: Tile[] } | null = null;
   for (const hold of holds) {
@@ -301,7 +324,7 @@ function chooseHold(
     }
     if (!best || r.length < best.route.length) best = { hold, route: r };
   }
-  return best ?? { hold: holds[0]!, route: [...route(holds[0]!)] };
+  return best; // null: no hold point can be reached from here
 }
 
 /**
@@ -321,6 +344,7 @@ function updateDirections(sim: MutableSim, flights: Mutable<Flight>[], now: numb
       if (f.runway !== a.index || f.phase !== 'holdShort') continue;
       const at = f.route[f.route.length - 1] ?? holdPointFor(a, current);
       const next = chooseHold(sim, f, a, (h) => taxiRoute(sim.network, at, h));
+      if (!next) continue; // no way to the new hold point: it waits where it is
       f.holdTile = next.hold;
       f.route = next.route;
       f.routeProgress = 0;
@@ -355,7 +379,7 @@ function departureRunway(
   const candidates = fittingRunways(sim, f).filter((a) => reachable(a) && (!isDark(now) || lit(sim, a)));
   return (
     candidates.sort((a, b) => queue(a) - queue(b) || a.index - b.index)[0] ??
-    (isDark(now) ? undefined : sim.network.runways.find(reachable))
+    (isDark(now) ? undefined : sim.network.runways.find((a) => reachable(a) && fits(a, f)))
   );
 }
 
@@ -376,14 +400,15 @@ function nightTurnBack(sim: MutableSim, f: Mutable<Flight>, now: number): void {
     const hold = holdOf(sim, a);
     return lit(sim, a) && sim.network.component.get(`${hold.x},${hold.y}`) === here;
   });
-  if (litOut) {
+  const next = litOut ? chooseHold(sim, f, litOut, (h) => taxiRoute(sim.network, at, h)) : null;
+  if (litOut && next) {
     f.runway = litOut.index;
-    const next = chooseHold(sim, f, litOut, (h) => taxiRoute(sim.network, at, h));
     f.holdTile = next.hold;
     f.route = next.route;
   } else {
-    const stand = freeFittingStand(sim, f);
-    const spot = stand ?? freeFittingBay(sim, f);
+    // only a Stand or Bay it can taxi to from here
+    const stand = freeFittingStand(sim, f, undefined, at);
+    const spot = stand ?? freeFittingBay(sim, f, at);
     if (!spot) return;
     if (stand) {
       sim.standOccupant[stand.id] = f.id;
@@ -641,7 +666,10 @@ function stepFlight(sim: MutableSim, f: Mutable<Flight>, now: number, closed: Cl
       if (outcome === 'incident') block(sim, f.runway, incident(sim, f, now, 'incident'));
       countMovement(sim, now);
       f.exitTile = exit;
-      f.route = spot ? routeToStand(sim.network, exit, spot) : [exit];
+      const toSpot = spot ? tryRoute(() => routeToStand(sim.network, exit, spot)) : null;
+      // a Mayday's Stand may be cut off from its exit: it gives it up and waits by the exit for one it can reach
+      if (spot && !toSpot) releaseSpots(sim, f);
+      f.route = toSpot ?? [exit];
       f.routeProgress = 0;
       enter('taxiIn');
       break;
@@ -664,8 +692,10 @@ function stepFlight(sim: MutableSim, f: Mutable<Flight>, now: number, closed: Cl
         const access = accessOf(sim, f);
         const hold = access ? holdFor(sim, f, access) : undefined;
         const at = f.route[f.route.length - 1]!;
-        if (hold && (hold.x !== at.x || hold.y !== at.y)) {
-          f.route = taxiRoute(sim.network, at, hold);
+        const onward =
+          hold && (hold.x !== at.x || hold.y !== at.y) ? tryRoute(() => taxiRoute(sim.network, at, hold)) : null;
+        if (onward) {
+          f.route = onward;
           f.routeProgress = 0;
           break;
         }
@@ -673,8 +703,8 @@ function stepFlight(sim: MutableSim, f: Mutable<Flight>, now: number, closed: Cl
       } else if (!f.standId && !f.bayId) {
         // landed on a Mayday with nowhere to park: wait here until a Stand or Holding Bay frees up
         const at = f.route[f.route.length - 1]!;
-        const stand = freeFittingStand(sim, f);
-        const bay = stand ? undefined : freeFittingBay(sim, f);
+        const stand = freeFittingStand(sim, f, undefined, at);
+        const bay = stand ? undefined : freeFittingBay(sim, f, at);
         if (stand) {
           sim.standOccupant[stand.id] = f.id;
           f.standId = stand.id;
@@ -699,6 +729,7 @@ function stepFlight(sim: MutableSim, f: Mutable<Flight>, now: number, closed: Cl
       if (!out) break; // no usable Runway at all
       f.runway = out.index;
       const leave = chooseHold(sim, f, out, (h) => routeFromStand(sim.network, stand!, h));
+      if (!leave) break; // no hold point it can reach: it stays on its Stand
       f.holdTile = leave.hold;
       f.route = leave.route;
       f.routeProgress = 0;
@@ -726,12 +757,7 @@ function stepFlight(sim: MutableSim, f: Mutable<Flight>, now: number, closed: Cl
         const exit = access
           ? rejectExit(access, f.reverse, AIRCRAFT_TYPES[f.type].size, holdFor(sim, f, access))
           : null;
-        let back: { hold: Tile; route: Tile[] } | null = null;
-        try {
-          back = access && exit ? chooseHold(sim, f, access, (h) => taxiRoute(sim.network, exit, h)) : null;
-        } catch {
-          back = null;
-        }
+        const back = access && exit ? chooseHold(sim, f, access, (h) => taxiRoute(sim.network, exit, h)) : null;
         if (!back) {
           enter('holdShort');
           break;
@@ -843,6 +869,20 @@ export function runTo(
   }
   if (s.pendingAlert) return { ...s, clock: { ...s.clock, pendingRealMs: 0 } };
   return { ...s, clock: { ...s.clock, pendingRealMs: newClock.pendingRealMs } };
+}
+
+/**
+ * Landings still rolling out at 24:00 have touched down: each counts as a Movement (in the last hour) and the aircraft
+ * stays overnight. One about to go around or crash does not count.
+ */
+export function settleLandings(sim: Simulation): Simulation {
+  const rolling = sim.flights.filter(
+    (f) => f.phase === 'landing' && f.pendingOutcome !== 'goAround' && f.pendingOutcome !== 'crash',
+  ).length;
+  if (!rolling) return sim;
+  const movementsByHour = [...sim.movementsByHour];
+  movementsByHour[23] = (movementsByHour[23] ?? 0) + rolling;
+  return { ...sim, movements: sim.movements + rolling, movementsByHour };
 }
 
 /** Aircraft still on the ground at the end of the Day become the next Day's overnight aircraft. */

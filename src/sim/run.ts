@@ -32,6 +32,7 @@ import {
   acknowledgeAlert,
   type DiversionReason,
   carryOver,
+  settleLandings,
   createSimulation,
   daySettled,
   finishDay,
@@ -86,6 +87,7 @@ export interface DayReport {
   readonly landed: { readonly passenger: number; readonly cargo: number };
   readonly diversionsByReason: Readonly<Record<DiversionReason, number>>;
   /** Hour with the most Movements. */
+  /** -1 on a Day without Movements. */
   readonly busiestHour: number;
   /** The part of the fees Airline Contracts added. */
   readonly contractFees?: number;
@@ -112,6 +114,8 @@ export const WEEKS_TO_WIN = 4;
 
 export interface RunState {
   readonly seed: number;
+  /** Tells this Run apart from other Runs on the same seed, so each pays its own Air Miles; unset in older saves. */
+  readonly runId?: string;
   /** The Airport Name the Player gave (or kept from the suggestion) when the Run started; unset in older saves. */
   readonly airportName?: string;
   /** 0-based count of Days started. */
@@ -136,7 +140,6 @@ export interface RunState {
   readonly money: number;
   /** Money below zero: building is blocked until it is paid off. */
   readonly inDebt: boolean;
-  readonly crashesThisWeek: number;
   /** The next Day carries a Bonus Twist for extra Score. */
   readonly bonusTwist: boolean;
   /** Aircraft left on the ground last night. */
@@ -212,7 +215,6 @@ function baseRun(seed: number): RunState {
     fireRescueLevel: 0,
     money: STARTING_MONEY,
     inDebt: false,
-    crashesThisWeek: 0,
     overnight: [],
     stats: { daysSurvived: 0, movements: 0, fees: 0, spending: 0, crashes: 0, diversions: 0, largeLandings: 0 },
     history: [],
@@ -251,7 +253,7 @@ export function upkeep(run: RunState): number {
     run.layout.structures.reduce((n, s) => n + structureUpkeep(s), 0) +
     taxiwayTiles(run) * UPKEEP.taxiwayPerTile +
     modules * UPKEEP.towerModuleLevel +
-    run.fireRescueLevel * UPKEEP.fireRescueLevel;
+    fireRescueLevel(run) * UPKEEP.fireRescueLevel;
   return Math.round(total * (run.modifiers?.upkeepFactor ?? 1));
 }
 
@@ -275,6 +277,9 @@ export function setBonusTwist(run: RunState, on: boolean): RunState {
 }
 
 /** Whether a Support Building of this kind is placed. */
+/** Fire & Rescue levels work (and cost Upkeep) only while the Station stands; demolished, they wait for a new one. */
+export const fireRescueLevel = (run: RunState) => (hasBuilding(run, 'fireRescueStation') ? run.fireRescueLevel : 0);
+
 export const hasBuilding = (run: RunState, role: SupportRole) =>
   run.layout.structures.some((s) => s.kind === 'supportBuilding' && s.role === role);
 
@@ -375,7 +380,7 @@ export function startLiveDay(run: RunState): Simulation {
     radarLevel: run.towerModules.radar,
     controllerTrainingLevel: run.towerModules.controllerTraining,
     groundRadarLevel: run.towerModules.groundRadar,
-    fireRescueLevel: run.fireRescueLevel,
+    fireRescueLevel: fireRescueLevel(run),
     pauseOnEvents: true,
     askOnLowFuel: true,
     feeFactor: run.modifiers.feeFactor,
@@ -388,7 +393,8 @@ export function startLiveDay(run: RunState): Simulation {
 }
 
 /** At 24:00: pay Upkeep, check the Daily Quota and move to the next Day (or end the Run). */
-export function endDay(run: RunState, sim: Simulation, analysis?: DayAnalysis): RunState {
+export function endDay(run: RunState, played: Simulation, analysis?: DayAnalysis): RunState {
+  const sim = settleLandings(played);
   const quota = dayPlan(run).quota;
   const quotaMet = sim.movements >= quota;
   const endOfWeek = run.weekday === 6;
@@ -437,7 +443,7 @@ export function endDay(run: RunState, sim: Simulation, analysis?: DayAnalysis): 
     net: sim.fees - cost - penalties,
     landed,
     diversionsByReason,
-    busiestHour: sim.movementsByHour.indexOf(Math.max(...sim.movementsByHour)),
+    busiestHour: sim.movements ? sim.movementsByHour.indexOf(Math.max(...sim.movementsByHour)) : -1,
     highlights,
     ...(sim.contractFees ? { contractFees: sim.contractFees } : {}),
     ...(analysis ? { analysis } : {}),
@@ -463,7 +469,6 @@ export function endDay(run: RunState, sim: Simulation, analysis?: DayAnalysis): 
     weekday: endOfWeek ? 0 : run.weekday + 1,
     money,
     inDebt: money < 0,
-    crashesThisWeek: endOfWeek ? 0 : run.crashesThisWeek + sim.crashes,
     overnight: carryOver(sim),
     stats: {
       daysSurvived: run.stats.daysSurvived + (quotaMet ? 1 : 0),
@@ -501,26 +506,37 @@ export function contractRerollPrice(run: RunState): number | null {
   return run.contractOffer ? rerollPrice(offerWeek(run), run.contractRerolls ?? 0) : null;
 }
 
+/** The offer a reroll would bring (no offer open: none). */
+function rerolledOffer(run: RunState): ContractRef[] | null {
+  if (!run.contractOffer) return null;
+  return offerContracts({
+    seed: run.seed,
+    week: offerWeek(run),
+    reroll: (run.contractRerolls ?? 0) + 1,
+    exclude: run.contractOffer,
+    signed: run.contracts ?? [],
+    unlocks: run.modifiers.unlocks,
+    hasLitRunway: run.layout.runways.some((r) => r.surface === 'lit' || r.surface === 'ils'),
+  });
+}
+
+/** Whether a reroll would bring any Contract not on the offer now (late in Endless few may be left). */
+export function canRerollContracts(run: RunState): boolean {
+  const next = rerolledOffer(run);
+  return !!next && next.some((c) => !run.contractOffer!.some((o) => o.id === c.id));
+}
+
 /** Pays for three new Contracts in place of the offer (none of the ones shown, while there are enough others). */
 export function rerollContracts(run: RunState): RunState {
   const price = contractRerollPrice(run);
   if (price === null) throw new Error('No Contract offer to reroll');
   if (run.money < price) throw new Error('Not enough money to reroll');
-  const rerolls = (run.contractRerolls ?? 0) + 1;
-  const offer = offerContracts({
-    seed: run.seed,
-    week: offerWeek(run),
-    reroll: rerolls,
-    exclude: run.contractOffer ?? [],
-    signed: run.contracts ?? [],
-    unlocks: run.modifiers.unlocks,
-    hasLitRunway: run.layout.runways.some((r) => r.surface === 'lit' || r.surface === 'ils'),
-  });
+  if (!canRerollContracts(run)) throw new Error('No other Contracts left to offer');
   return {
     ...run,
     money: run.money - price,
-    contractOffer: offer,
-    contractRerolls: rerolls,
+    contractOffer: rerolledOffer(run),
+    contractRerolls: (run.contractRerolls ?? 0) + 1,
     stats: { ...run.stats, spending: run.stats.spending + price },
   };
 }
@@ -589,8 +605,11 @@ export function runInfo(run: RunState, build: string): string {
   return `Seed ${run.seed} · Week ${run.week} · ${WEEKDAY_NAMES[run.weekday]} · Day ${run.dayIndex + 1}${run.endless ? ' · Endless' : ''} · build ${build}`;
 }
 
-/** Reads a seed typed by the Player ("42", "Seed 42"); null when there is none. */
+/** The largest Run Seed: the random rolls use 32 bits, so a larger number would replay a smaller seed's Run. */
+export const MAX_SEED = 0xffff_ffff;
+
+/** Reads a seed typed by the Player ("42", "Seed 42"); null when there is none or it is out of range. */
 export function parseSeed(text: string | null | undefined): number | null {
   const n = Number((text ?? '').replace(/[^0-9]/g, ''));
-  return Number.isSafeInteger(n) && n > 0 ? n : null;
+  return Number.isSafeInteger(n) && n > 0 && n <= MAX_SEED ? n : null;
 }

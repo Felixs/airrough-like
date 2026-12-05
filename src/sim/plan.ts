@@ -276,11 +276,13 @@ export function moneyWarnings(run: RunState): MoneyWarning[] {
   const f = plan.forecast;
   const fee = (size: SizeClass, purpose: Purpose) => typicalFee(size, purpose, run.modifiers.feeFactor) * 2;
   const out: MoneyWarning[] = [];
-  if (f.maxMovements < f.quota) {
+  // aircraft kept overnight are not in the Schedule after the first Day, but each one's departure counts
+  const maxMovements = f.maxMovements + (run.dayIndex === 0 ? 0 : run.overnight.length);
+  if (maxMovements < f.quota) {
     out.push({
       severity: 'critical',
       kind: 'quota',
-      title: `The Quota can't be met: at most ${f.maxMovements} of ${f.quota} Movements`,
+      title: `The Quota can't be met: at most ${maxMovements} of ${f.quota} Movements`,
       detail: `Only ${f.demand - f.turnedAway.total} of ${f.demand} flights can come to the airport as it is, so even a perfect Day falls short and loses the Run.`,
       lost: 0,
       fix: 'Build Stands (or a longer Runway) so the flights below can come.',
