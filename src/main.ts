@@ -8,6 +8,8 @@ import {
   dayPlan,
   dayTwists,
   endDay,
+  MAX_SEED,
+  parseSeed,
   runInfo,
   rerollContracts,
   setBonusTwist,
@@ -62,9 +64,11 @@ import { HIGHLIGHT, HighlightDirector } from './app/highlights';
 import { claimsKey, keyCommand, type KeyCommand } from './app/keys';
 import { ReplayPlayer } from './app/replayPlayer';
 
-// `?seed=123` makes every New Run use that seed (used for README screenshots and bug reports).
-const fixedSeed = Number(new URLSearchParams(location.search).get('seed'));
-const newSeed = () => (Number.isFinite(fixedSeed) && fixedSeed > 0 ? fixedSeed : Math.floor(Math.random() * 2 ** 31));
+// `?seed=123` makes every New Run use that seed (used for README screenshots and bug reports); read like a typed seed.
+const fixedSeed = parseSeed(new URLSearchParams(location.search).get('seed'));
+const newSeed = () => fixedSeed ?? 1 + Math.floor(Math.random() * MAX_SEED);
+/** Every Run gets its own id, so a Run on a seed played before still pays its Air Miles. */
+const newRunId = () => `${Date.now().toString(36)}-${Math.floor(Math.random() * 2 ** 32).toString(36)}`;
 
 async function start(): Promise<void> {
   const appEl = document.querySelector<HTMLElement>('#app')!;
@@ -215,9 +219,13 @@ async function start(): Promise<void> {
       onStartDay: beginDay,
     });
   };
-  const showScore = () => {
-    meta = awardRun(meta, run);
+  /** Pays the Run's Air Miles (again is harmless: a Run only ever tops up). */
+  const award = (r: RunState) => {
+    meta = awardRun(meta, r);
     saveMeta(store, meta);
+  };
+  const showScore = () => {
+    award(run);
     showScoreScreen(appEl, run, {
       onFinish() {
         clearRun(store);
@@ -230,8 +238,12 @@ async function start(): Promise<void> {
     });
   };
 
-  // Something broke: tell the Player, with the bug-report info to send along.
+  // Something broke: tell the Player, with the bug-report info to send along (once per message, so an error that
+  // repeats every frame neither piles up notices nor keeps overwriting the clipboard).
+  const reported = new Set<string>();
   const reportError = (message: string) => {
+    if (reported.has(message)) return;
+    reported.add(message);
     const info = runInfo(run, BUILD);
     showNotice(appEl, `Something went wrong: ${message}. Bug-report info (copied): ${info}`);
     void copyText(`${info}\nError: ${message}`);
@@ -259,8 +271,10 @@ async function start(): Promise<void> {
           else openPlan();
         },
         onNewRun(seed, airportName) {
+          // the Run given up still pays what it earned
+          if (saved.kind === 'run') award(saved.run);
           clearRun(store);
-          run = startRun(seed ?? newSeed(), meta, airportName);
+          run = { ...startRun(seed ?? newSeed(), meta, airportName), runId: newRunId() };
           openPlan();
         },
         onMeta(next) {
@@ -374,6 +388,35 @@ async function start(): Promise<void> {
     }
     // Nothing left to happen today (last departure gone, the rest parked for the night): end the Day now.
     if (!ended && !sim.pendingAlert && daySettled(sim)) sim = finishDay(sim);
+    if (!ended && isDayOver(sim.clock)) endLiveDay();
+  };
+
+  /**
+   * Books the Day that just ended (also from the background timer, so a hidden tab keeps its result) and shows its
+   * report. A lost Run pays its Air Miles before its save goes, so closing the tab on the report loses nothing.
+   */
+  const endLiveDay = () => {
+    ended = true;
+    // Every Day ends with its report; a lost or won Run goes on to the Score Screen.
+    const next = () => {
+      if (run.status === 'lost' || run.status === 'won') showScore();
+      else openPlan();
+    };
+    try {
+      run = endDay(run, sim, analyseDay(tally, sim));
+      replayable = true;
+      if (run.status === 'lost') {
+        award(run);
+        clearRun(store);
+      }
+      if (run.status === 'won') saveRun(store, run);
+      director.endDay();
+      showDayReport(appEl, run, next, startReplay);
+    } catch (e) {
+      // without its report the game would stand still: say what broke and go on
+      reportError((e as Error).message);
+      next();
+    }
   };
 
   // ---- Highlights: a fast Day slows down for a moment and the camera looks at what matters (app/highlights.ts)
@@ -496,24 +539,6 @@ async function start(): Promise<void> {
     insight.showReplay(
       replay ? { window: replay.window, minute: replay.minute, playing: replay.playing, speed: replay.speed } : null,
     );
-    if (!ended && isDayOver(sim.clock)) {
-      ended = true;
-      run = endDay(run, sim, analyseDay(tally, sim));
-      replayable = true;
-      if (run.status === 'lost') clearRun(store);
-      if (run.status === 'won') saveRun(store, run);
-      // Every Day ends with its report; a lost or won Run goes on to the Score Screen.
-      director.endDay();
-      showDayReport(
-        appEl,
-        run,
-        () => {
-          if (run.status === 'lost' || run.status === 'won') showScore();
-          else openPlan();
-        },
-        startReplay,
-      );
-    }
   });
 }
 
