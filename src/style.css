@@ -93,12 +93,16 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 
 /* Quota bar */
 .quota { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--mute); cursor: help; }
-.quota-track { position: relative; width: 180px; height: 10px; border-radius: 5px; background: var(--track); border: 1px solid var(--line); }
+.quota-track { position: relative; width: 120px; height: 10px; border-radius: 5px; background: var(--track); border: 1px solid var(--line); }
 .quota-fill { position: absolute; inset: 0 auto 0 0; border-radius: 5px; background: var(--teal); }
 .quota.behind .quota-fill { background: var(--amber); }
 .quota.met .quota-fill { background: var(--green); }
 .quota-pace { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--text); }
 .quota-label b { color: var(--text); font-variant-numeric: tabular-nums; }
+.quota-label, .quota-pace-label { white-space: nowrap; }
+.quota-pace-label { font-size: 12px; font-variant-numeric: tabular-nums; }
+.quota.behind .quota-pace-label { color: var(--amber); }
+.quota.met .quota-pace-label { color: var(--green); }
 
 /* Body: rail | map | panel */
 .body { flex: 1; min-height: 0; display: flex; gap: 10px; padding: 10px; }

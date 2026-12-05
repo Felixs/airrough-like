@@ -149,10 +149,18 @@ export function mountLiveDay(root: HTMLElement, handlers: LiveDayHandlers): Live
       meter.setAttribute('aria-valuemax', String(q.quota));
       meter.setAttribute('aria-valuenow', String(q.movements));
       meter.classList.toggle('met', q.met);
-      meter.classList.toggle('behind', !q.met && q.movements < q.pace);
+      meter.classList.toggle('behind', !q.met && q.ahead < 0);
+      const projection = q.projected === null ? '' : ` At this rate about ${q.projected} by 24:00.`;
       meter.title = q.met
         ? 'Daily Quota met'
-        : `${q.stillNeeded} more Movements needed by 24:00. The marker shows a steady pace (${q.pace} by now).`;
+        : `${q.stillNeeded} more Movements needed by 24:00. The marker is the pace: ${q.pace} by now, if the Quota's Movements come when the Schedule brings them.${projection}`;
+      $('#quota-pace-label').textContent = q.met
+        ? '✓ met'
+        : q.ahead < 0
+          ? `▼ ${-q.ahead} behind`
+          : q.ahead > 0
+            ? `▲ ${q.ahead} ahead`
+            : 'on pace';
       $('.quota-fill').style.width = `${Math.min(100, (q.movements / Math.max(1, q.quota)) * 100)}%`;
       $('.quota-pace').style.left = `${Math.min(100, (q.pace / Math.max(1, q.quota)) * 100)}%`;
       $('#movements').textContent = String(q.movements);
