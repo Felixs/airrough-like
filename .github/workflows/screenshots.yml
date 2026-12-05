@@ -24,6 +24,12 @@ jobs:
   screenshots:
     runs-on: ubuntu-latest
     steps:
+      # its commit would land on main without review, and (pushed with the workflow's token) without CI or a deploy
+      - name: Only on a branch, not main
+        if: github.ref == 'refs/heads/main'
+        run: |
+          echo "::error::Run Screenshots on a branch and merge it with a PR, not on main."
+          exit 1
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:

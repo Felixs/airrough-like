@@ -15,7 +15,9 @@
     "prepare": "git config core.hooksPath .githooks && git config blame.ignoreRevsFile .git-blame-ignore-revs || true"
   },
   "dependencies": {
-    "@babylonjs/core": ">=8.0.0 <10.0.0"
+    "@babylonjs/core": "^9.38.1",
+    "@fontsource/inter": "^5.3.0",
+    "@fontsource/jetbrains-mono": "^5.3.0"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",

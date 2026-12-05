@@ -27,9 +27,20 @@ if (!isMainThread) {
     const i = args.indexOf(`--${name}`);
     return i >= 0 ? args.splice(i, 2)[1] : fallback;
   };
-  const seeds = Number(opt('seeds', 30));
-  const firstSeed = Number(opt('first-seed', 1));
-  const workers = Number(opt('workers', Math.max(1, availableParallelism())));
+  /** A whole-number flag of at least 1; anything else stops the run before it starts. */
+  const count = (name, fallback) => {
+    const value = Number(opt(name, fallback));
+    if (!Number.isSafeInteger(value) || value < 1) {
+      console.error(`--${name} needs a whole number of at least 1`);
+      process.exit(2);
+    }
+    return value;
+  };
+  const seeds = count('seeds', 30);
+  const firstSeed = count('first-seed', 1);
+  // every core on CI; locally half of them, so the machine stays usable (e.g. a Raspberry Pi that serves other things)
+  const cores = Math.max(1, availableParallelism());
+  const workers = count('workers', process.env.CI ? cores : Math.max(1, Math.floor(cores / 2)));
   const out = resolve(root, opt('out', 'balance-report'));
 
   mkdirSync(build, { recursive: true });
@@ -62,7 +73,16 @@ if (!isMainThread) {
 
   const { EXPERIMENTS, tasksFor, summarize, markdown, html } = lab();
   const ids = !args.length || args.includes('all') ? EXPERIMENTS.map((e) => e.id) : args;
+  const unknown = ids.filter((id) => !EXPERIMENTS.some((e) => e.id === id));
+  if (unknown.length) {
+    console.error(`Unknown experiment: ${unknown.join(', ')} (known: ${EXPERIMENTS.map((e) => e.id).join(', ')})`);
+    process.exit(2);
+  }
   const tasks = ids.flatMap((id) => tasksFor(id, seeds, firstSeed));
+  if (!tasks.length) {
+    console.error('Nothing to play.');
+    process.exit(2);
+  }
   console.log(`Balance lab: ${ids.join(', ')} · ${seeds} seeds · ${tasks.length} Runs on ${workers} workers`);
 
   const results = [];
@@ -91,6 +111,12 @@ if (!isMainThread) {
       });
     }
   });
+
+  // a worker that failed lost the Run it was playing: win rates over fewer seeds would mislead, so no report
+  if (results.length !== tasks.length) {
+    console.error(`Only ${results.length} of ${tasks.length} Runs finished: no report written.`);
+    process.exit(1);
+  }
 
   mkdirSync(out, { recursive: true });
   const sections = ids.map((id) => {
