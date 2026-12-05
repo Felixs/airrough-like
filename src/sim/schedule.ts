@@ -6,7 +6,7 @@ import { AIRCRAFT_TYPES, runwayServes, sizeRank, type AircraftTypeId, type Purpo
 import { SIZE_CLASSES, type AirportLayout, type SizeClass } from './layout';
 import { createRandom, mixSeed, type Random } from './random';
 import type { ScheduledFlight } from './simulation';
-import { simulationEffects, trafficEffects, type TrafficEffects, type TwistRef } from './twists';
+import { powerOutage, trafficEffects, type TrafficEffects, type TwistRef } from './twists';
 import { makeCallsign } from './airlines';
 import { NO_CONTRACT_EFFECTS, type ContractEffects } from './contracts';
 import { reachableSpotsOf, usableRunwaysOf } from './taxi';
@@ -261,18 +261,20 @@ export function planDay(setup: DayPlanSetup): DayPlan {
 
   // Flights Contracts add on top of Demand (they don't count towards the Quota)
   let extraWanted = 0;
-  // evening extras (Night Mail) only come while a Runway is lit for them (and no Power outage turns the lights off);
-  // otherwise they would all divert at dusk
-  const litRunway =
-    !simulationEffects(setup.twist ?? [], setup.seed, 1).noLights &&
-    runways.some((r) => r.surface === 'lit' || r.surface === 'ils');
+  // evening extras (Night Mail) only come in sizes a lit Runway serves (and with no Power outage turning the lights
+  // off); otherwise they would all divert at dusk
+  const outage = powerOutage(setup.twist ?? []);
+  const litFor = (size: SizeClass) =>
+    !outage && runways.some((r) => (r.surface === 'lit' || r.surface === 'ils') && runwayServes(r, size));
   for (const extra of contracts.extras) {
     if (extra.weekday !== undefined && extra.weekday !== weekday) continue;
-    if (extra.window && extra.window[0] >= HOURS.dusk && !litRunway) continue;
+    const evening = !!extra.window && extra.window[0] >= HOURS.dusk;
+    if (evening && !SIZE_CLASSES.some(litFor)) continue;
     const n = Math.round(demandFor(week, weekday) * extra.share);
     extraWanted += n;
     for (let i = 0; i < n; i++) {
       const size = pickSize(contractRng, extra.mix ?? mix);
+      if (evening && !litFor(size)) continue;
       const purpose: Purpose = extra.purpose ?? (contractRng.next() < cargoShare ? 'cargo' : 'passenger');
       const minute = extra.window
         ? Math.floor(extra.window[0] + contractRng.next() * (extra.window[1] - extra.window[0]))

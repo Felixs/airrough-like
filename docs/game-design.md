@@ -31,7 +31,8 @@ Score into Air Miles for the meta-progression.
 - Operating hours (`simTuning.ts → HOURS`): no Movements before 06:00; from 20:00 (dusk) only Lit or ILS Runways
   work; no new arrivals after 22:00; anything still airborne at 24:00 is Diverted (Curfew). An aircraft still rolling
   out from its landing at 24:00 has touched down: it counts as a Movement (in the 23:00 hour) and stays overnight;
-  one that was about to go around or crash neither counts nor stays.
+  one that was about to go around is Diverted (Curfew), and one about to crash crashes (blocking no Runway); neither
+  counts as a Movement. A landing that counts is also counted as landed (the Day report, Large landings for the Score).
 - **Overnight aircraft in the morning** take a free fitting Stand they can reach; with none free they wait in a
   Holding Bay (already landed), and only with no Bay either do they arrive from the air when operations start. None of
   them pays its Arrival Fee a second time.
@@ -47,7 +48,8 @@ Score into Air Miles for the meta-progression.
 - The game is deterministic: one Run Seed (shown, copyable, replayable) drives every random roll through a seeded RNG.
   A seed is a whole number from 1 to 4,294,967,295 (the rolls use 32 bits); a larger one typed is refused. The seed
   field takes "42", "Seed 42" or a whole pasted bug-report line ("Seed 42 · Week 1 · …"); anything else ("1.5",
-  "12abc") is no seed, never some other one.
+  "12abc") is no seed, never some other one: New Run then stays on the Main Menu and says the field holds no seed
+  (only an empty field starts a random Run).
 
 ## The map
 
@@ -127,8 +129,9 @@ Score into Air Miles for the meta-progression.
   confirmed; Demolish refunds what building the same thing again would cost (so removing and rebuilding is free; with
   Cheaper Taxiways a Taxiway refunds its discounted price); Move keeps a structure and re-checks it at the new place.
   A Runway can't be demolished if it is the last one, and no change (demolishing or moving a Runway or one of its
-  connectors) may leave no Runway aircraft can use (with Taxiway connectors). A refund that brings the money back to
-  zero or more pays off the Debt at once.
+  connectors) may leave no Runway aircraft can use (with Taxiway connectors). In Debt nothing that costs money can be built
+  or upgraded, but demolishing (step by step too) and free changes (Move, a free Land Grant plot) still can; a refund
+  that brings the money back to zero or more pays off the Debt at once, also for the next change in the same visit.
   Changes are pending until confirmed. Leaving Build Mode (switching to Overview or pressing Start Day) with pending
   changes asks: build them (if they can't be built, the reason shows and the Player stays), discard them, or keep
   building.
@@ -329,7 +332,8 @@ of the Day can be watched again. Tuning: `analysis.ts → ANALYSIS`.
     one per overnight aircraft — falls short: red, first); flights that won't come for want of a long enough Runway,
     a Stand big enough at their building, or because the fitting Stands are booked up (each Stand takes about
     10 Small / 8 Medium / 6 Large arrivals a Day), per Purpose with the sizes; evening arrivals (after 20:00) that
-    divert without a fitting Lit or ILS Runway (fix: buy Lit). With none, a green line says nothing costs money.
+    divert without a fitting Lit or ILS Runway, naming why: a Power outage that Day (nothing to build), the Lit Runway
+    has no Taxiway connectors (join it), it is too short for them (lengthen it), or there is none (fix: buy Lit). With none, a green line says nothing costs money.
   - **Forecast** in sections: Quota (Daily Quota, most Movements possible), Traffic (Demand, flights coming and turned
     away, peak hour (— when no flight comes), a Passenger / Cargo × S / M / L table), Money (expected fees, Upkeep, net, money after).
   - **Run Calendar**, large: one button per Day with the Quota big, the Demand ("D 30"), marks for Boss Day ♛, Rush
@@ -367,8 +371,8 @@ A reward for winning a Week that also steers the rest of the Run (`contracts.ts 
   leaving out the Contracts just shown while at least three others are left. When a reroll could bring no Contract
   that isn't shown already (late in Endless), the Reroll button is off ("No other Contracts left to offer").
 - **The offer** is drawn from the Run Seed and the Week (the same Run always gets the same offer). It never repeats
-  a Contract already signed (Signing Bonus and Land Grant may come again), offers Night Mail only when a Runway is Lit
-  or ILS, holds at most one Trade-off Contract, and offers Trade-off and Growth Contracts only once their Unlockable
+  a Contract already signed (Signing Bonus and Land Grant may come again), offers Night Mail only when a Lit or ILS Runway
+  has Taxiway connectors, holds at most one Trade-off Contract, and offers Trade-off and Growth Contracts only once their Unlockable
   is owned.
 - **Strength:** a Contract keeps the tier of the Week it was won in: its bonus is ×1 after Week 1, ×1.25 after Week 2
   and ×1.5 after Week 3 and in Endless (e.g. Freight Partner's Cargo fees +20%, +25%, +30%). Traffic changes and
@@ -390,7 +394,7 @@ A reward for winning a Week that also steers the rest of the Run (`contracts.ts 
 | 🔁 Cargo Conversion | standard | 25% of Passenger flights come as Cargo; Cargo fees +10% | |
 | ✈ Wide-body Deal | standard | +10 points of Large aircraft in the mix; Large fees +25% | |
 | 🛩 Regional Shuttle | standard | +20 points of Small aircraft; Small Turnaround −20% | |
-| 🌙 Night Mail | standard (needs a Lit Runway) | extra Cargo flights (8% of Demand) arriving 20:00–21:45, only on Days a Lit or ILS Runway with Taxiway connectors works (none during a Power outage); Cargo arriving after 20:00 pays +100% | |
+| 🌙 Night Mail | standard (needs a Lit Runway) | extra Cargo flights (8% of Demand) arriving 20:00–21:45, only on Days a Lit or ILS Runway with Taxiway connectors works (none during a Power outage), and only in sizes such a Runway serves; Cargo arriving after 20:00 pays +100% | |
 | 🏖 Holiday Charter | standard | Rush Day: extra Passenger flights (22% of Demand), their fees +30% | |
 | 💰 Signing Bonus | standard | $40,000 once | |
 | 🗺 Land Grant | standard | the next Land Plot is free | |

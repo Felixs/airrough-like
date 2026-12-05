@@ -5,11 +5,21 @@
 import { contractEffects } from './contracts';
 import type { RunwaySurface, SizeClass, Structure } from './layout';
 import { airportSurface, createLayout } from './layout';
-import { dayPlan, hasBuilding, nightRunwayFor, upkeep, type DayReport, type RunState, type TowerModules } from './run';
+import {
+  dayPlan,
+  dayTwists,
+  hasBuilding,
+  nightRunwayFor,
+  upkeep,
+  type DayReport,
+  type RunState,
+  type TowerModules,
+} from './run';
 import { AIRCRAFT_TYPES, type Purpose } from './aircraft';
 import { HOURS } from './simulation';
 import { BOSS_DAY, RUSH_DAY, planDay } from './schedule';
-import { twistsFor, type Twist } from './twists';
+import { powerOutage, twistsFor, type Twist } from './twists';
+import { usableRunwaysOf } from './taxi';
 import { unlockableName, type UnlockableId } from './meta';
 
 /** Prices *(first guess)*. */
@@ -339,15 +349,36 @@ export function moneyWarnings(run: RunState): MoneyWarning[] {
     (s) => !s.overnight && s.arrivalMinute >= HOURS.dusk && !nightFor(AIRCRAFT_TYPES[s.type].size),
   );
   if (late.length) {
+    // why: the lights are out tonight, the Lit Runway can't be reached, it is too short for them, or there is none
+    const lit = (r: { surface: RunwaySurface }) => r.surface === 'lit' || r.surface === 'ils';
+    const why = powerOutage(dayTwists(run))
+      ? ({
+          title: 'a Power outage turns the Runway lights off',
+          fix: 'Nothing to build: the lights are back tomorrow.',
+          upgrade: null,
+        } as const)
+      : usableRunwaysOf(run.layout).some(lit)
+        ? ({
+            title: 'no Lit Runway fits them',
+            fix: 'Lengthen the Lit Runway, or light a longer one.',
+            upgrade: null,
+          } as const)
+        : run.layout.runways.some(lit)
+          ? ({
+              title: 'the Lit Runway has no Taxiway connectors',
+              fix: 'Join the Lit Runway to the Taxiways.',
+              upgrade: null,
+            } as const)
+          : ({ title: 'no Lit Runway after 20:00', fix: 'Buy the Lit Runway Surface.', upgrade: 'surface' } as const);
     out.push({
       severity: 'warn',
       kind: 'dark',
-      title: `${late.length} evening flights will divert: no Lit Runway after 20:00`,
+      title: `${late.length} evening flights will divert: ${why.title}`,
       detail:
         'Flights arriving after dusk can only land on a Lit or ILS Runway; without one they leave for another airport.',
       lost: Math.round(late.reduce((n, s) => n + AIRCRAFT_TYPES[s.type].fee * run.modifiers.feeFactor * 2, 0)),
-      fix: 'Buy the Lit Runway Surface.',
-      upgrade: 'surface',
+      fix: why.fix,
+      upgrade: why.upgrade,
     });
   }
   return out.sort((a, b) => Number(b.severity === 'critical') - Number(a.severity === 'critical') || b.lost - a.lost);

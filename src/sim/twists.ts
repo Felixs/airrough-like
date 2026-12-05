@@ -162,6 +162,11 @@ const NO_SIM_EFFECT: SimulationEffects = {
   noLights: false,
 };
 
+/** Whether the Day's Twists include a Power outage (Lit and ILS Runway lights off after dusk); needs no seed. */
+export function powerOutage(input: TwistInput): boolean {
+  return asList(input).some((t) => t.family === 'infrastructure' && t.severity >= 4);
+}
+
 /** Simulation inputs for one or several Twists (combined). The Weather Station (level 1–5) softens Weather. */
 export function simulationEffects(
   input: TwistInput,
