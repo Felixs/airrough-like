@@ -40,7 +40,8 @@ Score into Air Miles for the meta-progression.
   overnight and leaves the next morning.
 - When the game's tab is hidden the browser stops drawing, so the Day pauses; the Options switch "Keep the Day running
   while the game's tab is hidden" runs it on in the background instead; a Day that ends there is booked (saved, Air
-  Miles paid) at once, and its report waits for the Player.
+  Miles paid) at once, and its report waits for the Player. Browsers wake a hidden tab's timers as rarely as once a
+  minute; each wake-up catches up on up to two minutes of real time.
 - The Day ends early once nothing more can happen (last departure gone, the rest parked overnight).
 - The game is deterministic: one Run Seed (shown, copyable, replayable) drives every random roll through a seeded RNG.
   A seed is a whole number from 1 to 4,294,967,295 (the rolls use 32 bits); a larger one typed is refused.

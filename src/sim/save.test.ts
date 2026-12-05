@@ -27,7 +27,7 @@ describe('Saving a Run', () => {
 
   it('discards an incompatible or broken save with a message', () => {
     const store = memoryStore();
-    store.set('aab.run', JSON.stringify({ version: SAVE_VERSION + 1, data: {} }));
+    store.set('aab.run', JSON.stringify({ version: SAVE_VERSION - 1, data: {} })); // an older game's save
     const old = loadRun(store);
     expect(old.kind).toBe('discarded');
     expect(store.get('aab.run')).toBe(null);
@@ -142,5 +142,64 @@ describe('Retired Unlockables', () => {
     const meta = loadMeta(store);
     expect(meta.airMiles).toBe(10 + 1_500 + 400 + 300); // Remote Stands too: every Stand may stand away now
     expect(meta.unlocks).toEqual(['adminOffice']);
+  });
+});
+
+describe('Saves after the second review', () => {
+  const put = (store: KeyValueStore, key: string, version: number, data: unknown) =>
+    store.set(key, JSON.stringify({ version, data }));
+
+  it('discard a Run with a broken structure, an unknown aircraft or an unknown Contract', () => {
+    const run = startRun(1);
+    const broken = [
+      { ...run, layout: { ...run.layout, structures: [...run.layout.structures, null] } },
+      { ...run, overnight: [{ id: 'X', type: 'Concorde', arrivalMinute: 0, overnight: true }] },
+      { ...run, contracts: [{ id: 'retiredContract', tier: 1 }] },
+      { ...run, airportName: 42 },
+    ];
+    for (const data of broken) {
+      const store = memoryStore();
+      put(store, 'aab.run', SAVE_VERSION, data);
+      expect(loadRun(store).kind).toBe('discarded');
+    }
+  });
+
+  it('fill in modifiers and totals an older Run does not have yet', () => {
+    const store = memoryStore();
+    const run = startRun(1);
+    const { blockageFactor: _b, ...modifiers } = run.modifiers;
+    const { largeLandings: _l, ...stats } = run.stats;
+    put(store, 'aab.run', SAVE_VERSION, { ...run, modifiers, stats });
+    const loaded = loadRun(store);
+    expect(loaded.kind).toBe('run');
+    if (loaded.kind !== 'run') return;
+    expect(loaded.run.modifiers.blockageFactor).toBe(1);
+    expect(loaded.run.stats.largeLandings).toBe(0);
+  });
+
+  it('keep a save from a newer version of the game, and never overwrite it', async () => {
+    const { META_VERSION, loadMeta, saveMeta } = await import('./save');
+    const { emptyMeta } = await import('./meta');
+    const store = memoryStore();
+    put(store, 'aab.run', SAVE_VERSION + 1, { future: true });
+    expect(loadRun(store).kind).toBe('discarded');
+    expect(store.get('aab.run')).not.toBeNull();
+    expect(saveRun(store, startRun(1))).toBe(false);
+    put(store, 'aab.meta', META_VERSION + 1, { airMiles: 999 });
+    expect(saveMeta(store, emptyMeta())).toBe(false);
+    expect(JSON.parse(store.get('aab.meta')!).data.airMiles).toBe(999);
+    expect(loadMeta(store)).toEqual(emptyMeta());
+  });
+
+  it('keep Boost levels whole and within their range', async () => {
+    const { META_VERSION, loadMeta } = await import('./save');
+    const store = memoryStore();
+    put(store, 'aab.meta', META_VERSION, {
+      airMiles: 0,
+      boosts: { higherFees: -3, lowerUpkeep: 2.7, startingMoney: 999, lowerCrashFines: 1e9 },
+    });
+    const meta = loadMeta(store);
+    expect(meta.boosts).toEqual({ lowerUpkeep: 2, startingMoney: 3 });
+    expect(meta.airMiles).toBe(500 * (1 + 2 + 3 + 4 + 5)); // the retired Boost refunds at most its top level
   });
 });

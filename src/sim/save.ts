@@ -2,9 +2,11 @@
  * Local saves: the Run (saved at the start of each Plan Mode) and, separately, meta-progression.
  * Saves are versioned JSON; anything incompatible or broken is discarded, and storage errors never throw.
  */
+import { AIRCRAFT_TYPES } from './aircraft';
+import { CONTRACTS } from './contracts';
 import { createLayout } from './layout';
 import type { RunState } from './run';
-import { BOOST_COST_PER_LEVEL, emptyMeta, type MetaState } from './meta';
+import { BOOST_COST_PER_LEVEL, BOOSTS, emptyMeta, type MetaState } from './meta';
 
 export const SAVE_VERSION = 4; // 4: square Land Plots and the new starting airport
 /** Meta-progression has its own version so Run format changes don't wipe Air Miles. */
@@ -41,8 +43,24 @@ export function browserStore(): KeyValueStore {
 
 export type LoadResult<T> = { kind: 'none' } | { kind: 'discarded'; reason: string } | ({ kind: 'run' } & { run: T });
 
-/** Writes a versioned JSON value; returns false when storage fails. */
+/** The version of what is stored under `key` (null: nothing, or unreadable). */
+function storedVersion(store: KeyValueStore, key: string): number | null {
+  try {
+    const text = store.get(key);
+    const v = text === null ? null : (JSON.parse(text) as { version?: unknown }).version;
+    return typeof v === 'number' ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Writes a versioned JSON value; returns false when storage fails. A save from a newer version of the game (another
+ * tab already updated, or this one rolled back) is never overwritten.
+ */
 export function writeSave(store: KeyValueStore, key: string, data: unknown, version = SAVE_VERSION): boolean {
+  const stored = storedVersion(store, key);
+  if (stored !== null && stored > version) return false;
   try {
     store.set(key, JSON.stringify({ version, data }));
     return true;
@@ -74,6 +92,12 @@ export function readSave(
   };
   try {
     const parsed = JSON.parse(text) as { version?: unknown; data?: unknown; run?: unknown };
+    // a newer game's save stays where it is, for that game (this one just can't read it)
+    if (typeof parsed.version === 'number' && parsed.version > version)
+      return {
+        kind: 'discarded',
+        reason: 'The saved game is from a newer version of the game; reload the page to play it.',
+      };
     if (parsed.version !== version)
       return discard(`The saved game is from another version (${String(parsed.version)}) and was discarded.`);
     return { kind: 'ok', data: parsed.data };
@@ -89,14 +113,71 @@ export function saveRun(store: KeyValueStore, run: RunState): boolean {
 export function loadRun(store: KeyValueStore): LoadResult<RunState> {
   const r = readSave(store, KEYS.run);
   if (r.kind !== 'ok') return r;
-  const raw = r.data as RunState | undefined;
-  if (!isRunLike(raw)) {
+  const damaged = (): LoadResult<RunState> => {
     clearRun(store);
     return { kind: 'discarded', reason: 'The saved game was damaged and was discarded.' };
+  };
+  const raw = r.data as RunState | undefined;
+  if (!isRunLike(raw)) return damaged();
+  try {
+    // Rebuild the layout so its Runway/Stand lists point at the same structure objects again.
+    const layout = createLayout(raw.layout.width, raw.layout.height, raw.layout.structures);
+    return {
+      kind: 'run',
+      run: { ...raw, layout, modifiers: withModifiers(raw.modifiers), stats: withStats(raw.stats) },
+    };
+  } catch {
+    return damaged();
   }
-  // Rebuild the layout so its Runway/Stand lists point at the same structure objects again.
-  const layout = createLayout(raw.layout.width, raw.layout.height, raw.layout.structures);
-  return { kind: 'run', run: { ...raw, layout } };
+}
+
+const STRUCTURE_KINDS = new Set([
+  'runway',
+  'taxiway',
+  'terminal',
+  'cargoHub',
+  'stand',
+  'holdingBay',
+  'atcTower',
+  'supportBuilding',
+]);
+const isStructure = (s: unknown) =>
+  isObject(s) && STRUCTURE_KINDS.has(s.kind as string) && ['x', 'y', 'w', 'h'].every((k) => isNumber(s[k]));
+const knownContracts = (list: unknown) =>
+  list === undefined ||
+  list === null ||
+  (Array.isArray(list) && list.every((c) => isObject(c) && CONTRACTS.some((d) => d.id === c.id) && isNumber(c.tier)));
+
+/** Modifiers from an older save: a factor it doesn't have yet is neutral. */
+function withModifiers(m: RunState['modifiers']): RunState['modifiers'] {
+  const n = (v: unknown, fallback: number) => (isNumber(v) ? v : fallback);
+  return {
+    ...m,
+    feeFactor: n(m.feeFactor, 1),
+    upkeepFactor: n(m.upkeepFactor, 1),
+    fuelBonusMinutes: n(m.fuelBonusMinutes, 0),
+    cooldownFactor: n(m.cooldownFactor, 1),
+    turnaroundFactor: n(m.turnaroundFactor, 1),
+    taxiwayCostFactor: n(m.taxiwayCostFactor, 1),
+    landCostFactor: n(m.landCostFactor, 1),
+    blockageFactor: n(m.blockageFactor, 1),
+  };
+}
+
+/** Run totals from an older save: a count it doesn't have yet starts at 0. */
+function withStats(st: RunState['stats']): RunState['stats'] {
+  const n = (v: unknown) => (isNumber(v) ? v : 0);
+  return {
+    ...st,
+    daysSurvived: n(st.daysSurvived),
+    movements: n(st.movements),
+    fees: n(st.fees),
+    spending: n(st.spending),
+    crashes: n(st.crashes),
+    diversions: n(st.diversions),
+    largeLandings: n(st.largeLandings),
+    ...(st.bonusScore === undefined ? {} : { bonusScore: n(st.bonusScore) }),
+  };
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -110,6 +191,12 @@ function isRunLike(raw: unknown): raw is RunState {
     isNumber(layout.width) &&
     isNumber(layout.height) &&
     Array.isArray(layout.structures) &&
+    layout.structures.every(isStructure) &&
+    Array.isArray(raw.overnight) &&
+    raw.overnight.every((f) => isObject(f) && (f.type as string) in AIRCRAFT_TYPES) &&
+    knownContracts(raw.contracts) &&
+    knownContracts(raw.contractOffer) &&
+    (raw.airportName === undefined || typeof raw.airportName === 'string') &&
     ['seed', 'dayIndex', 'week', 'weekday', 'money', 'fireRescueLevel'].every((k) => isNumber(raw[k])) &&
     ['ownedPlots', 'history', 'overnight'].every((k) => Array.isArray(raw[k])) &&
     isObject(raw.stats) &&
@@ -144,10 +231,26 @@ export function loadMeta(store: KeyValueStore): MetaState {
   return refundRetiredBoosts({
     airMiles: isNumber(d.airMiles) ? d.airMiles : 0,
     unlocks: Array.isArray(d.unlocks) ? (d.unlocks.filter((u) => typeof u === 'string') as MetaState['unlocks']) : [],
-    boosts: numbers(d.boosts) as MetaState['boosts'],
+    boosts: boostLevels(d.boosts),
     lifetime,
     credited: numbers(d.credited),
   });
+}
+
+/**
+ * Saved Boost levels as whole numbers from 0 to the Boost's top level (a retired one up to its old top, 5), so an
+ * edited save can't make a factor negative or a refund run on forever.
+ */
+function boostLevels(v: unknown): MetaState['boosts'] {
+  if (!isObject(v)) return {};
+  const out: Record<string, number> = {};
+  for (const [id, level] of Object.entries(v)) {
+    if (!isNumber(level)) continue;
+    const max = BOOSTS.find((b) => b.id === id)?.maxLevel ?? (RETIRED_BOOSTS.includes(id) ? 5 : 0);
+    const clamped = Math.min(max, Math.max(0, Math.floor(level)));
+    if (clamped > 0) out[id] = clamped;
+  }
+  return out as MetaState['boosts'];
 }
 
 /** Boosts the game no longer has (Lower Crash Fines went with the fines): their Air Miles come back. */
