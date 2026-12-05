@@ -69,6 +69,8 @@ import { claimsKey, keyCommand, type KeyCommand } from './app/keys';
 import { ReplayPlayer } from './app/replayPlayer';
 import { buy, payRun, type ProgressChange } from './app/progress';
 import { bookDay } from './app/endOfDay';
+import { loadSeenTips, momentTip, saveSeenTips, TipQueue, TIPS, type TipId } from './app/tips';
+import { mountTipCard } from './ui/tips';
 
 // `?seed=123` makes every New Run use that seed (used for README screenshots and bug reports); read like a typed seed.
 const fixedSeed = parseSeed(new URLSearchParams(location.search).get('seed'));
@@ -112,6 +114,33 @@ async function start(): Promise<void> {
   const input = (apply: DayInput) => {
     sim = recordInput(recording, sim, apply);
   };
+
+  // ---- first-time Tips (app/tips.ts): each shows once, ever, and never pauses the Day
+  const tips = new TipQueue(loadSeenTips(store));
+  const showNextTip = () => {
+    if (!tips.next()) return;
+    tipCard.show(TIPS[tips.current!]);
+    saveSeenTips(store, tips.seenIds);
+  };
+  const tipCard = mountTipCard(
+    () => {
+      tips.dismiss();
+      tipCard.show(null);
+      showNextTip();
+    },
+    () => applyOptions({ ...options, tips: false }),
+  );
+  const tip = (id: TipId) => {
+    if (options.tips === false) return;
+    tips.trigger(id);
+    showNextTip();
+  };
+  /** How many of the Day's Highlight moments have been looked at for Tips. */
+  let tipMoments = 0;
+  // the Build tab of Plan Mode
+  document.addEventListener('click', (e) => {
+    if ((e.target as HTMLElement).closest('[data-tab="build"]')) tip('build');
+  });
 
   /** Shows the Run's layout (rebuilt only when it changed), framed to the whole airport. */
   const mountAirfield = () => {
@@ -180,6 +209,7 @@ async function start(): Promise<void> {
     replayable = false;
     recording = createRecording(sim);
     director.reset();
+    tipMoments = 0;
     topBar.setSpeed(options.defaultSpeed);
     quota = dayPlan(run).quota;
     ended = false;
@@ -189,6 +219,7 @@ async function start(): Promise<void> {
       dayName(run.week, run.weekday) + (run.endless ? ' · Endless' : '') + twists.map((t) => ` · ${t.name}`).join('');
     dayLabel.title = [...twists.map((t) => `${t.name}: ${t.description}`), runInfo(run, BUILD)].join('\n');
     mountAirfield();
+    tip('liveDay');
   };
   const openPlan = () => {
     saveRun(store, run);
@@ -200,6 +231,7 @@ async function start(): Promise<void> {
         saveRun(store, run);
         openPlan(); // after a reroll: the new offer
       });
+      tip('contract');
       return;
     }
     dayLabel.textContent = dayName(run.week, run.weekday);
@@ -225,6 +257,7 @@ async function start(): Promise<void> {
       },
       onStartDay: beginDay,
     });
+    tip('plan');
   };
   /**
    * Pays the Run's Air Miles (again is harmless: a Run only ever tops up). Reads the saved progress first, so what
@@ -331,6 +364,10 @@ async function start(): Promise<void> {
     autoSlow.checked = options.autoSlow;
     calmLights = reduceMotion(options);
     applyMusic();
+    if (options.tips === false) {
+      tips.dismiss();
+      tipCard.show(null);
+    }
     if (!ended) {
       const pause = options.eventPopups;
       input((s) => ({ ...s, pauseOnEvents: pause }));
@@ -443,6 +480,7 @@ async function start(): Promise<void> {
     try {
       director.endDay();
       showDayReport(appEl, run, next, startReplay);
+      tip('report');
     } catch (e) {
       // without its report the game would stand still: say what broke and go on
       reportError((e as Error).message);
@@ -533,6 +571,8 @@ async function start(): Promise<void> {
     lastBackground = performance.now();
     play(Math.min(ms, 100));
     director.step(performance.now(), tally.moments, { running: !ended, speed, enabled: options.highlights !== false });
+    if (!ended) for (const m of tally.moments.slice(tipMoments)) tip(momentTip(m.kind));
+    tipMoments = tally.moments.length;
     replays.step(recording, Math.min(ms, 100));
     const replay = replays.current;
     view.aircraft.calm = calmLights;
