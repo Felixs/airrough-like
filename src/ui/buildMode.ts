@@ -559,7 +559,8 @@ export async function mountBuildMode(
     selectTool(tool === 'demolish' ? 'demolish' : null);
   };
 
-  const toTile = (e: PointerEvent): Tile => view.tileAt(e.offsetX, e.offsetY) ?? { x: 0, y: 0 };
+  /** The tile under the pointer; null off the map (nothing is built or demolished there). */
+  const toTile = (e: PointerEvent): Tile | null => view.tileAt(e.offsetX, e.offsetY);
   const canvas = view.canvas;
   // left button (or one finger) builds; right / middle button, Shift-drag or two fingers move the map; the wheel or a pinch zooms
   const pointers = new Map<number, { x: number; y: number }>();
@@ -589,6 +590,7 @@ export async function mountBuildMode(
       return;
     }
     const t = toTile(e);
+    if (!t) return;
     if (tool === 'taxiway') {
       dragFrom = t;
       update(t);
@@ -622,7 +624,8 @@ export async function mountBuildMode(
       drawGhost();
       return;
     }
-    if (tool) update(toTile(e));
+    const t = toTile(e);
+    if (tool && t) update(t);
   });
   const finish = (e: PointerEvent) => {
     pointers.delete(e.pointerId);

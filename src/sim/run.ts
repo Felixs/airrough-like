@@ -32,6 +32,7 @@ import {
   acknowledgeAlert,
   type DiversionReason,
   carryOver,
+  settleLandings,
   createSimulation,
   daySettled,
   finishDay,
@@ -86,6 +87,7 @@ export interface DayReport {
   readonly landed: { readonly passenger: number; readonly cargo: number };
   readonly diversionsByReason: Readonly<Record<DiversionReason, number>>;
   /** Hour with the most Movements. */
+  /** -1 on a Day without Movements. */
   readonly busiestHour: number;
   /** The part of the fees Airline Contracts added. */
   readonly contractFees?: number;
@@ -251,7 +253,7 @@ export function upkeep(run: RunState): number {
     run.layout.structures.reduce((n, s) => n + structureUpkeep(s), 0) +
     taxiwayTiles(run) * UPKEEP.taxiwayPerTile +
     modules * UPKEEP.towerModuleLevel +
-    run.fireRescueLevel * UPKEEP.fireRescueLevel;
+    fireRescueLevel(run) * UPKEEP.fireRescueLevel;
   return Math.round(total * (run.modifiers?.upkeepFactor ?? 1));
 }
 
@@ -275,6 +277,9 @@ export function setBonusTwist(run: RunState, on: boolean): RunState {
 }
 
 /** Whether a Support Building of this kind is placed. */
+/** Fire & Rescue levels work (and cost Upkeep) only while the Station stands; demolished, they wait for a new one. */
+export const fireRescueLevel = (run: RunState) => (hasBuilding(run, 'fireRescueStation') ? run.fireRescueLevel : 0);
+
 export const hasBuilding = (run: RunState, role: SupportRole) =>
   run.layout.structures.some((s) => s.kind === 'supportBuilding' && s.role === role);
 
@@ -375,7 +380,7 @@ export function startLiveDay(run: RunState): Simulation {
     radarLevel: run.towerModules.radar,
     controllerTrainingLevel: run.towerModules.controllerTraining,
     groundRadarLevel: run.towerModules.groundRadar,
-    fireRescueLevel: run.fireRescueLevel,
+    fireRescueLevel: fireRescueLevel(run),
     pauseOnEvents: true,
     askOnLowFuel: true,
     feeFactor: run.modifiers.feeFactor,
@@ -388,7 +393,8 @@ export function startLiveDay(run: RunState): Simulation {
 }
 
 /** At 24:00: pay Upkeep, check the Daily Quota and move to the next Day (or end the Run). */
-export function endDay(run: RunState, sim: Simulation, analysis?: DayAnalysis): RunState {
+export function endDay(run: RunState, played: Simulation, analysis?: DayAnalysis): RunState {
+  const sim = settleLandings(played);
   const quota = dayPlan(run).quota;
   const quotaMet = sim.movements >= quota;
   const endOfWeek = run.weekday === 6;
@@ -437,7 +443,7 @@ export function endDay(run: RunState, sim: Simulation, analysis?: DayAnalysis): 
     net: sim.fees - cost - penalties,
     landed,
     diversionsByReason,
-    busiestHour: sim.movementsByHour.indexOf(Math.max(...sim.movementsByHour)),
+    busiestHour: sim.movements ? sim.movementsByHour.indexOf(Math.max(...sim.movementsByHour)) : -1,
     highlights,
     ...(sim.contractFees ? { contractFees: sim.contractFees } : {}),
     ...(analysis ? { analysis } : {}),
@@ -501,26 +507,37 @@ export function contractRerollPrice(run: RunState): number | null {
   return run.contractOffer ? rerollPrice(offerWeek(run), run.contractRerolls ?? 0) : null;
 }
 
+/** The offer a reroll would bring (no offer open: none). */
+function rerolledOffer(run: RunState): ContractRef[] | null {
+  if (!run.contractOffer) return null;
+  return offerContracts({
+    seed: run.seed,
+    week: offerWeek(run),
+    reroll: (run.contractRerolls ?? 0) + 1,
+    exclude: run.contractOffer,
+    signed: run.contracts ?? [],
+    unlocks: run.modifiers.unlocks,
+    hasLitRunway: run.layout.runways.some((r) => r.surface === 'lit' || r.surface === 'ils'),
+  });
+}
+
+/** Whether a reroll would bring any Contract not on the offer now (late in Endless few may be left). */
+export function canRerollContracts(run: RunState): boolean {
+  const next = rerolledOffer(run);
+  return !!next && next.some((c) => !run.contractOffer!.some((o) => o.id === c.id));
+}
+
 /** Pays for three new Contracts in place of the offer (none of the ones shown, while there are enough others). */
 export function rerollContracts(run: RunState): RunState {
   const price = contractRerollPrice(run);
   if (price === null) throw new Error('No Contract offer to reroll');
   if (run.money < price) throw new Error('Not enough money to reroll');
-  const rerolls = (run.contractRerolls ?? 0) + 1;
-  const offer = offerContracts({
-    seed: run.seed,
-    week: offerWeek(run),
-    reroll: rerolls,
-    exclude: run.contractOffer ?? [],
-    signed: run.contracts ?? [],
-    unlocks: run.modifiers.unlocks,
-    hasLitRunway: run.layout.runways.some((r) => r.surface === 'lit' || r.surface === 'ils'),
-  });
+  if (!canRerollContracts(run)) throw new Error('No other Contracts left to offer');
   return {
     ...run,
     money: run.money - price,
-    contractOffer: offer,
-    contractRerolls: rerolls,
+    contractOffer: rerolledOffer(run),
+    contractRerolls: (run.contractRerolls ?? 0) + 1,
     stats: { ...run.stats, spending: run.stats.spending + price },
   };
 }

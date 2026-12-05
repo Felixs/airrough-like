@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createLayout } from './layout';
 import { startingAirport } from './layout';
 import { airMiles, dayPlan, endDay, playDay, runScore, startLiveDay, startRun, upkeep, type RunState } from './run';
 import { acknowledgeAlert, stepSimulation } from './simulation';
@@ -10,7 +11,14 @@ describe('Upkeep', () => {
     // + 219 Taxiway tiles × 2; Tower Modules at level 1 are free
     expect(upkeep(run)).toBe(1_562);
     const upgraded: RunState = { ...run, towerModules: { ...run.towerModules, radar: 3 }, fireRescueLevel: 2 };
-    expect(upkeep(upgraded)).toBe(1_562 + 2 * 150 + 2 * 150);
+    // Fire & Rescue levels only count while the Station stands
+    expect(upkeep(upgraded)).toBe(1_562 + 2 * 150);
+    const station = { kind: 'supportBuilding', role: 'fireRescueStation', x: 2, y: 14, w: 3, h: 2 } as const;
+    const withStation = {
+      ...upgraded,
+      layout: createLayout(run.layout.width, run.layout.height, [...run.layout.structures, station]),
+    };
+    expect(upkeep(withStation)).toBe(1_562 + 2 * 150 + 200 + 2 * 150);
   });
 });
 
