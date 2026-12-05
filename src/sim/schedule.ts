@@ -2,14 +2,15 @@
  * Demand, Traffic Mix, Schedule and Daily Quota for one Day, plus the Forecast summary.
  * Numbers are first guesses from the Run loop prototype (docs/prototypes/run-loop.md).
  */
-import { AIRCRAFT_TYPES, RUNWAY_FITS, sizeRank, type AircraftTypeId, type Purpose } from './aircraft';
+import { AIRCRAFT_TYPES, runwayServes, sizeRank, type AircraftTypeId, type Purpose } from './aircraft';
 import { SIZE_CLASSES, type AirportLayout, type SizeClass } from './layout';
 import { createRandom, mixSeed, type Random } from './random';
 import type { ScheduledFlight } from './simulation';
 import { trafficEffects, type TrafficEffects, type TwistRef } from './twists';
 import { makeCallsign } from './airlines';
 import { NO_CONTRACT_EFFECTS, type ContractEffects } from './contracts';
-import { reachableSpotsOf } from './taxi';
+import { reachableSpotsOf, usableRunwaysOf } from './taxi';
+import { HOURS } from './simTuning';
 
 /** Mon..Sun; Saturday is the Rush Day, Sunday the Boss Day. */
 export const DAY_FACTORS = [1, 1.05, 1.1, 1.15, 1.2, 2.0, 1.6] as const;
@@ -170,7 +171,9 @@ export function planDay(setup: DayPlanSetup): DayPlan {
   // Contract rolls use their own stream, so the rest of the Schedule stays as it would be without them
   const contractRng = createRandom(mixSeed(setup.seed, week, weekday, 0xc047));
 
-  const longestRunway = Math.max(0, ...layout.runways.map((r) => RUNWAY_FITS[r.length]));
+  // only Runways aircraft can use (with Taxiway connectors), and a Grass strip only for Small aircraft
+  const runways = usableRunwaysOf(layout);
+  const runwayFor = (size: SizeClass) => runways.some((r) => runwayServes(r, size));
   // only Stands aircraft can reach count: one planned ahead of its Taxiway brings no flights yet
   const reachable = reachableSpotsOf(layout);
   const fittingStands = (size: SizeClass, purpose: Purpose) =>
@@ -184,11 +187,7 @@ export function planDay(setup: DayPlanSetup): DayPlan {
   const capacity = (size: SizeClass, purpose: Purpose) =>
     fittingStands(size, purpose).length * SCHEDULE_RULES.arrivalsPerStand[size];
   const reasonAgainst = (size: SizeClass, purpose: Purpose): TurnAwayReason | null =>
-    sizeRank(size) > longestRunway
-      ? 'noFittingRunway'
-      : fittingStands(size, purpose).length === 0
-        ? 'noFittingStand'
-        : null;
+    !runwayFor(size) ? 'noFittingRunway' : fittingStands(size, purpose).length === 0 ? 'noFittingStand' : null;
 
   const turnedAway: Record<TurnAwayReason, number> = { noFittingRunway: 0, noFittingStand: 0, standCapacity: 0 };
   const detail = new Map<string, { reason: TurnAwayReason; size: SizeClass; purpose: Purpose; count: number }>();
@@ -261,8 +260,11 @@ export function planDay(setup: DayPlanSetup): DayPlan {
 
   // Flights Contracts add on top of Demand (they don't count towards the Quota)
   let extraWanted = 0;
+  // evening extras (Night Mail) only come while a Runway is lit for them; otherwise they would all divert at dusk
+  const litRunway = runways.some((r) => r.surface === 'lit' || r.surface === 'ils');
   for (const extra of contracts.extras) {
     if (extra.weekday !== undefined && extra.weekday !== weekday) continue;
+    if (extra.window && extra.window[0] >= HOURS.dusk && !litRunway) continue;
     const n = Math.round(demandFor(week, weekday) * extra.share);
     extraWanted += n;
     for (let i = 0; i < n; i++) {

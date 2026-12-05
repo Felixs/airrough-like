@@ -25,7 +25,7 @@ export function daySections(run: RunState): string {
   >;
   return `
       <h3 class="day-title">${dayName(r.week, r.weekday)} <span class="${r.quotaMet ? 'ok' : 'bad'}">${r.quotaMet ? '✓ Quota met' : '✗ Quota missed'}</span></h3>
-      <p class="lead">${r.movements} of ${r.quota} Movements${r.movements > r.quota ? ` (+${r.movements - r.quota} spare)` : ''} · busiest hour ${String(r.busiestHour).padStart(2, '0')}:00</p>
+      <p class="lead">${r.movements} of ${r.quota} Movements${r.movements > r.quota ? ` (+${r.movements - r.quota} spare)` : ''}${r.busiestHour >= 0 ? ` · busiest hour ${String(r.busiestHour).padStart(2, '0')}:00` : ''}</p>
       <div class="report-cols">
         <section><h3>Money</h3><dl>
           <dt>Fees</dt><dd class="ok">${signed(r.fees)}</dd>

@@ -30,7 +30,7 @@ import { structureUpkeep, UPKEEP, type LandPlot, type RunState } from './run';
 import { AIRCRAFT_TYPES, sizeRank } from './aircraft';
 import { unlockableName, type UnlockableId } from './meta';
 import { standDistanceFactor } from './simulation';
-import type { Tile } from './taxi';
+import { usableRunwaysOf, type Tile } from './taxi';
 
 /** Prices *(first guess)*. */
 export const BUILD_COSTS = {
@@ -624,7 +624,12 @@ export function checkChange(session: BuildSession, change: Change): PlacementChe
       // 100% back: what building it again costs
       cost = -Math.round(priceOf(after, s) * BUILD_COSTS.refundShare);
       upkeepCost = s.kind === 'taxiway' ? -newTaxiwayTiles(after, s) * UPKEEP.taxiwayPerTile : -structureUpkeep(s);
-      if (s.kind === 'runway') items.push({ label: 'Not the last Runway', ok: after.runways.length > 0 });
+      if (s.kind === 'runway') {
+        items.push({ label: 'Not the last Runway', ok: after.runways.length > 0 });
+        // a Runway without Taxiway connectors can't be used: keep at least one that can
+        if (after.runways.length > 0 && usableRunwaysOf(layout).length > 0)
+          items.push({ label: 'Leaves a Runway aircraft can use', ok: usableRunwaysOf(after).length > 0 });
+      }
       if (s.kind === 'atcTower') items.push({ label: 'Not the ATC Tower', ok: false });
       if (s.kind === 'terminal' || s.kind === 'cargoHub') {
         // Stands attached to it would be left standing alone: move or demolish them first

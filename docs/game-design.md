@@ -29,7 +29,11 @@ Score into Air Miles for the meta-progression.
 - Highlights (option, on by default): at 2× and faster a Highlight slows the Day to 1 game minute per real second for
   2.6 real seconds (see Bottlenecks, Highlights and Replays).
 - Operating hours (`simTuning.ts → HOURS`): no Movements before 06:00; from 20:00 (dusk) only Lit or ILS Runways
-  work; no new arrivals after 22:00; anything still airborne at 24:00 is Diverted (Curfew).
+  work; no new arrivals after 22:00; anything still airborne at 24:00 is Diverted (Curfew). An aircraft still rolling
+  out from its landing at 24:00 has touched down: it counts as a Movement (in the 23:00 hour) and stays overnight.
+- **Overnight aircraft in the morning** take a free fitting Stand they can reach; with none free they wait in a
+  Holding Bay (already landed), and only with no Bay either do they arrive from the air when operations start. None of
+  them pays its Arrival Fee a second time.
 - **Night departures:** after dusk a departure only leaves its Stand for a fitting Lit or ILS Runway. One already
   taxiing to, or holding short of, a Runway that can't be used at night goes to a reachable fitting Lit/ILS Runway
   instead; if there is none it turns round to a free fitting Stand (else a Holding Bay), stays
@@ -108,12 +112,16 @@ Score into Air Miles for the meta-progression.
   placements are allowed and only flagged in amber in the checks and the ghost ("Not joined to a Taxiway or Runway
   yet", "No Taxiway in front yet: unused until one runs past it", "Stands alone"). Until it is connected a piece does
   nothing: aircraft only use Stands and Holding Bays they can reach from a Runway and leave by, and the Schedule only
-  counts reachable Stands (`taxi.ts → reachableSpotsOf`), so a Stand planned ahead brings no flights yet. When a build
+  counts reachable Stands (`taxi.ts → reachableSpotsOf`), so a Stand planned ahead brings no flights yet. Likewise it
+  only counts Runways with Taxiway connectors, and a Grass strip only for Small aircraft. An aircraft only ever taxis to
+  a Stand, Bay or hold point it can reach from where it stands; where the Taxiways are split into parts that don't
+  join, it waits (on its Stand, holding short, or by its exit after a Mayday) rather than take one it can't reach. When a build
   is confirmed, every Stand or Holding Bay with no Taxiway at its open side turns to open onto one if a Taxiway now
   runs past another side with the same footprint (a square Medium spot any way; Small and Large ones the opposite
   way) (`build.ts → faceSpots`).
 - Build Mode: placements are checked (owned land, no overlap, crossing no Runway, Runway end zones) and priced before they are
   confirmed; Demolish refunds what building the same thing again would cost (so removing and rebuilding is free); Move keeps a structure and re-checks it at the new place.
+  A Runway can't be demolished if it is the last one, or the last one aircraft can use (with Taxiway connectors).
   Changes are pending until confirmed. Leaving Build Mode (switching to Overview or pressing Start Day) with pending
   changes asks: build them (if they can't be built, the reason shows and the Player stays), discard them, or keep
   building.
@@ -218,10 +226,12 @@ Score into Air Miles for the meta-progression.
   Incident, the Taxiway round the stopped aircraft) for a time set by the aircraft's Size Class (`simTuning.ts →
   SAFETY.blockMinutes`, Small / Medium / Large): Taxiway Incident 10 / 15 / 20 min, Runway Incident 15 / 20 / 30,
   Crash 45 / 60 / 90; each one varies ±30%, picked from the event itself (seed, flight, time) so it draws nothing
-  from the Day's random rolls. Fire & Rescue levels cut blockages to as little as 20%. The alert says until when the
+  from the Day's random rolls. Fire & Rescue levels cut blockages to as little as 20%. They work, and cost Upkeep, only
+  while a Fire & Rescue Station stands; demolishing it keeps the levels bought for a new one. The alert says until when the
   Runway or Taxiway is closed. (Tried against flat 20 / 60 min and a harsher table on 20 unbuilt Runs: the table by
   size played the same as flat times; the harsher one lost a Run on Day 1.)
-- From Radar 3/4 the game pauses before an imminent Crash and a second roll can save the aircraft. The game can also
+- From Radar 3/4 the game pauses before an imminent Crash and a second roll can save the aircraft: a saved landing goes
+  around, a saved takeoff is rejected, and a saved Mayday landing (no fuel to go around) gets down safely. The game can also
   pause on Incidents, Crashes and Diversions (option, off by default: Highlights show them without stopping the Day).
 
 ## Emergency Actions
@@ -346,7 +356,8 @@ A reward for winning a Week that also steers the rest of the Run (`contracts.ts 
   after Week 1; 7,500 to start after Week 2, 12,500 after Week 3 and on up through Endless (the bonuses grow with the
   Week too). The count starts again with every new offer. It needs the money (no Debt). The new offer is drawn from
   the Run Seed, the Week and the reroll's number (the same Run always rerolls to the same offers), by the same rules,
-  leaving out the Contracts just shown while at least three others are left.
+  leaving out the Contracts just shown while at least three others are left. When a reroll could bring no Contract
+  that isn't shown already (late in Endless), the Reroll button is off ("No other Contracts left to offer").
 - **The offer** is drawn from the Run Seed and the Week (the same Run always gets the same offer). It never repeats
   a Contract already signed (Signing Bonus and Land Grant may come again), offers Night Mail only when a Runway is Lit
   or ILS, holds at most one Trade-off Contract, and offers Trade-off and Growth Contracts only once their Unlockable
@@ -371,7 +382,7 @@ A reward for winning a Week that also steers the rest of the Run (`contracts.ts 
 | 🔁 Cargo Conversion | standard | 25% of Passenger flights come as Cargo; Cargo fees +10% | |
 | ✈ Wide-body Deal | standard | +10 points of Large aircraft in the mix; Large fees +25% | |
 | 🛩 Regional Shuttle | standard | +20 points of Small aircraft; Small Turnaround −20% | |
-| 🌙 Night Mail | standard (needs a Lit Runway) | extra Cargo flights (8% of Demand) arriving 20:00–21:45; Cargo arriving after 20:00 pays +100% | |
+| 🌙 Night Mail | standard (needs a Lit Runway) | extra Cargo flights (8% of Demand) arriving 20:00–21:45, only on Days a Lit or ILS Runway is built; Cargo arriving after 20:00 pays +100% | |
 | 🏖 Holiday Charter | standard | Rush Day: extra Passenger flights (22% of Demand), their fees +30% | |
 | 💰 Signing Bonus | standard | $40,000 once | |
 | 🗺 Land Grant | standard | the next Land Plot is free | |
@@ -569,7 +580,7 @@ A reward for winning a Week that also steers the rest of the Run (`contracts.ts 
   chart and Bottlenecks stay, without Watch buttons).
   Under both tabs the next Day
   with its Twists and the button to plan it. Details lists money (fees, the part Airline Contracts added, Upkeep, net), traffic (landed by Purpose,
-  diversions by reason, parked overnight, busiest hour), every Crash and Incident with its time, and the Run Seed. The
+  diversions by reason, parked overnight, busiest hour — left out on a Day without Movements), every Crash and Incident with its time, and the Run Seed. The
   Score Screen's Summary shows Score, Air Miles earned and Days survived (and, after a loss, how many Movements the last
   Day was short); its Details hold the Run totals and the last Day's details.
 
