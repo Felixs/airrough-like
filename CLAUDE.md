@@ -11,6 +11,9 @@
 `package-lock.json` pins every version, so all builds (local, CI, Pages, Screenshots, Balance lab, Docker) get the same
 Babylon. Install with `npm ci`. Adding or upgrading a dependency (`npm install <pkg>`) updates the lockfile; commit
 both files together.
+Dependabot (`.github/dependabot.yml`) proposes updates; the Dependabot merge workflow merges minor, patch and Docker
+digest updates once CI passes on them. Major versions, and new Docker image tags (Node stays on its LTS line, nginx on
+stable), wait for review.
 
 ## Formatting and lint
 

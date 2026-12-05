@@ -1,0 +1,59 @@
+name: Dependabot merge
+
+# Merges a Dependabot PR once CI has passed on it, if it only brings minor or patch versions (npm packages, Actions)
+# or a new digest for the same Docker image tag. Major versions (and a new image tag, e.g. node 22 → 25) wait for a
+# person: the tests don't cover the 3D view, and a new runtime line needs a look. Merges made with the workflow's token
+# start no workflows, so it then runs CI on main by hand, which deploys Pages.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+jobs:
+  merge:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.actor.login == 'dependabot[bot]' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    concurrency:
+      group: dependabot-merge
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Merge if only minor, patch or digest updates
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          pr="$(gh pr list --head "$BRANCH" --state open --json number,author -q '.[] | select(.author.login | test("dependabot")) | .number')"
+          [ -n "$pr" ] || { echo "No open Dependabot PR for $BRANCH."; exit 0; }
+          git fetch -q origin "$SHA"
+          # what Dependabot says it updated (the commit message lists every dependency and, for npm and Actions, its
+          # update type)
+          meta="$(git log -1 --format=%B "$SHA")"
+          types="$(grep -o 'update-type: version-update:semver-[a-z]*' <<< "$meta" | sort -u || true)"
+          if grep -q 'semver-major' <<< "$types"; then
+            echo "PR #$pr has a major version update: left for review."; exit 0
+          fi
+          if [[ "$BRANCH" == dependabot/docker/* ]]; then
+            # same image tags before and after (only the digests after @ may change)
+            tags() { git show "$1:Dockerfile" | grep -E '^FROM' | sed 's/@.*//'; }
+            if [ "$(tags origin/main)" != "$(tags "$SHA")" ]; then
+              echo "PR #$pr changes a Docker image tag: left for review."; exit 0
+            fi
+          elif [ -z "$types" ]; then
+            echo "PR #$pr says no update type: left for review."; exit 0
+          fi
+          # only the commit CI passed on (a newer push waits for its own CI)
+          gh pr merge "$pr" --squash --match-head-commit "$SHA"
+          gh workflow run ci.yml --ref main
