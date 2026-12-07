@@ -150,6 +150,45 @@ steeper for the scripted players too).
 - The lab's builder had to change with the game: it now keeps its Runway loop outside the deeper end zones, and only
   places Stands and Holding Bays aircraft can reach.
 
+## Quota Pledge (7 Dec 2026: exploration, not in the game; `pledge` and `pledge-rate`, 10 seeds)
+
+The idea: before a weekday the Player sets the Day's Quota themselves, from 50% to 100% of every Movement the Day's
+Demand wants (the normal Quota is 75%). Each pledged Movement above the normal Quota pays Money at 24:00 ($250 to
+start); each one below costs $250. Missing the pledge loses the Run; the Boss Day keeps its fixed Quota; Stretch goals
+stay where they are. (`src/sim/pledge.ts` on the `quota-pledge` branch.)
+
+How the scripted players pledge: never; always the lowest; `trend` = k × the most Movements the Schedule allows today
+× the worst share of that they reached on the last 3 Days (what a Player could judge from recent Days); `real Day` =
+k × the Movements the Day will really bring (the sim is deterministic, so this is the safe upper bound).
+
+| Player | Pledge | Win rate | Median Days | Main loss cause | Pledge Money / Run |
+|---|---|---|---|---|---|
+| planner | never | 40% (17–69%) | 27 | holding (4) | 0 |
+| planner | lowest | 40% | 27 | holding (5) | −175k |
+| planner | 85% of the trend | 40% | 27 | holding (4) | +94k |
+| planner | 95% of the trend | **10%** | 15 | **pledge (8)** | +85k |
+| planner | the trend | **0%** | 5 | **pledge (10)** | +28k |
+| planner | 95% of the real Day | 40% | 27 | holding (4) | +193k |
+| planner | the real Day | 40% | 27 | holding (4) | +241k |
+| reactive | never | 0% | 19 | holding (10) | 0 |
+| reactive | 85% of the trend | 0% | 19 | holding (6) | +31k |
+| reactive | 95% of the trend | 0% | 12 | pledge (10) | +39k |
+
+Money per pledged Movement (planner): the real Day at $250 / $1,000 / $3,000 earns 241k / 1.1M / 3.3M over a Run and
+wins 40% / 30% / 40%; 85% of the trend earns 94k / 411k / 1.4M and wins 40% every time.
+
+- **Extra Money doesn't buy wins (for this player).** Even 3.3M more changes nothing: the planner still loses on the
+  Week 4 Boss Day ("holding"), and spends only ~170k of it (1.46M → 1.63M). Its losses are Runway throughput on Boss
+  Days, which its build logic doesn't turn Money into. A human might use the Money better (a third Runway earlier).
+- **The cliff is narrow.** Pledging 85% of what recent Days suggest is safe; 95% loses 8 of 10 Runs (mostly on a
+  Saturday, the busier Day before the Boss Day), 100% loses every Run in Week 1. A Day's result varies a lot more than
+  its forecast shows, so a Player pledging by feel will lose Runs to it.
+- **Pledging lower is useless for survival:** the Runs are lost on Boss Days, where the Quota is fixed. It only costs
+  Money (−175k).
+- So as tuned, the Pledge is a pure gamble: it adds a way to lose without making the late game easier. To make it worth
+  it, the Player needs a trustworthy forecast to pledge against, and the reward has to buy something that matters
+  (Boss-Day capacity, or Score/Air Miles).
+
 ## Next steps
 
 1. Decide how adding Stands should work on a first Run: cheaper Taxiways, Remote Stands always available (and the
