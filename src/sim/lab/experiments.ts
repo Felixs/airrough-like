@@ -182,17 +182,15 @@ export const EXPERIMENTS: readonly Experiment[] = [
   {
     id: 'pledge-rate',
     title: 'Quota Pledge: how much each pledged Movement pays',
-    question: 'With a careful pledge (95% of the trend), how does the Money per pledged Movement move the win rate?',
+    question:
+      'Does more Money per pledged Movement lift the win rate, for a perfect pledge (the real Day) and a safe one (85% of the trend)?',
     players: ['planner'],
     variants: [
       CURRENT,
-      ...[100, 250, 500, 1000].map(
-        (n): Variant => ({
-          label: `$${n} per Movement`,
-          pledge: 'trend-0.95',
-          overrides: { 'PLEDGE.bonusPerMovement': n },
-        }),
-      ),
+      ...[250, 1000, 3000].flatMap((n): Variant[] => [
+        { label: `real Day, $${n}`, pledge: 'oracle-1', overrides: { 'PLEDGE.bonusPerMovement': n } },
+        { label: `85% of the trend, $${n}`, pledge: 'trend-0.85', overrides: { 'PLEDGE.bonusPerMovement': n } },
+      ]),
     ],
   },
   {
