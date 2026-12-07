@@ -36,23 +36,6 @@ export const TARGETS = {
 
 const CURRENT: Variant = { label: 'current' };
 
-/** Over-pledging: how often a pledging habit misses, with a missed pledge losing the Run or costing $500 a Movement. */
-function pledgeRisk(id: string, policies: readonly PledgePolicy[], withCurrent = false): Experiment {
-  return {
-      id: `pledge-risk-${id}`,
-      title: `Quota Pledge: pledging too high (${id})`,
-      question: 'How often does each pledging habit miss, and what does a missed pledge cost when it loses the Run or only costs Money?',
-      players: ['planner', 'reactive'],
-      variants: [
-        ...(withCurrent ? [CURRENT] : []),
-        ...policies.flatMap((pledge): Variant[] => [
-          { label: `${pledge}, miss loses`, pledge },
-          { label: `${pledge}, miss costs $500/Movement`, pledge, overrides: { 'PLEDGE.loseOnMiss': 0 } },
-        ]),
-      ],
-  };
-}
-
 export const EXPERIMENTS: readonly Experiment[] = [
   {
     id: 'baseline',
@@ -182,91 +165,23 @@ export const EXPERIMENTS: readonly Experiment[] = [
   },
   {
     id: 'pledge',
-    title: 'Quota Pledge: setting the Quota yourself',
+    title: 'Quota Pledge: how players pledge',
     question:
-      'How do the win rates move when players pledge a Quota of their own on weekdays (Money per Movement above the normal Quota, a charge below it)?',
+      'With the Quota Pledge (Boss Relief 0.25 per pledged Movement, at most 15%; a miss costs $500 a Movement and the Week’s Relief), how do careful, bold and over-pledging players do?',
     players: ['planner', 'reactive'],
     variants: [
-      CURRENT,
-      { label: 'lowest pledge', pledge: 'low' },
-      { label: 'pledge 85% of the trend', pledge: 'trend-0.85' },
-      { label: 'pledge 95% of the trend', pledge: 'trend-0.95' },
-      { label: 'pledge the trend', pledge: 'trend-1' },
-      { label: 'pledge 95% of the real Day', pledge: 'oracle-0.95' },
-      { label: 'pledge the real Day (upper bound)', pledge: 'oracle-1' },
+      { label: 'never pledge' },
+      { label: '90% of recent Days', pledge: 'trend-0.9' },
+      { label: 'recent Days', pledge: 'trend-1' },
+      { label: '110% of recent Days', pledge: 'trend-1.1' },
+      { label: 'exactly the real Day (upper bound)', pledge: 'oracle-1' },
+      {
+        label: '90% of recent Days, Relief 0.5 ≤25%',
+        pledge: 'trend-0.9',
+        overrides: { 'PLEDGE.bossReliefPerMovement': 0.5, 'PLEDGE.bossReliefMaxShare': 0.25 },
+      },
     ],
   },
-  // split so that each one fits a 2-hour lab run (forecasts play every weekday 3 more times)
-  pledgeRisk('trend', ['trend-0.95', 'trend-1', 'trend-1.1'], true),
-  pledgeRisk('forecast', ['forecast-0.95']),
-  pledgeRisk('forecast1', ['forecast-1']),
-  pledgeRisk('forecastlow', ['forecastlow-1']),
-  ...(
-    [
-      ['oracle', 'oracle-1', ['planner', 'reactive']],
-      ['forecastlow', 'forecastlow-1', ['planner']],
-      ['forecastlow-reactive', 'forecastlow-1', ['reactive']],
-    ] as const
-  ).map(
-    ([id, policy, players]): Experiment => ({
-      id: `pledge-reward-${id}`,
-      title: `Quota Pledge rewards (pledging ${policy})`,
-      question: 'Which reward for a met pledge changes a Run: Money, Score (Air Miles) or Boss Relief?',
-      players,
-      variants: [
-        { label: 'Money $250', pledge: policy },
-        {
-          label: 'Score 250 (no Money)',
-          pledge: policy,
-          overrides: { 'PLEDGE.bonusPerMovement': 0, 'PLEDGE.scorePerMovement': 250 },
-        },
-        {
-          label: 'Boss Relief 0.25 / Movement, ≤15% (no Money)',
-          pledge: policy,
-          overrides: { 'PLEDGE.bonusPerMovement': 0, 'PLEDGE.bossReliefPerMovement': 0.25 },
-        },
-        {
-          label: 'Boss Relief 0.5 / Movement, ≤25% (no Money)',
-          pledge: policy,
-          overrides: {
-            'PLEDGE.bonusPerMovement': 0,
-            'PLEDGE.bossReliefPerMovement': 0.5,
-            'PLEDGE.bossReliefMaxShare': 0.25,
-          },
-        },
-        {
-          label: 'all three: $250, Score 250, Relief 0.25 ≤15%',
-          pledge: policy,
-          overrides: { 'PLEDGE.scorePerMovement': 250, 'PLEDGE.bossReliefPerMovement': 0.25 },
-        },
-      ],
-    }),
-  ),
-  // the proposed rule set: no pledging below the normal Quota, Boss Relief as the reward, a missed pledge costs Money
-  // and the Week's Boss Relief so far, and the Run goes on
-  ...([0, 500, 1000] as const).map(
-    (penalty): Experiment => ({
-      id: `pledge-rules-${penalty}`,
-      title: `Quota Pledge rule set: Boss Relief 0.25 (≤15%), a miss wipes it and costs $${penalty} a Movement`,
-      question: 'Does the proposed rule set land the planner in its target, and does over-pledging cost more than it earns?',
-      players: ['planner', 'reactive'],
-      variants: (['normal', 'trend-0.9', 'trend-1', 'trend-1.1', 'oracle-1'] as const).map(
-        (pledge): Variant => ({
-          label: pledge === 'normal' ? 'never pledge' : `pledge ${pledge}`,
-          pledge,
-          overrides: {
-            'PLEDGE.allowBelow': 0,
-            'PLEDGE.bonusPerMovement': 0,
-            'PLEDGE.bossReliefPerMovement': 0.25,
-            'PLEDGE.bossReliefMaxShare': 0.15,
-            'PLEDGE.loseOnMiss': 0,
-            'PLEDGE.missWipesRelief': 1,
-            'PLEDGE.penaltyPerMovement': penalty,
-          },
-        }),
-      ),
-    }),
-  ),
   {
     id: 'contracts',
     title: 'Airline Contracts',

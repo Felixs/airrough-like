@@ -18,6 +18,7 @@ import {
   runScore,
   rerollContracts,
   setBonusTwist,
+  setPledge,
   signContract,
   skipContracts,
   startLiveDay,
@@ -232,8 +233,9 @@ async function start(): Promise<void> {
     tipMoments = 0;
     topBar.setSpeed(options.defaultSpeed);
     const plan = dayPlan(run);
-    quota = plan.quota;
-    stretch = stretchGoals(plan.quota, plan.demand, run.week);
+    // a Quota Pledge is the Day's Quota to beat (stretch goals stay measured from the normal Quota)
+    quota = run.pledge ?? plan.quota;
+    stretch = stretchGoals(plan.quota, plan.demand, run.week).filter((g) => g.movements > quota);
     ended = false;
     const twists = dayTwists(run);
     airportLabel.textContent = run.airportName ?? '';
@@ -278,6 +280,11 @@ async function start(): Promise<void> {
         },
         onBonusTwist(on) {
           run = setBonusTwist(run, on);
+          saveRun(store, run);
+          return run;
+        },
+        onPledge(pledge) {
+          run = setPledge(run, pledge);
           saveRun(store, run);
           return run;
         },

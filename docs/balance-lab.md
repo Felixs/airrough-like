@@ -232,6 +232,29 @@ of 19).
   and ~5% on a bad one (an Incident). Shown in Plan Mode it would make pledging nearly risk-free. A forecast for the
   Player needs to be rougher (e.g. a range from recent Days), or the pledge stops being a decision.
 
+### Third round: the rule set (7 Dec 2026, now in the game; 10 seeds)
+
+No pledging below the normal Quota; a met pledge earns Boss Relief 0.25 per pledged Movement (at most 15% off the Boss
+Quota), no Money; a missed one (normal Quota met) wipes the Week's Relief and costs Money per Movement short, and the Run
+goes on. "Recent Days" is the `trend` habit: what the last 3 Days reached of their possible Movements.
+
+| Planner pledges… | $0 per Movement short | $500 (chosen) | $1,000 | missed per Run |
+|---|---|---|---|---|
+| never | 40% | 40% | 40% | 0 |
+| 90% of recent Days | **60%** | **60%** | **60%** | 0.1 |
+| recent Days | 40% | 50% (−20k) | 50% (−39k) | 3.3 |
+| 110% of recent Days | 40% | 40% (−43k) | 40% (−118k) | 8.6 |
+| exactly the real Day | 60% | 60% | 60% | 0 |
+
+The reactive player stays at 0% with any habit (median Day 19; pledging the real Day: Day 20).
+
+- **A careful pledge pays, a greedy one doesn't:** 90% of recent Days misses almost never and lifts the planner from 40%
+  to 60%, inside its 50–70% target; pledging all of it or more misses every few Days, loses the Relief again and ends up
+  where never pledging does, a bit poorer. Over-pledging costs the reward, not the Run.
+- **The Money penalty doesn't change who wins** (Money isn't what the planner lacks); $500 per Movement short makes a
+  miss sting without ruining a Run.
+- `pledge` in the lab plays these habits with the game's rule set, plus Relief 0.5 capped at 25% for comparison.
+
 ## Next steps
 
 1. Decide how adding Stands should work on a first Run: cheaper Taxiways, Remote Stands always available (and the

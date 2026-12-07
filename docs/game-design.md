@@ -356,6 +356,21 @@ of the Day can be watched again. Tuning: `analysis.ts → ANALYSIS`.
   (Costing each extra copy 25% more was dropped as confusing; a typical Week-2 expansion of two Medium Stands, a
   second Medium Runway and a Large Stand costs about 148k instead of 188k.)
 - Daily Quota: 75% of the Day's Demand in Movements, 90% on the Sunday Boss Day.
+- **Quota Pledge** (`pledge.ts → PLEDGE`): in Plan Mode, before a weekday (not the Boss Day), the Player may raise the
+  next Day's Quota with a slider, from the normal Quota up to every Movement the Day's Demand wants (two per flight);
+  never below the normal Quota. The pledged number is then the Day's Quota in the Live Day's Quota bar.
+  - Met: each pledged Movement above the normal Quota earns 0.25 Movement of **Boss Relief**, taken off that Week's
+    Boss Quota (rounded down), at most 15% of it. Relief is kept through the Week and spent on the Sunday.
+  - Missed, but the normal Quota met: the Run goes on; it costs $500 per Movement short of the pledge and wipes the
+    Boss Relief earned so far that Week. Below the normal Quota the Run is lost as always.
+  - The slider's card says what the pledge earns if met and costs if missed, and gives a rough hint from recent Days:
+    the lowest and highest share of their possible Movements the last 3 Days reached, applied to the next Day's most
+    Movements possible ("Recent Days suggest about 62–68"); none before the first Day. On the Boss Day the card shows the
+    Relief earned instead, and the Quota everywhere (Forecast, Calendar's current Day, Live Day) is the relieved one.
+  - The Day report's Quota line reads "✓ Pledge met" (with the Relief earned) or, amber, "⚠ Pledge missed" (with the
+    Money and Relief lost). Stretch goals stay measured from the normal Quota.
+  - The pledge is cleared when the Day ends. Money and Score rewards, pledging below the normal Quota and losing the Run
+    on a missed pledge were tried in the balance lab and left out (`docs/balance-lab.md`).
 - **Quota bar** (Live Day top bar; `liveView.ts → quotaProgress`): Movements so far against the Quota, with a marker
   for the **pace**: the Movements the Quota needs by now if they come when the Schedule brings them. Each scheduled
   arrival is expected at its time and its departure a typical Turnaround + 15 minutes later (an aircraft parked

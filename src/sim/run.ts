@@ -305,8 +305,7 @@ export function canTakeBonusTwist(run: RunState): boolean {
 /** The next Day's Quota Pledge range (the Boss Day's is fixed). */
 export function pledgeRangeOf(run: RunState): PledgeRange {
   const plan = dayPlan(run);
-  const boss = run.weekday === BOSS_DAY;
-  return pledgeRange(boss ? relievedBossQuota(plan.quota, run.bossRelief ?? 0) : plan.quota, plan.demand, boss);
+  return pledgeRange(plan.quota, plan.demand, run.weekday === BOSS_DAY);
 }
 
 /** Sets the next Day's Quota Pledge (kept inside its range; null: the normal Quota). */
@@ -329,7 +328,7 @@ export const hasBuilding = (run: RunState, role: SupportRole) =>
   run.layout.structures.some((s) => s.kind === 'supportBuilding' && s.role === role);
 
 export function dayPlan(run: RunState): DayPlan {
-  return planDay({
+  const plan = planDay({
     layout: run.layout,
     week: run.week,
     weekday: run.weekday,
@@ -338,6 +337,22 @@ export function dayPlan(run: RunState): DayPlan {
     twist: dayTwists(run),
     contracts: contractEffects(run.contracts),
   });
+  // Boss Relief from this Week's met pledges lowers the Boss Quota
+  if (run.weekday !== BOSS_DAY || !run.bossRelief) return plan;
+  const quota = relievedBossQuota(plan.quota, run.bossRelief);
+  return { ...plan, quota, forecast: { ...plan.forecast, quota } };
+}
+
+/**
+ * What recent Days suggest the current Day can bring, for pledging: the lowest and highest share of its possible
+ * Movements each of the last 3 Days reached, applied to today's. Null before the first Day.
+ */
+export function pledgeHint(run: RunState): { low: number; high: number } | null {
+  const recent = run.history.slice(-3).filter((d) => d.flights);
+  if (!recent.length) return null;
+  const shares = recent.map((d) => Math.min(1, d.movements / (2 * d.flights!)));
+  const max = dayPlan(run).forecast.maxMovements;
+  return { low: Math.floor(max * Math.min(...shares)), high: Math.floor(max * Math.max(...shares)) };
 }
 
 /** Today's flights with the signed Contracts' fee and Turnaround bonuses. */
