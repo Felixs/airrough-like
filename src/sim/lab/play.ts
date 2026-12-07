@@ -7,6 +7,8 @@ import {
   dayTwists,
   endDay,
   estimateDay,
+  pledgeRangeOf,
+  setPledge,
   signContract,
   skipContracts,
   startLiveDay,
@@ -35,10 +37,14 @@ export interface DayResult {
   readonly crashes: number;
   readonly incidents: number;
   readonly twists: readonly string[];
+  /** The normal Daily Quota (the Quota above is the pledged one when a Pledge was set). */
+  readonly normalQuota: number;
+  /** Money the Quota Pledge paid (or cost, negative). */
+  readonly pledgeMoney: number;
 }
 
 /** What cost the Day its Quota, judged from the last Day of a lost Run. */
-export type LossCause = 'capacity' | 'darkness' | 'holding' | 'curfew' | 'crashes' | 'throughput';
+export type LossCause = 'pledge' | 'capacity' | 'darkness' | 'holding' | 'curfew' | 'crashes' | 'throughput';
 
 export interface RunResult {
   readonly player: string;
@@ -100,6 +106,34 @@ export function playLiveDay(run: RunState): RunState {
   return endDay(run, sim);
 }
 
+/**
+ * How a scripted player sets the Quota Pledge before a weekday (the Boss Day's Quota is fixed):
+ * - `normal`: never pledges (the normal Quota);
+ * - `low`: the lowest pledge every weekday (pays the charge, for a Quota that's easy to meet);
+ * - `trend-<k>`: k × what it expects: the most Movements the Schedule allows today × the worst share of that it
+ *   managed on the last 3 Days (a Player judging from recent Days);
+ * - `oracle-<k>`: k × the Movements the Day will really bring (the sim is deterministic and the pledge doesn't change
+ *   how the Day plays): the upper bound of what pledging can earn without losing.
+ */
+export type PledgePolicy = 'normal' | 'low' | `trend-${number}` | `oracle-${number}`;
+
+export function choosePledge(run: RunState, policy: PledgePolicy, past: readonly DayResult[]): RunState {
+  const range = pledgeRangeOf(run);
+  if (!range.open || policy === 'normal') return setPledge(run, null);
+  if (policy === 'low') return setPledge(run, range.min);
+  const [kind, k] = policy.split('-') as ['trend' | 'oracle', string];
+  const share = Number(k);
+  if (kind === 'oracle') {
+    const movements = playLiveDay(run).history.at(-1)!.movements;
+    return setPledge(run, Math.floor(movements * share));
+  }
+  const recent = past.slice(-3).filter((d) => d.maxMovements > 0);
+  if (!recent.length) return setPledge(run, null);
+  const managed = Math.min(...recent.map((d) => d.movements / d.maxMovements));
+  const max = dayPlan(run).forecast.maxMovements;
+  return setPledge(run, Math.max(range.normal, Math.floor(max * managed * share)));
+}
+
 /** Meta-progression to start a Run with: none, everything, or a chosen set (one Unlockable or Boost to price it). */
 export type MetaSpec =
   | 'none'
@@ -123,6 +157,8 @@ export function metaFor(kind: MetaSpec): MetaState {
 }
 
 export function lossCause(d: DayResult): LossCause {
+  // the normal Quota was met: only the pledge lost the Run
+  if (d.movements >= d.normalQuota && d.movements < d.quota) return 'pledge';
   if (d.maxMovements < d.quota) return 'capacity';
   const lost: Array<[LossCause, number]> = [
     ['darkness', (d.diversions.dark ?? 0) * 2],
@@ -138,7 +174,13 @@ export function lossCause(d: DayResult): LossCause {
 export function playRun(
   player: Player,
   seed: number,
-  opts: { overrides?: Overrides; meta?: MetaSpec; variant?: string; contracts?: ContractPolicy } = {},
+  opts: {
+    overrides?: Overrides;
+    meta?: MetaSpec;
+    variant?: string;
+    contracts?: ContractPolicy;
+    pledge?: PledgePolicy;
+  } = {},
 ): RunResult {
   return withTuning(opts.overrides ?? {}, () => {
     let run: RunState = startRun(seed, metaFor(opts.meta ?? 'none'));
@@ -148,6 +190,7 @@ export function playRun(
     while (run.status === 'planning' && days.length < maxDays) {
       if (run.contractOffer) run = answerOffer(run, opts.contracts ?? 'best');
       run = player.plan(run, purchases);
+      run = choosePledge(run, opts.pledge ?? 'normal', days);
       const forecast = dayPlan(run).forecast;
       const twists = dayTwists(run).map((t) => t.name);
       run = playLiveDay(run);
@@ -166,6 +209,8 @@ export function playRun(
         crashes: r.crashes,
         incidents: r.highlights.filter((h) => h.kind !== 'crash').length,
         twists,
+        normalQuota: r.pledge?.normal ?? r.quota,
+        pledgeMoney: r.pledge?.money ?? 0,
       });
     }
     const won = run.status === 'won';

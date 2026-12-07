@@ -33,5 +33,6 @@ export function runTask(task: Task): RunResult {
     meta: v.meta ?? 'none',
     variant: v.label,
     contracts: v.contracts ?? 'best',
+    pledge: v.pledge ?? 'normal',
   });
 }

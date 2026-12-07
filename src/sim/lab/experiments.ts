@@ -3,7 +3,7 @@
  * same seeds; a variant is a set of tuning overrides (see tuning.ts) and the meta-progression to start with.
  */
 import { BOOSTS, UNLOCKABLES } from '../meta';
-import type { ContractPolicy, MetaSpec } from './play';
+import type { ContractPolicy, MetaSpec, PledgePolicy } from './play';
 import type { Overrides } from './tuning';
 
 export interface Variant {
@@ -13,6 +13,8 @@ export interface Variant {
   readonly meta?: MetaSpec;
   /** How Airline Contract offers are answered (default: the best fit). */
   readonly contracts?: ContractPolicy;
+  /** How the Quota Pledge is set before each weekday (default: never; the normal Quota). */
+  readonly pledge?: PledgePolicy;
 }
 
 export interface Experiment {
@@ -159,6 +161,38 @@ export const EXPERIMENTS: readonly Experiment[] = [
       { label: '+15 flights/Week', overrides: { 'SCHEDULE_RULES.flightsPerWeek': 15 } },
       CURRENT,
       { label: '+25 flights/Week', overrides: { 'SCHEDULE_RULES.flightsPerWeek': 25 } },
+    ],
+  },
+  {
+    id: 'pledge',
+    title: 'Quota Pledge: setting the Quota yourself',
+    question:
+      'How do the win rates move when players pledge a Quota of their own on weekdays (Money per Movement above the normal Quota, a charge below it)?',
+    players: ['planner', 'reactive'],
+    variants: [
+      CURRENT,
+      { label: 'lowest pledge', pledge: 'low' },
+      { label: 'pledge 85% of the trend', pledge: 'trend-0.85' },
+      { label: 'pledge 95% of the trend', pledge: 'trend-0.95' },
+      { label: 'pledge the trend', pledge: 'trend-1' },
+      { label: 'pledge 95% of the real Day', pledge: 'oracle-0.95' },
+      { label: 'pledge the real Day (upper bound)', pledge: 'oracle-1' },
+    ],
+  },
+  {
+    id: 'pledge-rate',
+    title: 'Quota Pledge: how much each pledged Movement pays',
+    question: 'With a careful pledge (95% of the trend), how does the Money per pledged Movement move the win rate?',
+    players: ['planner'],
+    variants: [
+      CURRENT,
+      ...[100, 250, 500, 1000].map(
+        (n): Variant => ({
+          label: `$${n} per Movement`,
+          pledge: 'trend-0.95',
+          overrides: { 'PLEDGE.bonusPerMovement': n },
+        }),
+      ),
     ],
   },
   {

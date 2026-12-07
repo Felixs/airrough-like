@@ -12,7 +12,7 @@ import {
 } from './layout';
 import { mixSeed } from './random';
 import { usableRunwaysOf } from './taxi';
-import { WEEKDAY_NAMES, planDay, type DayPlan } from './schedule';
+import { BOSS_DAY, WEEKDAY_NAMES, planDay, type DayPlan } from './schedule';
 import { FAMILIES, describeTwist, powerOutage, simulationEffects, twistsFor, type Twist } from './twists';
 import { createRandom } from './random';
 import { emptyMeta, modifiersFrom, type MetaState, type RunModifiers } from './meta';
@@ -45,6 +45,7 @@ import {
 import type { DayAnalysis } from './analysis';
 import { briefOf, type BottleneckBrief } from './fixCheck';
 import { stretchGoals, stretchReached, type StretchTier } from './stretch';
+import { clampPledge, pledgeMoney, pledgeRange, type PledgeRange } from './pledge';
 
 export interface LandPlot {
   readonly px: number;
@@ -107,6 +108,8 @@ export interface DayReport {
   readonly flights?: number;
   /** The highest stretch goal reached, and the Score all the reached ones paid (absent: none reached). */
   readonly stretch?: { readonly tier: StretchTier; readonly score: number };
+  /** A Quota Pledge other than the normal Quota: the normal one, and the Money it paid (or cost, negative). */
+  readonly pledge?: { readonly normal: number; readonly money: number };
 }
 
 export interface DayHighlight {
@@ -168,6 +171,8 @@ export interface RunState {
   readonly freePlots?: number;
   /** The date ("YYYY-MM-DD", UTC) of the Daily Challenge this Run plays; unset for other Runs. */
   readonly daily?: string;
+  /** The Quota Pledge for the next Day (unset or null: the normal Daily Quota); cleared when the Day ends. */
+  readonly pledge?: number | null;
 }
 
 /** Daily Upkeep *(first guess)*. */
@@ -287,6 +292,20 @@ export function canTakeBonusTwist(run: RunState): boolean {
 }
 
 /** Plan Mode toggle for the next Day's Bonus Twist. */
+/** The next Day's Quota Pledge range (the Boss Day's is fixed). */
+export function pledgeRangeOf(run: RunState): PledgeRange {
+  const plan = dayPlan(run);
+  return pledgeRange(plan.quota, plan.demand, run.weekday === BOSS_DAY);
+}
+
+/** Sets the next Day's Quota Pledge (kept inside its range; null: the normal Quota). */
+export function setPledge(run: RunState, pledge: number | null): RunState {
+  if (pledge === null) return { ...run, pledge: null };
+  const r = pledgeRangeOf(run);
+  const p = clampPledge(r, pledge);
+  return { ...run, pledge: p === r.normal ? null : p };
+}
+
 export function setBonusTwist(run: RunState, on: boolean): RunState {
   return { ...run, bonusTwist: on && canTakeBonusTwist(run) };
 }
@@ -418,14 +437,17 @@ export function startLiveDay(run: RunState): Simulation {
 export function endDay(run: RunState, played: Simulation, analysis?: DayAnalysis): RunState {
   const sim = settleLandings(played);
   const plan = dayPlan(run);
-  const quota = plan.quota;
+  const pledged = pledgeRange(plan.quota, plan.demand, run.weekday === BOSS_DAY);
+  const quota = clampPledge(pledged, run.pledge ?? plan.quota);
   const quotaMet = sim.movements >= quota;
-  const reached = stretchReached(stretchGoals(quota, plan.demand, run.week), sim.movements);
+  const pledgePaid = quotaMet ? pledgeMoney(pledged, quota) : 0;
+  // stretch goals stay measured from the normal Quota
+  const reached = stretchReached(stretchGoals(plan.quota, plan.demand, run.week), sim.movements);
   const stretchScore = reached.reduce((n, g) => n + g.score, 0);
   const endOfWeek = run.weekday === 6;
   const cost = upkeep(run);
   const penalties = sim.events.reduce((n, e) => n + e.cost, 0);
-  const money = sim.money - cost;
+  const money = sim.money - cost + pledgePaid;
   const byId = new Map(sim.flights.map((f) => [f.id, f]));
   const diversionsByReason: Record<DiversionReason, number> = {
     curfew: 0,
@@ -464,7 +486,7 @@ export function endDay(run: RunState, played: Simulation, analysis?: DayAnalysis
     diversions: sim.diversions,
     quotaMet,
     moneyAfter: money,
-    net: sim.fees - cost - penalties,
+    net: sim.fees - cost - penalties + pledgePaid,
     landed,
     diversionsByReason,
     busiestHour: sim.movements ? sim.movementsByHour.indexOf(Math.max(...sim.movementsByHour)) : -1,
@@ -474,6 +496,7 @@ export function endDay(run: RunState, played: Simulation, analysis?: DayAnalysis
     ...(analysis?.bottlenecks[0] ? { worst: briefOf(analysis.bottlenecks[0]) } : {}),
     flights: sim.flights.filter((f) => !f.overnight).length,
     ...(reached.length ? { stretch: { tier: reached[reached.length - 1]!.tier, score: stretchScore } } : {}),
+    ...(quota !== plan.quota ? { pledge: { normal: plan.quota, money: pledgePaid } } : {}),
   };
   const won = quotaMet && !run.endless && endOfWeek && run.week === WEEKS_TO_WIN;
   // A won Week (but not the last of the four) earns a pick of Airline Contracts
@@ -490,6 +513,7 @@ export function endDay(run: RunState, played: Simulation, analysis?: DayAnalysis
   return {
     ...run,
     bonusTwist: false,
+    pledge: null,
     status: !quotaMet ? 'lost' : won ? 'won' : 'planning',
     dayIndex: run.dayIndex + 1,
     week: endOfWeek ? run.week + 1 : run.week,
