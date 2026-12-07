@@ -45,7 +45,7 @@ import {
 import type { DayAnalysis } from './analysis';
 import { briefOf, type BottleneckBrief } from './fixCheck';
 import { stretchGoals, stretchReached, type StretchTier } from './stretch';
-import { clampPledge, pledgeMoney, pledgeRange, type PledgeRange } from './pledge';
+import { clampPledge, type PledgeRange, pledgeOutcome, pledgeRange, relievedBossQuota } from './pledge';
 
 export interface LandPlot {
   readonly px: number;
@@ -73,6 +73,8 @@ export interface RunStats {
   readonly bonusScore?: number;
   /** Extra Score from stretch goals. */
   readonly stretchScore?: number;
+  /** Score earned by met Quota Pledges. */
+  readonly pledgeScore?: number;
 }
 
 export interface DayReport {
@@ -109,7 +111,13 @@ export interface DayReport {
   /** The highest stretch goal reached, and the Score all the reached ones paid (absent: none reached). */
   readonly stretch?: { readonly tier: StretchTier; readonly score: number };
   /** A Quota Pledge other than the normal Quota: the normal one, and the Money it paid (or cost, negative). */
-  readonly pledge?: { readonly normal: number; readonly money: number };
+  readonly pledge?: {
+    readonly normal: number;
+    readonly met: boolean;
+    readonly money: number;
+    readonly score: number;
+    readonly relief: number;
+  };
 }
 
 export interface DayHighlight {
@@ -173,6 +181,8 @@ export interface RunState {
   readonly daily?: string;
   /** The Quota Pledge for the next Day (unset or null: the normal Daily Quota); cleared when the Day ends. */
   readonly pledge?: number | null;
+  /** Boss Relief earned by pledges met this Week: Movements off the coming Boss Quota (reset after the Boss Day). */
+  readonly bossRelief?: number;
 }
 
 /** Daily Upkeep *(first guess)*. */
@@ -295,7 +305,8 @@ export function canTakeBonusTwist(run: RunState): boolean {
 /** The next Day's Quota Pledge range (the Boss Day's is fixed). */
 export function pledgeRangeOf(run: RunState): PledgeRange {
   const plan = dayPlan(run);
-  return pledgeRange(plan.quota, plan.demand, run.weekday === BOSS_DAY);
+  const boss = run.weekday === BOSS_DAY;
+  return pledgeRange(boss ? relievedBossQuota(plan.quota, run.bossRelief ?? 0) : plan.quota, plan.demand, boss);
 }
 
 /** Sets the next Day's Quota Pledge (kept inside its range; null: the normal Quota). */
@@ -397,26 +408,29 @@ export function estimateDay(run: RunState): DayEstimate {
   return { arrivalFees, departureFees, fees, upkeep: cost, net: fees - cost, moneyAfter: run.money + fees - cost };
 }
 
-/** The Live Day simulation for the current Day: last night's aircraft plus today's Schedule. */
-export function startLiveDay(run: RunState): Simulation {
+/**
+ * The Live Day simulation for the current Day: last night's aircraft plus today's Schedule. `salt` (forecasts only)
+ * plays the same Schedule with other luck: other Incidents, wind and Twist timing.
+ */
+export function startLiveDay(run: RunState, salt = 0): Simulation {
   const plan = dayPlan(run);
   // On the first Day the Schedule's overnight aircraft stand in for "last night"; afterwards the real ones carry over.
   const today = plan.schedule.map((f) => ({ ...f, id: `D${run.dayIndex + 1}-${f.id}` }));
   const effects = simulationEffects(
     dayTwists(run),
-    mixSeed(run.seed, run.dayIndex),
+    mixSeed(run.seed, run.dayIndex + salt * 0x10000),
     run.towerModules.weatherStation,
     hasBuilding(run, 'deIcingPad'),
   );
   return createSimulation({
-    wind: { seed: mixSeed(run.seed, run.dayIndex, 0x3171d), shifts: effects.windShifts },
+    wind: { seed: mixSeed(run.seed, run.dayIndex, 0x3171d + salt), shifts: effects.windShifts },
     riskMultiplier: effects.riskMultiplier,
     windows: effects.windows,
     noLights: effects.noLights,
     taxiSpeedFactor: effects.taxiSpeedFactor,
     layout: run.layout,
     schedule: withContractBonuses(run, [...run.overnight, ...today]),
-    seed: mixSeed(run.seed, run.dayIndex, 0x5eed),
+    seed: mixSeed(run.seed, run.dayIndex, 0x5eed + salt),
     money: run.money,
     radarLevel: run.towerModules.radar,
     controllerTrainingLevel: run.towerModules.controllerTraining,
@@ -437,10 +451,11 @@ export function startLiveDay(run: RunState): Simulation {
 export function endDay(run: RunState, played: Simulation, analysis?: DayAnalysis): RunState {
   const sim = settleLandings(played);
   const plan = dayPlan(run);
-  const pledged = pledgeRange(plan.quota, plan.demand, run.weekday === BOSS_DAY);
-  const quota = clampPledge(pledged, run.pledge ?? plan.quota);
-  const quotaMet = sim.movements >= quota;
-  const pledgePaid = quotaMet ? pledgeMoney(pledged, quota) : 0;
+  const pledged = pledgeRangeOf(run);
+  const quota = clampPledge(pledged, run.pledge ?? pledged.normal);
+  const outcome = pledgeOutcome(pledged, quota, sim.movements);
+  const quotaMet = outcome.kept;
+  const pledgePaid = outcome.money;
   // stretch goals stay measured from the normal Quota
   const reached = stretchReached(stretchGoals(plan.quota, plan.demand, run.week), sim.movements);
   const stretchScore = reached.reduce((n, g) => n + g.score, 0);
@@ -496,7 +511,17 @@ export function endDay(run: RunState, played: Simulation, analysis?: DayAnalysis
     ...(analysis?.bottlenecks[0] ? { worst: briefOf(analysis.bottlenecks[0]) } : {}),
     flights: sim.flights.filter((f) => !f.overnight).length,
     ...(reached.length ? { stretch: { tier: reached[reached.length - 1]!.tier, score: stretchScore } } : {}),
-    ...(quota !== plan.quota ? { pledge: { normal: plan.quota, money: pledgePaid } } : {}),
+    ...(quota !== plan.quota
+      ? {
+          pledge: {
+            normal: pledged.normal,
+            met: outcome.met,
+            money: outcome.money,
+            score: outcome.score,
+            relief: outcome.relief,
+          },
+        }
+      : {}),
   };
   const won = quotaMet && !run.endless && endOfWeek && run.week === WEEKS_TO_WIN;
   // A won Week (but not the last of the four) earns a pick of Airline Contracts
@@ -514,6 +539,7 @@ export function endDay(run: RunState, played: Simulation, analysis?: DayAnalysis
     ...run,
     bonusTwist: false,
     pledge: null,
+    bossRelief: run.weekday === BOSS_DAY ? 0 : (run.bossRelief ?? 0) + outcome.relief,
     status: !quotaMet ? 'lost' : won ? 'won' : 'planning',
     dayIndex: run.dayIndex + 1,
     week: endOfWeek ? run.week + 1 : run.week,
@@ -528,6 +554,7 @@ export function endDay(run: RunState, played: Simulation, analysis?: DayAnalysis
       bonusScore:
         (run.stats.bonusScore ?? 0) + (run.bonusTwist && quotaMet ? BONUS_TWIST_SCORE_PER_WEEK * run.week : 0),
       stretchScore: (run.stats.stretchScore ?? 0) + stretchScore,
+      pledgeScore: (run.stats.pledgeScore ?? 0) + outcome.score,
       spending: run.stats.spending + cost + penalties,
       crashes: run.stats.crashes + sim.crashes,
       diversions: run.stats.diversions + sim.diversions,
@@ -614,9 +641,24 @@ export function continueEndless(run: RunState): RunState {
   return { ...run, status: 'planning', endless: true };
 }
 
+/**
+ * Movements the current Day is likely to bring, from `trials` plays of it with other luck (no Player input): the
+ * lowest, the middle and the highest. What a Plan Mode forecast for the Quota Pledge could show.
+ */
+export function forecastMovements(
+  run: RunState,
+  trials = 3,
+  play: (run: RunState, salt: number) => RunState = playDay,
+): { low: number; mid: number; high: number } {
+  const results = Array.from({ length: trials }, (_, i) => play(run, i + 1).history.at(-1)!.movements).sort(
+    (a, b) => a - b,
+  );
+  return { low: results[0]!, mid: results[Math.floor(trials / 2)]!, high: results[trials - 1]! };
+}
+
 /** Plays the current Day to the end without any Player input (tests, autoplay). */
-export function playDay(run: RunState): RunState {
-  let sim = startLiveDay(run);
+export function playDay(run: RunState, salt = 0): RunState {
+  let sim = startLiveDay(run, salt);
   while (sim.clock.minute < 24 * 60)
     sim = sim.pendingAlert ? acknowledgeAlert(sim) : daySettled(sim) ? finishDay(sim) : stepSimulation(sim);
   return endDay(run, sim);
@@ -628,7 +670,8 @@ export function runScore(run: RunState): number {
     run.stats.movements * SCORE.perMovement +
     run.stats.fees +
     (run.stats.bonusScore ?? 0) +
-    (run.stats.stretchScore ?? 0)
+    (run.stats.stretchScore ?? 0) +
+    (run.stats.pledgeScore ?? 0)
   );
 }
 

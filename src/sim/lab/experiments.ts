@@ -36,6 +36,23 @@ export const TARGETS = {
 
 const CURRENT: Variant = { label: 'current' };
 
+/** Over-pledging: how often a pledging habit misses, with a missed pledge losing the Run or costing $500 a Movement. */
+function pledgeRisk(id: string, policies: readonly PledgePolicy[], withCurrent = false): Experiment {
+  return {
+      id: `pledge-risk-${id}`,
+      title: `Quota Pledge: pledging too high (${id})`,
+      question: 'How often does each pledging habit miss, and what does a missed pledge cost when it loses the Run or only costs Money?',
+      players: ['planner', 'reactive'],
+      variants: [
+        ...(withCurrent ? [CURRENT] : []),
+        ...policies.flatMap((pledge): Variant[] => [
+          { label: `${pledge}, miss loses`, pledge },
+          { label: `${pledge}, miss costs $500/Movement`, pledge, overrides: { 'PLEDGE.loseOnMiss': 0 } },
+        ]),
+      ],
+  };
+}
+
 export const EXPERIMENTS: readonly Experiment[] = [
   {
     id: 'baseline',
@@ -179,20 +196,52 @@ export const EXPERIMENTS: readonly Experiment[] = [
       { label: 'pledge the real Day (upper bound)', pledge: 'oracle-1' },
     ],
   },
-  {
-    id: 'pledge-rate',
-    title: 'Quota Pledge: how much each pledged Movement pays',
-    question:
-      'Does more Money per pledged Movement lift the win rate, for a perfect pledge (the real Day) and a safe one (85% of the trend)?',
-    players: ['planner'],
-    variants: [
-      CURRENT,
-      ...[250, 1000, 3000].flatMap((n): Variant[] => [
-        { label: `real Day, $${n}`, pledge: 'oracle-1', overrides: { 'PLEDGE.bonusPerMovement': n } },
-        { label: `85% of the trend, $${n}`, pledge: 'trend-0.85', overrides: { 'PLEDGE.bonusPerMovement': n } },
-      ]),
-    ],
-  },
+  // split so that each one fits a 2-hour lab run (forecasts play every weekday 3 more times)
+  pledgeRisk('trend', ['trend-0.95', 'trend-1', 'trend-1.1'], true),
+  pledgeRisk('forecast', ['forecast-0.95']),
+  pledgeRisk('forecast1', ['forecast-1']),
+  pledgeRisk('forecastlow', ['forecastlow-1']),
+  ...(
+    [
+      ['oracle', 'oracle-1', ['planner', 'reactive']],
+      ['forecastlow', 'forecastlow-1', ['planner']],
+      ['forecastlow-reactive', 'forecastlow-1', ['reactive']],
+    ] as const
+  ).map(
+    ([id, policy, players]): Experiment => ({
+      id: `pledge-reward-${id}`,
+      title: `Quota Pledge rewards (pledging ${policy})`,
+      question: 'Which reward for a met pledge changes a Run: Money, Score (Air Miles) or Boss Relief?',
+      players,
+      variants: [
+        { label: 'Money $250', pledge: policy },
+        {
+          label: 'Score 250 (no Money)',
+          pledge: policy,
+          overrides: { 'PLEDGE.bonusPerMovement': 0, 'PLEDGE.scorePerMovement': 250 },
+        },
+        {
+          label: 'Boss Relief 0.25 / Movement, ≤15% (no Money)',
+          pledge: policy,
+          overrides: { 'PLEDGE.bonusPerMovement': 0, 'PLEDGE.bossReliefPerMovement': 0.25 },
+        },
+        {
+          label: 'Boss Relief 0.5 / Movement, ≤25% (no Money)',
+          pledge: policy,
+          overrides: {
+            'PLEDGE.bonusPerMovement': 0,
+            'PLEDGE.bossReliefPerMovement': 0.5,
+            'PLEDGE.bossReliefMaxShare': 0.25,
+          },
+        },
+        {
+          label: 'all three: $250, Score 250, Relief 0.25 ≤15%',
+          pledge: policy,
+          overrides: { 'PLEDGE.scorePerMovement': 250, 'PLEDGE.bossReliefPerMovement': 0.25 },
+        },
+      ],
+    }),
+  ),
   {
     id: 'contracts',
     title: 'Airline Contracts',

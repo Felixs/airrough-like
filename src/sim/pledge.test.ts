@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { clampPledge, PLEDGE, pledgeMoney, pledgeRange } from './pledge';
+import { withTuning } from './lab/tuning';
+import { clampPledge, PLEDGE, pledgeOutcome, pledgeRange, relievedBossQuota } from './pledge';
 import { dayPlan, endDay, pledgeRangeOf, setPledge, startLiveDay, startRun, type RunState } from './run';
 
 describe('Quota Pledge', () => {
@@ -12,11 +13,30 @@ describe('Quota Pledge', () => {
     expect(clampPledge(r, 10)).toBe(30);
   });
 
-  it('pays Money per Movement above the normal Quota and charges per Movement below', () => {
+  it('pays per Movement above the normal Quota and charges per Movement below', () => {
     const r = pledgeRange(45, 30, false);
-    expect(pledgeMoney(r, 45)).toBe(0);
-    expect(pledgeMoney(r, 50)).toBe(5 * PLEDGE.bonusPerMovement);
-    expect(pledgeMoney(r, 40)).toBe(-5 * PLEDGE.chargePerMovement);
+    expect(pledgeOutcome(r, 45, 45).money).toBe(0);
+    expect(pledgeOutcome(r, 50, 52)).toMatchObject({ kept: true, met: true, money: 5 * PLEDGE.bonusPerMovement });
+    expect(pledgeOutcome(r, 40, 52)).toMatchObject({ kept: true, money: -5 * PLEDGE.chargePerMovement });
+    expect(pledgeOutcome(r, 40, 39).kept).toBe(false);
+  });
+
+  it('a missed pledge loses the Run, or in the softer mode costs Money per Movement short', () => {
+    const r = pledgeRange(45, 30, false);
+    expect(pledgeOutcome(r, 55, 50)).toMatchObject({ kept: false, met: false });
+    withTuning({ 'PLEDGE.loseOnMiss': 0 }, () => {
+      expect(pledgeOutcome(r, 55, 50)).toMatchObject({ kept: true, met: false, money: -5 * PLEDGE.penaltyPerMovement });
+      expect(pledgeOutcome(r, 55, 44).kept).toBe(false); // below the normal Quota still loses
+    });
+  });
+
+  it('Score and Boss Relief rewards; Relief lowers the Boss Quota up to a cap', () => {
+    const r = pledgeRange(45, 30, false);
+    withTuning({ 'PLEDGE.scorePerMovement': 100, 'PLEDGE.bossReliefPerMovement': 0.5 }, () => {
+      expect(pledgeOutcome(r, 55, 60)).toMatchObject({ score: 1000, relief: 5 });
+      expect(relievedBossQuota(200, 5.5)).toBe(195);
+      expect(relievedBossQuota(200, 500)).toBe(200 - Math.floor(200 * PLEDGE.bossReliefMaxShare));
+    });
   });
 
   /** A Day that ends with this many Movements. */

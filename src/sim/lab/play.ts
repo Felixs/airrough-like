@@ -3,10 +3,12 @@
  */
 import { BOOSTS, emptyMeta, UNLOCKABLES, type MetaState } from '../meta';
 import {
+  airMiles,
   dayPlan,
   dayTwists,
   endDay,
   estimateDay,
+  forecastMovements,
   pledgeRangeOf,
   setPledge,
   signContract,
@@ -41,6 +43,8 @@ export interface DayResult {
   readonly normalQuota: number;
   /** Money the Quota Pledge paid (or cost, negative). */
   readonly pledgeMoney: number;
+  /** A pledge above the normal Quota was set and missed (the Run went on only in the softer mode). */
+  readonly pledgeMissed: boolean;
 }
 
 /** What cost the Day its Quota, judged from the last Day of a lost Run. */
@@ -62,6 +66,8 @@ export interface RunResult {
   readonly runways: number;
   /** Airline Contracts signed, in order. */
   readonly contracts: readonly string[];
+  /** Air Miles the Run earned. */
+  readonly airMiles: number;
 }
 
 /**
@@ -96,8 +102,8 @@ export function answerOffer(run: RunState, policy: ContractPolicy): RunState {
  * waiting (every Runway stops for it), otherwise Divert, so Maydays never pile up and stall the airport. Other
  * alerts are acknowledged (Emergency Alerts take the second roll).
  */
-export function playLiveDay(run: RunState): RunState {
-  let sim = startLiveDay(run);
+export function playLiveDay(run: RunState, salt = 0): RunState {
+  let sim = startLiveDay(run, salt);
   while (sim.clock.minute < 24 * 60) {
     if (sim.pendingAlert?.kind === 'fuel') sim = resolveFuel(sim, sim.mayday.length ? 'divert' : 'mayday');
     else if (sim.pendingAlert) sim = acknowledgeAlert(sim);
@@ -112,17 +118,29 @@ export function playLiveDay(run: RunState): RunState {
  * - `low`: the lowest pledge every weekday (pays the charge, for a Quota that's easy to meet);
  * - `trend-<k>`: k × what it expects: the most Movements the Schedule allows today × the worst share of that it
  *   managed on the last 3 Days (a Player judging from recent Days);
+ * - `forecast-<k>`: k × the middle of a forecast (the Day played 3 times with other luck: Incidents, wind), as a Plan
+ *   Mode forecast could show it; `forecastlow-<k>`: k × the lowest of the three;
  * - `oracle-<k>`: k × the Movements the Day will really bring (the sim is deterministic and the pledge doesn't change
  *   how the Day plays): the upper bound of what pledging can earn without losing.
  */
-export type PledgePolicy = 'normal' | 'low' | `trend-${number}` | `oracle-${number}`;
+export type PledgePolicy =
+  | 'normal'
+  | 'low'
+  | `trend-${number}`
+  | `forecast-${number}`
+  | `forecastlow-${number}`
+  | `oracle-${number}`;
 
 export function choosePledge(run: RunState, policy: PledgePolicy, past: readonly DayResult[]): RunState {
   const range = pledgeRangeOf(run);
   if (!range.open || policy === 'normal') return setPledge(run, null);
   if (policy === 'low') return setPledge(run, range.min);
-  const [kind, k] = policy.split('-') as ['trend' | 'oracle', string];
+  const [kind, k] = policy.split('-') as ['trend' | 'forecast' | 'forecastlow' | 'oracle', string];
   const share = Number(k);
+  if (kind === 'forecast' || kind === 'forecastlow') {
+    const f = forecastMovements(run, 3, playLiveDay);
+    return setPledge(run, Math.floor((kind === 'forecast' ? f.mid : f.low) * share));
+  }
   if (kind === 'oracle') {
     const movements = playLiveDay(run).history.at(-1)!.movements;
     return setPledge(run, Math.floor(movements * share));
@@ -211,6 +229,7 @@ export function playRun(
         twists,
         normalQuota: r.pledge?.normal ?? r.quota,
         pledgeMoney: r.pledge?.money ?? 0,
+        pledgeMissed: !!r.pledge && !r.pledge.met && r.quota > r.pledge.normal,
       });
     }
     const won = run.status === 'won';
@@ -226,6 +245,7 @@ export function playRun(
       days,
       purchases,
       finalMoney: run.money,
+      airMiles: airMiles(run),
       stands: run.layout.stands.length,
       runways: run.layout.runways.length,
       contracts: (run.contracts ?? []).map((c) => c.id),
