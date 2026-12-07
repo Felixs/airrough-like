@@ -189,6 +189,49 @@ wins 40% / 30% / 40%; 85% of the trend earns 94k / 411k / 1.4M and wins 40% ever
   it, the Player needs a trustworthy forecast to pledge against, and the reward has to buy something that matters
   (Boss-Day capacity, or Score/Air Miles).
 
+### Second round (7 Dec 2026: missed pledges, rewards, forecasts; 10 seeds)
+
+New in the sim: a softer mode for missed pledges (the Run goes on, $500 per Movement short; only missing the normal
+Quota loses), Score and **Boss Relief** rewards (each pledged Movement met takes a share of a Movement off that Week's
+Boss Quota, up to a cap), and a **forecast**: the Day played 3 more times with other luck (Incidents, wind).
+
+**Pledging too high** (planner, win rate · missed pledges per Run):
+
+| Habit | Miss loses the Run | Miss costs $500 / Movement |
+|---|---|---|
+| never pledge | 40% · 0 | 40% · 0 |
+| 95% of the trend | 10% · 0.8 | 40% · 1.4 (+147k) |
+| the trend | 0% · 1.0 (lost by Day 5) | 40% · 3.3 (+123k) |
+| 110% of the trend | 0% · 1.0 (lost on Day 2) | 40% · 8.0 (+91k) |
+| 95% of the forecast's middle | 30% · 0.4 | 40% · 0.4 (+188k) |
+| the forecast's middle | 0% · 1.0 | 40% · 1.8 (+201k) |
+| the forecast's lowest | 10% · 0.8 | 40% · 1.2 (+212k) |
+
+The reactive player never wins either way; losing on a missed pledge only ends its Runs sooner (median Day 5–13 instead
+of 19).
+
+**Rewards** (pledging exactly what the Day brings, so no pledge is missed):
+
+| Reward per pledged Movement | planner | reactive |
+|---|---|---|
+| $250 | 40% | 0% |
+| Score 250 | 40% (Air Miles +7%) | 0% |
+| Boss Relief 0.25, at most 15% off | **60%** | 0% (median Day 26, was 20) |
+| Boss Relief 0.5, at most 25% off | **90%** | **20%** |
+| $250 + Score 250 + Relief 0.25 ≤ 15% | 60% | 0% |
+
+- **Losing the Run on a missed pledge is too harsh.** A pledge is made on ~20 weekdays, so even a small daily risk adds
+  up: pledging the lowest of three forecasts still lost 8 of 10 planner Runs. With the softer mode no habit changes the
+  win rate, and over-pledging stays visible as missed pledges.
+- **At $500 per Movement short, over-pledging still pays** (110% of the trend: 8 misses, still +91k). The penalty must be
+  steeper than the reward, or a miss should also cost something that matters (e.g. the Week's Boss Relief so far).
+- **Boss Relief is the only reward that changes Runs**, because Runs are lost on Boss Days. 0.25 per Movement capped at
+  15% puts the planner at 60%, inside its 50–70% target; 0.5 capped at 25% makes it too easy (90%).
+- **Money and Score don't change who wins** (Score adds a few percent of Air Miles).
+- **A forecast from replaying the Day gives the answer away:** other luck changes a Day's Movements by 0–1 most days
+  and ~5% on a bad one (an Incident). Shown in Plan Mode it would make pledging nearly risk-free. A forecast for the
+  Player needs to be rougher (e.g. a range from recent Days), or the pledge stops being a decision.
+
 ## Next steps
 
 1. Decide how adding Stands should work on a first Run: cheaper Taxiways, Remote Stands always available (and the
