@@ -30,6 +30,15 @@ describe('Quota Pledge', () => {
     });
   });
 
+  it('can keep pledges at or above the normal Quota, and a miss can wipe the Week’s Boss Relief', () => {
+    withTuning({ 'PLEDGE.allowBelow': 0, 'PLEDGE.loseOnMiss': 0, 'PLEDGE.missWipesRelief': 1 }, () => {
+      const r = pledgeRange(45, 30, false);
+      expect(r.min).toBe(45);
+      expect(pledgeOutcome(r, 55, 50)).toMatchObject({ kept: true, wipesRelief: true });
+      expect(pledgeOutcome(r, 55, 56).wipesRelief).toBe(false);
+    });
+  });
+
   it('Score and Boss Relief rewards; Relief lowers the Boss Quota up to a cap', () => {
     const r = pledgeRange(45, 30, false);
     withTuning({ 'PLEDGE.scorePerMovement': 100, 'PLEDGE.bossReliefPerMovement': 0.5 }, () => {

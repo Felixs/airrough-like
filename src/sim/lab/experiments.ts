@@ -242,6 +242,31 @@ export const EXPERIMENTS: readonly Experiment[] = [
       ],
     }),
   ),
+  // the proposed rule set: no pledging below the normal Quota, Boss Relief as the reward, a missed pledge costs Money
+  // and the Week's Boss Relief so far, and the Run goes on
+  ...([0, 500, 1000] as const).map(
+    (penalty): Experiment => ({
+      id: `pledge-rules-${penalty}`,
+      title: `Quota Pledge rule set: Boss Relief 0.25 (≤15%), a miss wipes it and costs $${penalty} a Movement`,
+      question: 'Does the proposed rule set land the planner in its target, and does over-pledging cost more than it earns?',
+      players: ['planner', 'reactive'],
+      variants: (['normal', 'trend-0.9', 'trend-1', 'trend-1.1', 'oracle-1'] as const).map(
+        (pledge): Variant => ({
+          label: pledge === 'normal' ? 'never pledge' : `pledge ${pledge}`,
+          pledge,
+          overrides: {
+            'PLEDGE.allowBelow': 0,
+            'PLEDGE.bonusPerMovement': 0,
+            'PLEDGE.bossReliefPerMovement': 0.25,
+            'PLEDGE.bossReliefMaxShare': 0.15,
+            'PLEDGE.loseOnMiss': 0,
+            'PLEDGE.missWipesRelief': 1,
+            'PLEDGE.penaltyPerMovement': penalty,
+          },
+        }),
+      ),
+    }),
+  ),
   {
     id: 'contracts',
     title: 'Airline Contracts',

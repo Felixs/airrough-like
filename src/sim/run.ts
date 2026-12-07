@@ -539,7 +539,8 @@ export function endDay(run: RunState, played: Simulation, analysis?: DayAnalysis
     ...run,
     bonusTwist: false,
     pledge: null,
-    bossRelief: run.weekday === BOSS_DAY ? 0 : (run.bossRelief ?? 0) + outcome.relief,
+    bossRelief:
+      run.weekday === BOSS_DAY || outcome.wipesRelief ? 0 : (run.bossRelief ?? 0) + outcome.relief,
     status: !quotaMet ? 'lost' : won ? 'won' : 'planning',
     dayIndex: run.dayIndex + 1,
     week: endOfWeek ? run.week + 1 : run.week,

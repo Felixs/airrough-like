@@ -8,6 +8,8 @@
 
 /** Pledge tuning *(first guesses, for the lab)*. */
 export const PLEDGE = {
+  /** 1: a pledge may go below the normal Quota (down to `minShare`, for a charge); 0: the normal Quota is the lowest. */
+  allowBelow: 1,
   /** Lowest pledge, as a share of every Movement the Day's Demand wants (two per flight; the normal Quota is 75%). */
   minShare: 0.5,
   /** Money per pledged Movement above the normal Quota, paid at 24:00 when the pledge is met. */
@@ -24,6 +26,8 @@ export const PLEDGE = {
   loseOnMiss: 1,
   /** Money per Movement short of a missed pledge (when `loseOnMiss` is 0). */
   penaltyPerMovement: 500,
+  /** 1: a missed pledge also wipes the Boss Relief earned so far this Week. */
+  missWipesRelief: 0,
 };
 
 export interface PledgeRange {
@@ -40,7 +44,8 @@ export interface PledgeRange {
 export function pledgeRange(normal: number, demand: number, bossDay: boolean): PledgeRange {
   if (bossDay) return { min: normal, normal, max: normal, open: false };
   const max = Math.max(normal, demand * 2);
-  return { min: Math.min(normal, Math.ceil(max * PLEDGE.minShare - 1e-9)), normal, max, open: true };
+  const lowest = PLEDGE.allowBelow ? Math.ceil(max * PLEDGE.minShare - 1e-9) : normal;
+  return { min: Math.min(normal, lowest), normal, max, open: true };
 }
 
 /** A pledge kept inside its range (whole Movements). */
@@ -58,13 +63,18 @@ export interface PledgeOutcome {
   readonly score: number;
   /** Boss Relief earned (Movements, may be fractional). */
   readonly relief: number;
+  /** The Boss Relief earned so far this Week is lost (a missed pledge, when `missWipesRelief`). */
+  readonly wipesRelief: boolean;
 }
 
 /** What a Day with this pledge and these Movements brings. */
 export function pledgeOutcome(r: PledgeRange, pledge: number, movements: number): PledgeOutcome {
   const p = clampPledge(r, pledge);
   const met = movements >= p;
-  if (p < r.normal) return { kept: met, met, money: -(r.normal - p) * PLEDGE.chargePerMovement, score: 0, relief: 0 };
+  if (p < r.normal) {
+    const money = -(r.normal - p) * PLEDGE.chargePerMovement;
+    return { kept: met, met, money, score: 0, relief: 0, wipesRelief: false };
+  }
   const above = p - r.normal;
   if (met)
     return {
@@ -73,9 +83,12 @@ export function pledgeOutcome(r: PledgeRange, pledge: number, movements: number)
       money: above * PLEDGE.bonusPerMovement,
       score: above * PLEDGE.scorePerMovement,
       relief: above * PLEDGE.bossReliefPerMovement,
+      wipesRelief: false,
     };
-  if (PLEDGE.loseOnMiss || movements < r.normal) return { kept: false, met, money: 0, score: 0, relief: 0 };
-  return { kept: true, met, money: -(p - movements) * PLEDGE.penaltyPerMovement, score: 0, relief: 0 };
+  const wipesRelief = !!PLEDGE.missWipesRelief;
+  if (PLEDGE.loseOnMiss || movements < r.normal)
+    return { kept: false, met, money: 0, score: 0, relief: 0, wipesRelief };
+  return { kept: true, met, money: -(p - movements) * PLEDGE.penaltyPerMovement, score: 0, relief: 0, wipesRelief };
 }
 
 /** The Boss Quota after Boss Relief. */
