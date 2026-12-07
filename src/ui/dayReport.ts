@@ -1,4 +1,5 @@
-import { dayTwists, type RunState } from '../sim/run';
+import { type DayReport, dayTwists, type RunState } from '../sim/run';
+import { PLEDGE } from '../sim/pledge';
 import { hhmm } from '../sim/clock';
 import { dayName } from './dayEnd';
 import { seedButton, wireSeedButtons } from './seed';
@@ -77,18 +78,33 @@ export const kpi = (label: string, value: string, note = '', cls = '') =>
   `<div class="kpi"><span class="kpi-label">${label}</span><b class="kpi-value ${cls}">${value}</b>${note ? `<span class="kpi-note">${note}</span>` : ''}</div>`;
 
 /** The Day at a glance: Quota, (the Day's chart,) money, traffic and trouble. */
+/** A Quota Pledge's result in words: what it earned, or what missing it cost. */
+function pledgeResult(r: DayReport, p: NonNullable<DayReport['pledge']>): string {
+  if (p.met) {
+    const relief = p.relief ? `−${Math.floor(p.relief * 100) / 100} Movements off Sunday's Quota` : '';
+    const parts = [relief, p.money ? signed(p.money) : '', p.score ? `+${p.score.toLocaleString('en-US')} Score` : ''];
+    return `Pledged ${r.quota} (Quota ${p.normal}): ${parts.filter(Boolean).join(', ') || 'met'}.`;
+  }
+  const parts = [p.money ? signed(p.money) : '', PLEDGE.missWipesRelief ? 'this Week’s Boss Relief is gone' : ''];
+  return `Pledged ${r.quota}, reached ${r.movements} (the normal Quota ${p.normal} was met): ${parts.filter(Boolean).join(', ')}.`;
+}
+
 export function daySummary(run: RunState, chart = ''): string {
   const r = run.history[run.history.length - 1];
   if (!r) return '';
   const trouble = r.crashes + r.highlights.filter((h) => h.kind !== 'crash').length;
   const share = Math.min(100, Math.round((r.movements / Math.max(1, r.quota)) * 100));
+  const p = r.pledge && r.quota > r.pledge.normal ? r.pledge : null;
+  const missedPledge = !!p && !p.met && r.quotaMet;
+  const big = !r.quotaMet ? '✗ Quota missed' : p ? (p.met ? '✓ Pledge met' : '⚠ Pledge missed') : '✓ Quota met';
+  const pledgeLine = p ? `<p class="pledge-result ${p.met ? 'ok' : 'warn'}">${pledgeResult(r, p)}</p>` : '';
   return `
       <h3 class="day-title">${dayName(r.week, r.weekday)}</h3>
-      <div class="quota-meter ${r.quotaMet ? 'ok' : 'bad'}">
-        <span class="quota-big">${r.quotaMet ? '✓ Quota met' : '✗ Quota missed'}</span>
+      <div class="quota-meter ${!r.quotaMet ? 'bad' : missedPledge ? 'warn' : 'ok'}">
+        <span class="quota-big">${big}</span>
         <span class="quota-count">${r.movements} / ${r.quota} Movements${r.stretch ? ` · ${STRETCH_NAME[r.stretch.tier]} stretch goal, +${r.stretch.score.toLocaleString('en-US')} Score` : ''}</span>
         <span class="bar"><span style="width:${share}%"></span></span>
-      </div>${chart}
+      </div>${pledgeLine}${chart}
       <div class="kpis">
         ${kpi('Net today', signed(r.net), `Money now ${money(r.moneyAfter)}`, r.net >= 0 ? 'ok' : 'bad')}
         ${kpi('Landed', String(r.landed.passenger + r.landed.cargo), `${r.diversions} diverted`)}

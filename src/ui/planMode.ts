@@ -1,5 +1,6 @@
 import { moneyWarnings, upgradeOffers, runCalendar, suggestions, type MoneyWarning, type UpgradeId } from '../sim/plan';
 import { stretchGoals } from '../sim/stretch';
+import { PLEDGE, pledgeOutcome } from '../sim/pledge';
 import { lastDayReport, wireLastDayReport, type WatchDay } from './dayReport';
 import {
   BONUS_TWIST_SCORE_PER_WEEK,
@@ -7,6 +8,8 @@ import {
   dayPlan,
   dayTwists,
   estimateDay,
+  pledgeHint,
+  pledgeRangeOf,
   upkeep,
   type RunState,
 } from '../sim/run';
@@ -21,6 +24,48 @@ import { logo } from './logo';
 import { esc, money } from '../sim/text';
 
 const ICON: Record<Twist['family'], string> = { weather: '☁', infrastructure: '⚠', surge: '▲' };
+/** What a pledge of this many Movements asks and pays, in words. */
+function pledgeText(run: RunState, pledge: number): string {
+  const range = pledgeRangeOf(run);
+  const met = pledgeOutcome(range, pledge, pledge);
+  const relief = (run.bossRelief ?? 0) + met.relief;
+  const above = pledge - range.normal;
+  if (above <= 0) return `<b>${range.normal}</b> Movements: the normal Quota, nothing pledged.`;
+  const rewards = [
+    met.relief ? `−${formatRelief(met.relief)} off Sunday's Quota (this Week: −${formatRelief(relief)})` : '',
+    met.money ? `+${money(met.money)}` : '',
+    met.score ? `+${met.score.toLocaleString('en-US')} Score` : '',
+  ].filter(Boolean);
+  const soft = !PLEDGE.loseOnMiss;
+  const wiped = run.bossRelief ? `the Week's Boss Relief (−${formatRelief(run.bossRelief)}) is lost` : 'no Boss Relief';
+  const miss = [
+    soft ? '' : 'the Run is lost',
+    soft && PLEDGE.missWipesRelief ? wiped : '',
+    soft && PLEDGE.penaltyPerMovement ? `${money(PLEDGE.penaltyPerMovement)} per Movement short` : '',
+  ].filter(Boolean);
+  return `<b>${pledge}</b> Movements (+${above} over the Quota). Met: ${rewards.join(', ') || 'nothing extra'}. Missed: ${miss.join(', ')}.`;
+}
+
+const formatRelief = (n: number) => `${Math.floor(n * 100) / 100} Movements`.replace(/^1 Movements/, '1 Movement');
+
+/** The Quota Pledge card: a slider on weekdays, the Boss Relief earned on the Boss Day. */
+function pledgeCard(run: RunState): string {
+  const range = pledgeRangeOf(run);
+  if (!range.open) {
+    const relief = run.bossRelief ?? 0;
+    return relief >= 1
+      ? `<div class="card pledge-card"><h3>Boss Relief</h3><p>Pledges met this Week took <b>${Math.floor(relief)}</b> Movements off today's Quota.</p></div>`
+      : '';
+  }
+  const pledge = run.pledge ?? range.normal;
+  const hint = pledgeHint(run);
+  return `<div class="card pledge-card"><h3>Quota Pledge</h3>
+    <p class="note">Set ${dayName(run.week, run.weekday)}'s Quota higher for Boss Relief on Sunday${PLEDGE.loseOnMiss ? '; missing it loses the Run' : ''}.</p>
+    <input type="range" data-pledge min="${range.min}" max="${range.max}" step="1" value="${pledge}" aria-label="Quota Pledge in Movements">
+    <p class="pledge-out" data-pledge-out aria-live="polite">${pledgeText(run, pledge)}</p>
+    <p class="note">${hint ? `Recent Days suggest about <b>${hint.low}${hint.high > hint.low ? `–${hint.high}` : ''}</b> Movements today (at most ${dayPlan(run).forecast.maxMovements} possible).` : 'No Day played yet to judge from.'}</p></div>`;
+}
+
 const WARN_ICON: Record<MoneyWarning['kind'], string> = { quota: '⛔', stands: '🅿', runway: '🛬', dark: '🌙' };
 const UPGRADE_GROUPS: ReadonlyArray<{ title: string; ids: readonly UpgradeId[] }> = [
   { title: 'Runways', ids: ['surface'] },
@@ -43,6 +88,8 @@ export interface PlanModeHandlers {
   onBuilt(run: RunState): void;
   /** Turns the next Day's Bonus Twist on or off; returns the updated Run. */
   onBonusTwist(on: boolean): RunState;
+  /** Sets the next Day's Quota Pledge (null: the normal Quota). */
+  onPledge(pledge: number | null): RunState;
   onStartDay(): void;
   /** Opens the Options dialog. */
   onOpenOptions(): void;
@@ -249,6 +296,7 @@ export function showPlanMode(
             ${picked.rush ? '<p class="note">Rush Day: about twice the traffic of a weekday.</p>' : ''}${picked.boss ? '<p class="note">Boss Day: peak traffic and a Boss Twist; the Quota is 90% of Demand.</p>' : ''}</div>`
               : ''
           }
+          ${pledgeCard(run)}
           ${
             canTakeBonusTwist(run)
               ? `<div class="card bonus-card"><h3>Bonus Twist</h3>
@@ -288,6 +336,18 @@ export function showPlanMode(
         handlers.onStartDay();
       }),
     );
+    const pledgeInput = el.querySelector<HTMLInputElement>('input[data-pledge]');
+    pledgeInput?.addEventListener('input', () => {
+      // live text while dragging; the pledge is set on release
+      const out = el.querySelector<HTMLElement>('[data-pledge-out]');
+      if (out) out.innerHTML = pledgeText(run, Number(pledgeInput.value));
+    });
+    pledgeInput?.addEventListener('change', () => {
+      const range = pledgeRangeOf(run);
+      const value = Number(pledgeInput.value);
+      run = handlers.onPledge(value === range.normal ? null : value);
+      render('input[data-pledge]');
+    });
     el.querySelector<HTMLInputElement>('input[data-bonus]')?.addEventListener('change', (e) => {
       run = handlers.onBonusTwist((e.target as HTMLInputElement).checked);
       render();

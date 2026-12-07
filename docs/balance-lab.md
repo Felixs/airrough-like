@@ -150,6 +150,111 @@ steeper for the scripted players too).
 - The lab's builder had to change with the game: it now keeps its Runway loop outside the deeper end zones, and only
   places Stands and Holding Bays aircraft can reach.
 
+## Quota Pledge (7 Dec 2026: exploration, not in the game; `pledge` and `pledge-rate`, 10 seeds)
+
+The idea: before a weekday the Player sets the Day's Quota themselves, from 50% to 100% of every Movement the Day's
+Demand wants (the normal Quota is 75%). Each pledged Movement above the normal Quota pays Money at 24:00 ($250 to
+start); each one below costs $250. Missing the pledge loses the Run; the Boss Day keeps its fixed Quota; Stretch goals
+stay where they are. (`src/sim/pledge.ts` on the `quota-pledge` branch.)
+
+How the scripted players pledge: never; always the lowest; `trend` = k × the most Movements the Schedule allows today
+× the worst share of that they reached on the last 3 Days (what a Player could judge from recent Days); `real Day` =
+k × the Movements the Day will really bring (the sim is deterministic, so this is the safe upper bound).
+
+| Player | Pledge | Win rate | Median Days | Main loss cause | Pledge Money / Run |
+|---|---|---|---|---|---|
+| planner | never | 40% (17–69%) | 27 | holding (4) | 0 |
+| planner | lowest | 40% | 27 | holding (5) | −175k |
+| planner | 85% of the trend | 40% | 27 | holding (4) | +94k |
+| planner | 95% of the trend | **10%** | 15 | **pledge (8)** | +85k |
+| planner | the trend | **0%** | 5 | **pledge (10)** | +28k |
+| planner | 95% of the real Day | 40% | 27 | holding (4) | +193k |
+| planner | the real Day | 40% | 27 | holding (4) | +241k |
+| reactive | never | 0% | 19 | holding (10) | 0 |
+| reactive | 85% of the trend | 0% | 19 | holding (6) | +31k |
+| reactive | 95% of the trend | 0% | 12 | pledge (10) | +39k |
+
+Money per pledged Movement (planner): the real Day at $250 / $1,000 / $3,000 earns 241k / 1.1M / 3.3M over a Run and
+wins 40% / 30% / 40%; 85% of the trend earns 94k / 411k / 1.4M and wins 40% every time.
+
+- **Extra Money doesn't buy wins (for this player).** Even 3.3M more changes nothing: the planner still loses on the
+  Week 4 Boss Day ("holding"), and spends only ~170k of it (1.46M → 1.63M). Its losses are Runway throughput on Boss
+  Days, which its build logic doesn't turn Money into. A human might use the Money better (a third Runway earlier).
+- **The cliff is narrow.** Pledging 85% of what recent Days suggest is safe; 95% loses 8 of 10 Runs (mostly on a
+  Saturday, the busier Day before the Boss Day), 100% loses every Run in Week 1. A Day's result varies a lot more than
+  its forecast shows, so a Player pledging by feel will lose Runs to it.
+- **Pledging lower is useless for survival:** the Runs are lost on Boss Days, where the Quota is fixed. It only costs
+  Money (−175k).
+- So as tuned, the Pledge is a pure gamble: it adds a way to lose without making the late game easier. To make it worth
+  it, the Player needs a trustworthy forecast to pledge against, and the reward has to buy something that matters
+  (Boss-Day capacity, or Score/Air Miles).
+
+### Second round (7 Dec 2026: missed pledges, rewards, forecasts; 10 seeds)
+
+New in the sim: a softer mode for missed pledges (the Run goes on, $500 per Movement short; only missing the normal
+Quota loses), Score and **Boss Relief** rewards (each pledged Movement met takes a share of a Movement off that Week's
+Boss Quota, up to a cap), and a **forecast**: the Day played 3 more times with other luck (Incidents, wind).
+
+**Pledging too high** (planner, win rate · missed pledges per Run):
+
+| Habit | Miss loses the Run | Miss costs $500 / Movement |
+|---|---|---|
+| never pledge | 40% · 0 | 40% · 0 |
+| 95% of the trend | 10% · 0.8 | 40% · 1.4 (+147k) |
+| the trend | 0% · 1.0 (lost by Day 5) | 40% · 3.3 (+123k) |
+| 110% of the trend | 0% · 1.0 (lost on Day 2) | 40% · 8.0 (+91k) |
+| 95% of the forecast's middle | 30% · 0.4 | 40% · 0.4 (+188k) |
+| the forecast's middle | 0% · 1.0 | 40% · 1.8 (+201k) |
+| the forecast's lowest | 10% · 0.8 | 40% · 1.2 (+212k) |
+
+The reactive player never wins either way; losing on a missed pledge only ends its Runs sooner (median Day 5–13 instead
+of 19).
+
+**Rewards** (pledging exactly what the Day brings, so no pledge is missed):
+
+| Reward per pledged Movement | planner | reactive |
+|---|---|---|
+| $250 | 40% | 0% |
+| Score 250 | 40% (Air Miles +7%) | 0% |
+| Boss Relief 0.25, at most 15% off | **60%** | 0% (median Day 26, was 20) |
+| Boss Relief 0.5, at most 25% off | **90%** | **20%** |
+| $250 + Score 250 + Relief 0.25 ≤ 15% | 60% | 0% |
+
+- **Losing the Run on a missed pledge is too harsh.** A pledge is made on ~20 weekdays, so even a small daily risk adds
+  up: pledging the lowest of three forecasts still lost 8 of 10 planner Runs. With the softer mode no habit changes the
+  win rate, and over-pledging stays visible as missed pledges.
+- **At $500 per Movement short, over-pledging still pays** (110% of the trend: 8 misses, still +91k). The penalty must be
+  steeper than the reward, or a miss should also cost something that matters (e.g. the Week's Boss Relief so far).
+- **Boss Relief is the only reward that changes Runs**, because Runs are lost on Boss Days. 0.25 per Movement capped at
+  15% puts the planner at 60%, inside its 50–70% target; 0.5 capped at 25% makes it too easy (90%).
+- **Money and Score don't change who wins** (Score adds a few percent of Air Miles).
+- **A forecast from replaying the Day gives the answer away:** other luck changes a Day's Movements by 0–1 most days
+  and ~5% on a bad one (an Incident). Shown in Plan Mode it would make pledging nearly risk-free. A forecast for the
+  Player needs to be rougher (e.g. a range from recent Days), or the pledge stops being a decision.
+
+### Third round: the rule set (7 Dec 2026, now in the game; 10 seeds)
+
+No pledging below the normal Quota; a met pledge earns Boss Relief 0.25 per pledged Movement (at most 15% off the Boss
+Quota), no Money; a missed one (normal Quota met) wipes the Week's Relief and costs Money per Movement short, and the Run
+goes on. "Recent Days" is the `trend` habit: what the last 3 Days reached of their possible Movements.
+
+| Planner pledges… | $0 per Movement short | $500 (chosen) | $1,000 | missed per Run |
+|---|---|---|---|---|
+| never | 40% | 40% | 40% | 0 |
+| 90% of recent Days | **60%** | **60%** | **60%** | 0.1 |
+| recent Days | 40% | 50% (−20k) | 50% (−39k) | 3.3 |
+| 110% of recent Days | 40% | 40% (−43k) | 40% (−118k) | 8.6 |
+| exactly the real Day | 60% | 60% | 60% | 0 |
+
+The reactive player stays at 0% with any habit (median Day 19; pledging the real Day: Day 20).
+
+- **A careful pledge pays, a greedy one doesn't:** 90% of recent Days misses almost never and lifts the planner from 40%
+  to 60%, inside its 50–70% target; pledging all of it or more misses every few Days, loses the Relief again and ends up
+  where never pledging does, a bit poorer. Over-pledging costs the reward, not the Run.
+- **The Money penalty doesn't change who wins** (Money isn't what the planner lacks); $500 per Movement short makes a
+  miss sting without ruining a Run.
+- `pledge` in the lab plays these habits with the game's rule set, plus Relief 0.5 capped at 25% for comparison.
+
 ## Next steps
 
 1. Decide how adding Stands should work on a first Run: cheaper Taxiways, Remote Stands always available (and the

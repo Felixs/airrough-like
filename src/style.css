@@ -390,6 +390,13 @@ kbd { padding: 0 4px; border: 1px solid var(--line); border-radius: 3px; font: 1
 .quota-meter .bar span { display: block; height: 100%; background: currentColor; }
 .quota-meter.ok .bar span { background: var(--green); }
 .quota-meter.bad .bar span { background: var(--red); }
+.quota-meter.warn .quota-big { color: var(--amber); }
+.quota-meter.warn .bar span { background: var(--amber); }
+.pledge-result { margin: 6px 0 0; font-size: 13px; }
+.pledge-result.ok { color: var(--green); }
+.pledge-result.warn { color: var(--amber); }
+.pledge-card input[type='range'] { width: 100%; accent-color: var(--accent, var(--green)); }
+.pledge-card .pledge-out { margin: 4px 0; font-size: 13px; }
 .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .kpi { display: grid; gap: 4px; align-content: start; padding: 14px; border: 1px solid var(--line); border-radius: 6px; }
 .kpi-label { font-size: 11px; color: var(--mute); text-transform: uppercase; letter-spacing: 0.08em; }

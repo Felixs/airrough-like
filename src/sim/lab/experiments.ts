@@ -3,7 +3,7 @@
  * same seeds; a variant is a set of tuning overrides (see tuning.ts) and the meta-progression to start with.
  */
 import { BOOSTS, UNLOCKABLES } from '../meta';
-import type { ContractPolicy, MetaSpec } from './play';
+import type { ContractPolicy, MetaSpec, PledgePolicy } from './play';
 import type { Overrides } from './tuning';
 
 export interface Variant {
@@ -13,6 +13,8 @@ export interface Variant {
   readonly meta?: MetaSpec;
   /** How Airline Contract offers are answered (default: the best fit). */
   readonly contracts?: ContractPolicy;
+  /** How the Quota Pledge is set before each weekday (default: never; the normal Quota). */
+  readonly pledge?: PledgePolicy;
 }
 
 export interface Experiment {
@@ -159,6 +161,25 @@ export const EXPERIMENTS: readonly Experiment[] = [
       { label: '+15 flights/Week', overrides: { 'SCHEDULE_RULES.flightsPerWeek': 15 } },
       CURRENT,
       { label: '+25 flights/Week', overrides: { 'SCHEDULE_RULES.flightsPerWeek': 25 } },
+    ],
+  },
+  {
+    id: 'pledge',
+    title: 'Quota Pledge: how players pledge',
+    question:
+      'With the Quota Pledge (Boss Relief 0.25 per pledged Movement, at most 15%; a miss costs $500 a Movement and the Week’s Relief), how do careful, bold and over-pledging players do?',
+    players: ['planner', 'reactive'],
+    variants: [
+      { label: 'never pledge' },
+      { label: '90% of recent Days', pledge: 'trend-0.9' },
+      { label: 'recent Days', pledge: 'trend-1' },
+      { label: '110% of recent Days', pledge: 'trend-1.1' },
+      { label: 'exactly the real Day (upper bound)', pledge: 'oracle-1' },
+      {
+        label: '90% of recent Days, Relief 0.5 ≤25%',
+        pledge: 'trend-0.9',
+        overrides: { 'PLEDGE.bossReliefPerMovement': 0.5, 'PLEDGE.bossReliefMaxShare': 0.25 },
+      },
     ],
   },
   {

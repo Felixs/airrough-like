@@ -38,6 +38,14 @@ _Avoid_: Boss battle, final day
 The minimum number of Movements the airport must handle in a Day, set as a share of that Day's Demand and shown in the Run Calendar. Missing it once loses the Run.
 _Avoid_: Target, goal, minimum
 
+**Quota Pledge**:
+A Daily Quota the Player sets above the normal one before a weekday; met, it earns Boss Relief; missed (with the normal Quota met), it costs Money and the Week's Boss Relief, and the Run goes on.
+_Avoid_: Bet, wager, custom quota
+
+**Boss Relief**:
+Movements taken off a Week's Boss Day Quota, earned by Quota Pledges met during that Week (capped); lost when a pledge is missed.
+_Avoid_: Discount, quota reduction
+
 **Stretch goal**:
 One of up to three optional targets above a Day's Daily Quota (Bronze, Silver, Gold); each reached adds Score, never Money, and missing them costs nothing.
 _Avoid_: Bonus quota, medal target

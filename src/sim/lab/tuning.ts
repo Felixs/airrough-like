@@ -6,6 +6,7 @@
 import { AIRCRAFT_TYPES } from '../aircraft';
 import { BUILD_COSTS } from '../build';
 import { PRICES } from '../plan';
+import { PLEDGE } from '../pledge';
 import { SCORE, UPKEEP } from '../run';
 import { SCHEDULE_RULES } from '../schedule';
 import { ATC, SAFETY, TIMINGS } from '../simulation';
@@ -14,6 +15,7 @@ export const TABLES: Record<string, object> = {
   AIRCRAFT_TYPES,
   BUILD_COSTS,
   PRICES,
+  PLEDGE,
   UPKEEP,
   SCORE,
   SCHEDULE_RULES,

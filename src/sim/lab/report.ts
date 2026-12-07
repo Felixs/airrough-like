@@ -23,6 +23,12 @@ export interface Row {
   readonly margins: readonly number[];
   readonly meanSpent: number;
   readonly meanFinalMoney: number;
+  /** Money the Quota Pledge paid (or cost) over a Run, on average. */
+  readonly meanPledgeMoney: number;
+  /** Air Miles a Run earned, on average. */
+  readonly meanAirMiles: number;
+  /** Pledges set above the normal Quota and missed, per Run. */
+  readonly meanPledgesMissed: number;
   /** Mean money spent per kind of purchase. */
   readonly spentOn: Readonly<Record<string, number>>;
 }
@@ -83,6 +89,9 @@ export function summarize(results: readonly RunResult[]): Row[] {
       margins,
       meanSpent: rs.reduce((n, r) => n + r.purchases.reduce((m, p) => m + p.cost, 0), 0) / rs.length,
       meanFinalMoney: rs.reduce((n, r) => n + r.finalMoney, 0) / rs.length,
+      meanPledgeMoney: rs.reduce((n, r) => n + r.days.reduce((m, d) => m + (d.pledgeMoney ?? 0), 0), 0) / rs.length,
+      meanAirMiles: rs.reduce((n, r) => n + (r.airMiles ?? 0), 0) / rs.length,
+      meanPledgesMissed: rs.reduce((n, r) => n + r.days.filter((d) => d.pledgeMissed).length, 0) / rs.length,
       spentOn,
     };
   });
@@ -98,14 +107,14 @@ export function markdown(exp: Experiment, rows: readonly Row[], seeds: number): 
     '',
     `_${exp.question}_ · ${seeds} seeds`,
     '',
-    '| Player | Variant | Win rate (95% CI) | Median Days | Lost most on | Main loss cause | Spent / Run |',
-    '|---|---|---|---|---|---|---|',
+    '| Player | Variant | Win rate (95% CI) | Median Days | Lost most on | Main loss cause | Spent / Run | Pledge Money / Run | Pledges missed / Run | Air Miles / Run |',
+    '|---|---|---|---|---|---|---|---|---|---|',
   ];
   for (const r of rows) {
     const worst = r.lossDays.indexOf(Math.max(...r.lossDays));
     const cause = Object.entries(r.causes).sort((a, b) => b[1] - a[1])[0];
     lines.push(
-      `| ${r.player} | ${r.variant} | ${pct(r.winRate)} (${pct(r.winLow)}–${pct(r.winHigh)}) | ${r.medianDays} | ${r.wins === r.runs ? '–' : dayName(worst)} | ${cause ? `${cause[0]} (${cause[1]})` : '–'} | ${k(r.meanSpent)} |`,
+      `| ${r.player} | ${r.variant} | ${pct(r.winRate)} (${pct(r.winLow)}–${pct(r.winHigh)}) | ${r.medianDays} | ${r.wins === r.runs ? '–' : dayName(worst)} | ${cause ? `${cause[0]} (${cause[1]})` : '–'} | ${k(r.meanSpent)} | ${k(r.meanPledgeMoney)} | ${r.meanPledgesMissed.toFixed(1)} | ${Math.round(r.meanAirMiles).toLocaleString('en-US')} |`,
     );
   }
   return lines.join('\n');
